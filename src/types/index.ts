@@ -1,0 +1,234 @@
+export type DefectType = 'Console' | 'Network500' | 'DeadEnd' | 'VisualOverlap';
+
+export type PrdDefectType =
+  | 'CONSOLE_ERROR'
+  | 'NETWORK_FAILURE'
+  | 'DEAD_END_CTA'
+  | 'VISUAL_REGRESSION';
+
+export const DEFECT_TYPE_TO_PRD: Record<DefectType, PrdDefectType> = {
+  Console: 'CONSOLE_ERROR',
+  Network500: 'NETWORK_FAILURE',
+  DeadEnd: 'DEAD_END_CTA',
+  VisualOverlap: 'VISUAL_REGRESSION',
+};
+
+export type DefectSeverity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
+
+export type VerificationStatus =
+  | 'PENDING'
+  | 'VERIFIED_DEFECT'
+  | 'INTERMITTENT_WARNING';
+
+export type TriggerType = 'MANUAL' | 'SCHEDULED' | 'CI_PULL_REQUEST';
+
+export type TestRunStatus = 'RUNNING' | 'PASSED' | 'FAILED' | 'TIMED_OUT';
+
+export type A11yRole =
+  | 'button'
+  | 'link'
+  | 'textbox'
+  | 'searchbox'
+  | 'combobox'
+  | 'checkbox'
+  | 'radio'
+  | 'tab'
+  | 'menuitem';
+
+export interface BoundingBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface StorageStateCookie {
+  name: string;
+  value: string;
+  domain: string;
+  path: string;
+  expires: number;
+  httpOnly: boolean;
+  secure: boolean;
+  sameSite: 'Strict' | 'Lax' | 'None';
+}
+
+export interface StorageStateLocalStorageEntry {
+  name: string;
+  value: string;
+}
+
+export interface StorageStateOrigin {
+  origin: string;
+  localStorage: StorageStateLocalStorageEntry[];
+}
+
+export interface StorageState {
+  cookies: StorageStateCookie[];
+  origins: StorageStateOrigin[];
+}
+
+export interface EncryptedStoragePayload {
+  algorithm: 'AES-GCM';
+  iv: string;
+  ciphertext: string;
+  salt: string;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  baseUrl: string;
+  allowedDomains: string[];
+  destructiveActionsBlocked: boolean;
+  storageStateJson?: string;
+  encryptedStorageState?: EncryptedStoragePayload;
+  slackWebhookUrl?: string;
+  githubRepo?: string;
+  mockTargetId?: string;
+  createdAt: string;
+}
+
+export interface A11yNode {
+  id: string;
+  role: A11yRole;
+  name: string;
+  semanticLocator: string;
+  tagName: string;
+  inputType?: string;
+  label?: string;
+  placeholder?: string;
+  href?: string;
+  value?: string;
+  options?: string[];
+  disabled: boolean;
+  isAlreadyActive?: boolean;
+  destructiveBlocked: boolean;
+  boundingBox: BoundingBox;
+  isClipped?: boolean;
+}
+
+export interface CrawlNode {
+  stateHash: string;
+  url: string;
+  pathname: string;
+  title: string;
+  depth: number;
+  a11yNodes: A11yNode[];
+  discoveredAt: string;
+}
+
+export interface ConsoleEvent {
+  level: 'error' | 'warn' | 'info';
+  message: string;
+  stack?: string;
+  source?: string;
+  timestamp: string;
+}
+
+export interface NetworkEvent {
+  url: string;
+  method: string;
+  status: number;
+  requestPayload?: string;
+  responseBody?: string;
+  durationMs: number;
+  timestamp: string;
+}
+
+export interface SnapshotFrame {
+  stepIndex: number;
+  title: string;
+  url: string;
+  viewport: { width: number; height: number };
+  domSignature: string;
+  domSummary: string;
+  htmlPreview: string;
+  highlightedBox?: BoundingBox;
+  secondaryBox?: BoundingBox;
+  consoleEvents: ConsoleEvent[];
+  networkEvents: NetworkEvent[];
+  capturedAt: string;
+}
+
+export interface ActionStep {
+  stepIndex: number;
+  actionType: 'goto' | 'fill' | 'click' | 'select' | 'wait' | 'assert';
+  targetLocator: string;
+  targetLabel: string;
+  inputValue?: string;
+  urlBefore: string;
+  urlAfter: string;
+  domSummaryBefore: string;
+  domSummaryAfter: string;
+  snapshotBefore?: SnapshotFrame;
+  snapshotAfter?: SnapshotFrame;
+  durationMs: number;
+  timestamp: string;
+  blockedReason?: string;
+}
+
+export interface VisualOverlapEvidence {
+  reason: 'ELEMENT_OVERLAP' | 'CLIPPED_TEXT' | 'HORIZONTAL_OVERFLOW';
+  viewport: { width: number; height: number };
+  primaryElement: string;
+  secondaryElement?: string;
+  primaryBox?: BoundingBox;
+  secondaryBox?: BoundingBox;
+  overflowPx?: number;
+}
+
+export interface DetectedDefect {
+  id: string;
+  testRunId: string;
+  type: DefectType;
+  prdType: PrdDefectType;
+  severity: DefectSeverity;
+  verificationStatus: VerificationStatus;
+  reproductionCount: number;
+  reproducedSuccessfully: boolean;
+  errorMessage: string;
+  pageUrl: string;
+  failingLocator: string;
+  stackTrace?: string;
+  httpStatus?: number;
+  endpointUrl?: string;
+  requestPayload?: string;
+  responseBody?: string;
+  visualEvidence?: VisualOverlapEvidence;
+  reproductionSteps: ActionStep[];
+  snapshots: SnapshotFrame[];
+  createdAt: string;
+  scriptId?: string;
+}
+
+export interface PlaywrightScript {
+  id: string;
+  defectId: string;
+  scriptTitle: string;
+  fileName: string;
+  codeContent: string;
+  createdAt: string;
+}
+
+export interface TestRun {
+  id: string;
+  projectId: string;
+  projectName: string;
+  targetUrl: string;
+  triggerType: TriggerType;
+  status: TestRunStatus;
+  executionMode: 'browser-sandbox' | 'playwright-chromium';
+  pagesCrawledCount: number;
+  actionsExecutedCount: number;
+  defectsCount: number;
+  intermittentWarningsCount: number;
+  durationMs: number;
+  crawlNodes: CrawlNode[];
+  steps: ActionStep[];
+  defects: DetectedDefect[];
+  scripts: PlaywrightScript[];
+  logs: string[];
+  startedAt: string;
+  completedAt?: string;
+}
