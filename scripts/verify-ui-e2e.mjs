@@ -36,6 +36,7 @@ async function main() {
 
   try {
     const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
+    /** @type {string[]} */
     const consoleErrors = [];
     page.on('pageerror', (err) => consoleErrors.push(err.message));
     page.on('console', (msg) => {
@@ -61,15 +62,25 @@ async function main() {
     await page.getByRole('button', { name: /Run Audit/i }).click();
 
     // Wait for live run to finish and appear as selected in Defect Inspector
-    await page.getByText(/Cannot read properties of undefined/i).first().waitFor({ timeout: 10_000 });
-    await page.getByText(/VERIFIED_DEFECT \(2\/2 Replays\)/i).first().waitFor({ timeout: 5_000 });
+    await page
+      .getByText(/Cannot read properties of undefined/i)
+      .first()
+      .waitFor({ timeout: 10_000 });
+    await page
+      .getByText(/VERIFIED_DEFECT \(2\/2 Replays\)/i)
+      .first()
+      .waitFor({ timeout: 5_000 });
 
     // Open Code Exporter modal and verify Playwright script generated
     await page.getByRole('button', { name: /Export \.spec\.ts/i }).click();
-    await page.getByText(/import \{ test, expect \} from '@playwright\/test'/i).waitFor({ timeout: 3_000 });
+    await page
+      .getByText(/import \{ test, expect \} from '@playwright\/test'/i)
+      .waitFor({ timeout: 3_000 });
     await page.getByRole('button', { name: /Close code exporter/i }).click();
 
-    console.log('[PASS] QAForge live UI E2E verified in headless Chromium (0 boot console errors, 0 overflow, live Browser Sandbox audit + 2/2 Replay Gate + .spec.ts export passed)');
+    console.log(
+      '[PASS] QAForge live UI E2E verified in headless Chromium (0 boot console errors, 0 overflow, live Browser Sandbox audit + 2/2 Replay Gate + .spec.ts export passed)'
+    );
   } finally {
     await browser.close();
     previewServer.httpServer.close();

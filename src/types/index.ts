@@ -1,10 +1,7 @@
 export type DefectType = 'Console' | 'Network500' | 'DeadEnd' | 'VisualOverlap';
 
 export type PrdDefectType =
-  | 'CONSOLE_ERROR'
-  | 'NETWORK_FAILURE'
-  | 'DEAD_END_CTA'
-  | 'VISUAL_REGRESSION';
+  'CONSOLE_ERROR' | 'NETWORK_FAILURE' | 'DEAD_END_CTA' | 'VISUAL_REGRESSION';
 
 export const DEFECT_TYPE_TO_PRD: Record<DefectType, PrdDefectType> = {
   Console: 'CONSOLE_ERROR',
@@ -15,10 +12,7 @@ export const DEFECT_TYPE_TO_PRD: Record<DefectType, PrdDefectType> = {
 
 export type DefectSeverity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
 
-export type VerificationStatus =
-  | 'PENDING'
-  | 'VERIFIED_DEFECT'
-  | 'INTERMITTENT_WARNING';
+export type VerificationStatus = 'PENDING' | 'VERIFIED_DEFECT' | 'INTERMITTENT_WARNING';
 
 export type TriggerType = 'MANUAL' | 'SCHEDULED' | 'CI_PULL_REQUEST';
 

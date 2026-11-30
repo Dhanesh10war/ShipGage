@@ -18,7 +18,8 @@ export const MOCK_TARGETS: MockTargetSpec[] = [
     id: 'mock-healthy-app',
     name: 'Clean Healthy App',
     baseUrl: 'https://healthy-demo.qaforge.local',
-    description: 'Normal workspace signup & settings transition with zero console or network errors.',
+    description:
+      'Normal workspace signup & settings transition with zero console or network errors.',
     expectedOutcome: 'PASSED',
     expectedDefectLabel: '0 defects (All flows healthy)',
     html: `<!doctype html>
@@ -249,9 +250,7 @@ export function getMockTargetById(id?: string): MockTargetSpec | undefined {
 
 export function getMockTargetByUrl(url: string): MockTargetSpec | undefined {
   const normalized = url.trim().replace(/\/+$/, '').toLowerCase();
-  return MOCK_TARGETS.find(
-    (t) => t.baseUrl.replace(/\/+$/, '').toLowerCase() === normalized
-  );
+  return MOCK_TARGETS.find((t) => t.baseUrl.replace(/\/+$/, '').toLowerCase() === normalized);
 }
 
 export function buildDefaultProjects(): Project[] {

@@ -1,8 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { KeyRound, Lock, ShieldAlert, X } from 'lucide-react';
-import {
-  DESTRUCTIVE_ACTION_KEYWORDS,
-} from '../engine/a11yParser';
+import { DESTRUCTIVE_ACTION_KEYWORDS } from '../engine/a11yParser';
 import {
   encryptStorageState,
   parseStorageState,
@@ -25,36 +23,19 @@ export function ProjectConfigModal({
   onClose,
   onSave,
 }: ProjectConfigModalProps) {
-  const [name, setName] = useState('');
-  const [baseUrl, setBaseUrl] = useState('https://staging.app.com');
-  const [allowedDomainsText, setAllowedDomainsText] = useState('');
-  const [destructiveBlocked, setDestructiveBlocked] = useState(true);
-  const [storageStateJson, setStorageStateJson] = useState('');
-  const [githubRepo, setGithubRepo] = useState('');
-  const [slackWebhookUrl, setSlackWebhookUrl] = useState('');
+  const editingProject = mode === 'edit' ? initialProject : undefined;
+  const [name, setName] = useState(editingProject?.name ?? '');
+  const [baseUrl, setBaseUrl] = useState(editingProject?.baseUrl ?? 'https://staging.app.com');
+  const [allowedDomainsText, setAllowedDomainsText] = useState(
+    editingProject ? editingProject.allowedDomains.join(', ') : 'staging.app.com'
+  );
+  const [destructiveBlocked, setDestructiveBlocked] = useState(
+    editingProject?.destructiveActionsBlocked ?? true
+  );
+  const [storageStateJson, setStorageStateJson] = useState(editingProject?.storageStateJson ?? '');
+  const [githubRepo, setGithubRepo] = useState(editingProject?.githubRepo ?? '');
+  const [slackWebhookUrl, setSlackWebhookUrl] = useState(editingProject?.slackWebhookUrl ?? '');
   const [formError, setFormError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    setFormError(null);
-    if (mode === 'edit' && initialProject) {
-      setName(initialProject.name);
-      setBaseUrl(initialProject.baseUrl);
-      setAllowedDomainsText(initialProject.allowedDomains.join(', '));
-      setDestructiveBlocked(initialProject.destructiveActionsBlocked);
-      setStorageStateJson(initialProject.storageStateJson ?? '');
-      setGithubRepo(initialProject.githubRepo ?? '');
-      setSlackWebhookUrl(initialProject.slackWebhookUrl ?? '');
-    } else {
-      setName('');
-      setBaseUrl('https://staging.app.com');
-      setAllowedDomainsText('staging.app.com');
-      setDestructiveBlocked(true);
-      setStorageStateJson('');
-      setGithubRepo('');
-      setSlackWebhookUrl('');
-    }
-  }, [isOpen, mode, initialProject]);
 
   if (!isOpen) return null;
 
@@ -137,7 +118,10 @@ export function ProjectConfigModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="max-h-[80vh] space-y-4 overflow-y-auto p-5 text-xs">
+        <form
+          onSubmit={handleSubmit}
+          className="max-h-[80vh] space-y-4 overflow-y-auto p-5 text-xs"
+        >
           {formError && (
             <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-rose-300">
               {formError}
@@ -175,7 +159,10 @@ export function ProjectConfigModal({
           </div>
 
           <div>
-            <label htmlFor="cfg-allowed-domains" className="mb-1.5 block font-medium text-slate-300">
+            <label
+              htmlFor="cfg-allowed-domains"
+              className="mb-1.5 block font-medium text-slate-300"
+            >
               Domain Whitelist Bounds (comma-separated hostnames)
             </label>
             <input
@@ -187,7 +174,8 @@ export function ProjectConfigModal({
               className="h-9 w-full rounded-lg border border-forge-border bg-forge-bg px-3 font-mono text-slate-100 outline-none focus:border-violet-500"
             />
             <p className="mt-1 text-[11px] text-slate-400">
-              Hard crawler boundary: prevents navigating outside staging domains or clicking external links.
+              Hard crawler boundary: prevents navigating outside staging domains or clicking
+              external links.
             </p>
           </div>
 
@@ -220,7 +208,10 @@ export function ProjectConfigModal({
 
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <label htmlFor="cfg-storage-state" className="flex items-center gap-1.5 font-medium text-slate-300">
+              <label
+                htmlFor="cfg-storage-state"
+                className="flex items-center gap-1.5 font-medium text-slate-300"
+              >
                 <KeyRound className="h-3.5 w-3.5 text-violet-400" />
                 Storage State / Auth Cookie Injector (JSON)
               </label>
@@ -272,7 +263,10 @@ export function ProjectConfigModal({
             </div>
 
             <div>
-              <label htmlFor="cfg-slack-webhook" className="mb-1.5 block font-medium text-slate-300">
+              <label
+                htmlFor="cfg-slack-webhook"
+                className="mb-1.5 block font-medium text-slate-300"
+              >
                 Slack / Discord Webhook URL (optional)
               </label>
               <input

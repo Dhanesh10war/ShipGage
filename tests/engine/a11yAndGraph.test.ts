@@ -52,9 +52,9 @@ describe('Semantic A11y Parser, Form Filler & PageGraph (Day 3)', () => {
     expect(
       isUrlWithinDomainBounds('https://api.staging.app.com/v1', 'https://staging.app.com')
     ).toBe(true);
-    expect(
-      isUrlWithinDomainBounds('https://stripe.com/checkout', 'https://staging.app.com')
-    ).toBe(false);
+    expect(isUrlWithinDomainBounds('https://stripe.com/checkout', 'https://staging.app.com')).toBe(
+      false
+    );
     expect(
       isUrlWithinDomainBounds('https://auth.partner.com/login', 'https://staging.app.com', [
         'partner.com',

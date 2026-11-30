@@ -49,7 +49,10 @@ export class PageGraph {
 
   constructor(options: { maxPages?: number; maxDurationMs?: number; startedAtMs?: number } = {}) {
     this.maxPages = Math.min(options.maxPages ?? HARD_MAX_PAGES, HARD_MAX_PAGES);
-    this.maxDurationMs = Math.min(options.maxDurationMs ?? HARD_MAX_DURATION_MS, HARD_MAX_DURATION_MS);
+    this.maxDurationMs = Math.min(
+      options.maxDurationMs ?? HARD_MAX_DURATION_MS,
+      HARD_MAX_DURATION_MS
+    );
     this.startedAtMs = options.startedAtMs ?? Date.now();
   }
 
@@ -63,13 +66,11 @@ export class PageGraph {
     return this.visited.has(stateHash);
   }
 
-  registerState(params: {
-    url: string;
-    title: string;
-    depth: number;
-    a11yNodes: A11yNode[];
-  }): { node: CrawlNode; isNew: boolean } {
-    let pathname = '/';
+  registerState(params: { url: string; title: string; depth: number; a11yNodes: A11yNode[] }): {
+    node: CrawlNode;
+    isNew: boolean;
+  } {
+    let pathname: string;
     try {
       const parsed = new URL(params.url);
       pathname = `${parsed.pathname}${parsed.hash || ''}`;

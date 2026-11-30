@@ -5,6 +5,7 @@ import { createServer } from 'vite';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, '..');
 
+/** @param {string[]} argv */
 function parseArgs(argv) {
   const args = { url: '', name: 'CLI Target', maxPages: 10 };
   for (let i = 0; i < argv.length; i++) {
@@ -47,7 +48,7 @@ async function main() {
     const mod = await server.ssrLoadModule('/src/engine/playwrightRunner.ts');
     const run = await mod.runPlaywrightAudit(project, {
       maxPages: opts.maxPages,
-      onLog: (line) => console.log(line),
+      onLog: (/** @type {string} */ line) => console.log(line),
     });
 
     console.log('\n=== QAForge CLI Audit Summary ===');
@@ -55,7 +56,9 @@ async function main() {
     console.log(`Status:   ${run.status}`);
     console.log(`Pages:    ${run.pagesCrawledCount}`);
     console.log(`Actions:  ${run.actionsExecutedCount}`);
-    console.log(`Defects:  ${run.defectsCount} verified, ${run.intermittentWarningsCount} flaky blocked`);
+    console.log(
+      `Defects:  ${run.defectsCount} verified, ${run.intermittentWarningsCount} flaky blocked`
+    );
     console.log(`Duration: ${(run.durationMs / 1000).toFixed(2)}s`);
     for (const def of run.defects) {
       console.log(` - [${def.verificationStatus}] ${def.type}: ${def.errorMessage}`);

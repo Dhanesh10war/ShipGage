@@ -79,7 +79,8 @@ function buildSeedRuns(projects: Project[]): TestRun[] {
         verificationStatus: 'INTERMITTENT_WARNING',
         reproductionCount: 0,
         reproducedSuccessfully: false,
-        errorMessage: 'Transient 503 on /api/telemetry did not reproduce across 2 replay runs (blocked false alarm)',
+        errorMessage:
+          'Transient 503 on /api/telemetry did not reproduce across 2 replay runs (blocked false alarm)',
         pageUrl: healthyProj.baseUrl,
         failingLocator: "page.getByRole('button', { name: 'Save Workspace' })",
         httpStatus: 503,
@@ -117,7 +118,8 @@ function buildSeedRuns(projects: Project[]): TestRun[] {
       viewport: { width: 390, height: 844 },
       domSignature: 'a81d02ff',
       domSummary: 'CloudPay — Checkout | 3 interactive nodes | 112 chars',
-      htmlPreview: '<div class="card"><h1>Upgrade to Growth Plan</h1><label>Billing Email</label><input id="billing-email" /><label>Coupon Code</label><input id="coupon-code" /><button id="checkout-btn">Complete Checkout</button></div>',
+      htmlPreview:
+        '<div class="card"><h1>Upgrade to Growth Plan</h1><label>Billing Email</label><input id="billing-email" /><label>Coupon Code</label><input id="coupon-code" /><button id="checkout-btn">Complete Checkout</button></div>',
       consoleEvents: [],
       networkEvents: [],
       capturedAt: new Date(now - 120_000).toISOString(),
@@ -156,7 +158,8 @@ function buildSeedRuns(projects: Project[]): TestRun[] {
       viewport: { width: 390, height: 844 },
       domSignature: 'f391b7c2',
       domSummary: 'CloudPay — Checkout | Error banner rendered (HTTP 500)',
-      htmlPreview: '<div class="card"><h1>Upgrade to Growth Plan</h1><div class="err">Payment failed (500)</div></div>',
+      htmlPreview:
+        '<div class="card"><h1>Upgrade to Growth Plan</h1><div class="err">Payment failed (500)</div></div>',
       highlightedBox: { x: 24, y: 210, width: 190, height: 40 },
       consoleEvents: [],
       networkEvents: [
@@ -164,8 +167,10 @@ function buildSeedRuns(projects: Project[]): TestRun[] {
           url: '/api/pay',
           method: 'POST',
           status: 500,
-          requestPayload: '{"plan":"growth","email":"test+qaforge@example.com","coupon":"QAFORGE20"}',
-          responseBody: '{"error":"PAYMENT_GATEWAY_TIMEOUT","message":"Stripe upstream returned 500 Internal Server Error"}',
+          requestPayload:
+            '{"plan":"growth","email":"test+qaforge@example.com","coupon":"QAFORGE20"}',
+          responseBody:
+            '{"error":"PAYMENT_GATEWAY_TIMEOUT","message":"Stripe upstream returned 500 Internal Server Error"}',
           durationMs: 44,
           timestamp: new Date(now - 119_000).toISOString(),
         },
@@ -189,8 +194,10 @@ function buildSeedRuns(projects: Project[]): TestRun[] {
     httpStatus: 500,
     endpointUrl: '/api/pay',
     requestPayload: '{"plan":"growth","email":"test+qaforge@example.com","coupon":"QAFORGE20"}',
-    responseBody: '{"error":"PAYMENT_GATEWAY_TIMEOUT","message":"Stripe upstream returned 500 Internal Server Error"}',
-    stackTrace: 'Response (500): {"error":"PAYMENT_GATEWAY_TIMEOUT","message":"Stripe upstream returned 500 Internal Server Error"}',
+    responseBody:
+      '{"error":"PAYMENT_GATEWAY_TIMEOUT","message":"Stripe upstream returned 500 Internal Server Error"}',
+    stackTrace:
+      'Response (500): {"error":"PAYMENT_GATEWAY_TIMEOUT","message":"Stripe upstream returned 500 Internal Server Error"}',
     reproductionSteps: [netStep1, netStep2, netStep3],
     snapshots: [netStep1.snapshotAfter!, netStep3.snapshotAfter!],
     createdAt: new Date(now - 118_500).toISOString(),

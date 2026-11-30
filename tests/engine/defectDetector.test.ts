@@ -29,8 +29,10 @@ describe('Multi-Vector Defect Detector & Replay Gate (Days 4 & 5)', () => {
       consoleEvents: [
         {
           level: 'error',
-          message: "Uncaught TypeError: Cannot read properties of undefined (reading 'serializeReport')",
-          stack: 'TypeError: Cannot read properties of undefined\n    at HTMLButtonElement.<anonymous>',
+          message:
+            "Uncaught TypeError: Cannot read properties of undefined (reading 'serializeReport')",
+          stack:
+            'TypeError: Cannot read properties of undefined\n    at HTMLButtonElement.<anonymous>',
           timestamp: '2026-11-30T08:00:01.000Z',
         },
       ],

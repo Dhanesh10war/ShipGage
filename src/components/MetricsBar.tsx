@@ -8,10 +8,7 @@ interface MetricsBarProps {
 export function MetricsBar({ runs }: MetricsBarProps) {
   const totalRuns = runs.length;
   const totalVerifiedDefects = runs.reduce((acc, run) => acc + run.defectsCount, 0);
-  const totalFlakyBlocked = runs.reduce(
-    (acc, run) => acc + run.intermittentWarningsCount,
-    0
-  );
+  const totalFlakyBlocked = runs.reduce((acc, run) => acc + run.intermittentWarningsCount, 0);
   // Estimate 18 minutes of manual QA regression testing saved per autonomous run + 4 min per action batch
   const totalActions = runs.reduce((acc, run) => acc + run.actionsExecutedCount, 0);
   const hoursSaved = ((totalRuns * 18 + totalActions * 2) / 60).toFixed(1);
@@ -48,7 +45,10 @@ export function MetricsBar({ runs }: MetricsBarProps) {
   ];
 
   return (
-    <section aria-label="Summary Metrics" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <section
+      aria-label="Summary Metrics"
+      className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+    >
       {cards.map((card) => {
         const Icon = card.icon;
         return (

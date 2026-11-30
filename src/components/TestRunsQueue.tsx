@@ -114,7 +114,8 @@ export function TestRunsQueue({ runs, selectedRunId, onSelectRun }: TestRunsQueu
             {filteredRuns.length === 0 ? (
               <tr>
                 <td colSpan={6} className="px-5 py-8 text-center text-slate-400">
-                  No test runs match the current filter. Click <strong>Run Audit</strong> to start an autonomous crawl.
+                  No test runs match the current filter. Click <strong>Run Audit</strong> to start
+                  an autonomous crawl.
                 </td>
               </tr>
             ) : (
@@ -125,9 +126,7 @@ export function TestRunsQueue({ runs, selectedRunId, onSelectRun }: TestRunsQueu
                     key={run.id}
                     onClick={() => onSelectRun(run.id)}
                     className={`cursor-pointer transition ${
-                      isSelected
-                        ? 'bg-violet-500/10'
-                        : 'hover:bg-forge-elevated/60'
+                      isSelected ? 'bg-violet-500/10' : 'hover:bg-forge-elevated/60'
                     }`}
                   >
                     <td className="px-5 py-3 font-mono text-slate-300">{run.id}</td>

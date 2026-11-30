@@ -18,7 +18,11 @@ export function generateSyntheticValue(node: A11yNode): string {
   if (node.inputType === 'email' || descriptor.includes('email')) {
     return 'test+qaforge@example.com';
   }
-  if (node.inputType === 'password' || descriptor.includes('password') || descriptor.includes('passcode')) {
+  if (
+    node.inputType === 'password' ||
+    descriptor.includes('password') ||
+    descriptor.includes('passcode')
+  ) {
     return 'SecurePassword123!';
   }
   if (node.inputType === 'tel' || descriptor.includes('phone') || descriptor.includes('mobile')) {
@@ -27,13 +31,26 @@ export function generateSyntheticValue(node: A11yNode): string {
   if (node.inputType === 'url' || descriptor.includes('website') || descriptor.includes('url')) {
     return 'https://staging.example.com';
   }
-  if (node.inputType === 'search' || descriptor.includes('search') || descriptor.includes('filter')) {
+  if (
+    node.inputType === 'search' ||
+    descriptor.includes('search') ||
+    descriptor.includes('filter')
+  ) {
     return 'enterprise analytics';
   }
-  if (descriptor.includes('coupon') || descriptor.includes('promo') || descriptor.includes('voucher')) {
+  if (
+    descriptor.includes('coupon') ||
+    descriptor.includes('promo') ||
+    descriptor.includes('voucher')
+  ) {
     return 'QAFORGE20';
   }
-  if (node.inputType === 'number' || descriptor.includes('amount') || descriptor.includes('qty') || descriptor.includes('count')) {
+  if (
+    node.inputType === 'number' ||
+    descriptor.includes('amount') ||
+    descriptor.includes('qty') ||
+    descriptor.includes('count')
+  ) {
     return '2';
   }
   if (node.inputType === 'date' || descriptor.includes('date')) {
@@ -42,13 +59,22 @@ export function generateSyntheticValue(node: A11yNode): string {
   if (descriptor.includes('address') || descriptor.includes('street')) {
     return 'Sample Street 12';
   }
-  if (descriptor.includes('company') || descriptor.includes('workspace') || descriptor.includes('org')) {
+  if (
+    descriptor.includes('company') ||
+    descriptor.includes('workspace') ||
+    descriptor.includes('org')
+  ) {
     return 'Acme SaaS Staging';
   }
   if (descriptor.includes('name')) {
     return 'Alex Rivera';
   }
-  if (descriptor.includes('review') || descriptor.includes('comment') || descriptor.includes('title') || descriptor.includes('headline')) {
+  if (
+    descriptor.includes('review') ||
+    descriptor.includes('comment') ||
+    descriptor.includes('title') ||
+    descriptor.includes('headline')
+  ) {
     return 'Automated QA verification check';
   }
 

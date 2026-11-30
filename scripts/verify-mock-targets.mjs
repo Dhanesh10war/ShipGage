@@ -15,8 +15,12 @@ async function main() {
   });
 
   try {
-    const { MOCK_TARGETS } = await vite.ssrLoadModule('/src/data/mockTargets.ts');
-    const { runPlaywrightAudit } = await vite.ssrLoadModule('/src/engine/playwrightRunner.ts');
+    const { MOCK_TARGETS } = /** @type {typeof import('../src/data/mockTargets')} */ (
+      await vite.ssrLoadModule('/src/data/mockTargets.ts')
+    );
+    const { runPlaywrightAudit } = /** @type {typeof import('../src/engine/playwrightRunner')} */ (
+      await vite.ssrLoadModule('/src/engine/playwrightRunner.ts')
+    );
 
     const server = http.createServer((req, res) => {
       const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
@@ -44,7 +48,7 @@ async function main() {
       res.end(target.html);
     });
 
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)));
     const addr = server.address();
     const port = typeof addr === 'object' && addr ? addr.port : 0;
 

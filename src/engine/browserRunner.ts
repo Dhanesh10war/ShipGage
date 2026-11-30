@@ -145,10 +145,7 @@ function waitMs(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function mountIsolatedFrame(
-  html: string,
-  storageState: StorageState
-): Promise<FrameHandle> {
+async function mountIsolatedFrame(html: string, storageState: StorageState): Promise<FrameHandle> {
   const iframe = document.createElement('iframe');
   iframe.style.position = 'fixed';
   iframe.style.left = '-9999px';
@@ -170,7 +167,7 @@ async function mountIsolatedFrame(
 
   const doc = iframe.contentDocument!;
   const win = iframe.contentWindow!;
-  const bridge = ((win as unknown as { __qaforge?: TelemetryBridge }).__qaforge) ?? {
+  const bridge = (win as unknown as { __qaforge?: TelemetryBridge }).__qaforge ?? {
     consoleEvents: [],
     networkEvents: [],
     lastMutationAt: Date.now(),
@@ -181,11 +178,12 @@ async function mountIsolatedFrame(
   if (typeof appFetch === 'function') {
     win.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
       const started = Date.now();
-      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+      const url =
+        typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
       const method = init?.method || 'GET';
       const payload = init?.body ? String(init.body) : undefined;
       return appFetch(input, init).then(async (res) => {
-        let bodyText = '';
+        let bodyText: string;
         try {
           bodyText = await res.clone().text();
         } catch {
@@ -252,7 +250,9 @@ function findElementForNode(doc: Document, node: A11yNode): Element | null {
       const txt = el.textContent?.replace(/\s+/g, ' ').trim();
       const label = el.getAttribute('aria-label')?.trim() || el.getAttribute('placeholder')?.trim();
       return txt === node.name || label === node.name;
-    }) ?? candidates[0] ?? null
+    }) ??
+    candidates[0] ??
+    null
   );
 }
 
@@ -346,7 +346,8 @@ export async function runBrowserSandboxAudit(
 
     // Phase 1: Fill all discovered text/select inputs with smart synthetic data
     const inputNodes = initialNodes.filter(
-      (n) => (n.role === 'textbox' || n.role === 'searchbox' || n.role === 'combobox') && !n.disabled
+      (n) =>
+        (n.role === 'textbox' || n.role === 'searchbox' || n.role === 'combobox') && !n.disabled
     );
     for (const inputNode of inputNodes) {
       const el = findElementForNode(frame.doc, inputNode);

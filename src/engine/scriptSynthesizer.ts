@@ -1,11 +1,13 @@
 import type { ActionStep, DetectedDefect, PlaywrightScript, Project } from '../types';
 
 function slugify(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 48) || 'regression';
+  return (
+    value
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 48) || 'regression'
+  );
 }
 
 function escapeDoubleQuotes(value: string): string {
@@ -52,7 +54,9 @@ export function synthesizePlaywrightScript(
   const stepLines: string[] = [];
 
   if (!hasGoto) {
-    stepLines.push(`  await page.goto("${escapeDoubleQuotes(defect.pageUrl || project.baseUrl)}");`);
+    stepLines.push(
+      `  await page.goto("${escapeDoubleQuotes(defect.pageUrl || project.baseUrl)}");`
+    );
   }
 
   for (const step of defect.reproductionSteps) {
@@ -83,7 +87,9 @@ export function synthesizePlaywrightScript(
       `  page.on('console', (msg) => { if (msg.type() === 'error') runtimeErrors.push(msg.text()); });`
     );
     assertions.push(`  await page.waitForTimeout(300);`);
-    assertions.push(`  expect(runtimeErrors, 'Expected zero unhandled console/page errors').toEqual([]);`);
+    assertions.push(
+      `  expect(runtimeErrors, 'Expected zero unhandled console/page errors').toEqual([]);`
+    );
   } else if (defect.type === 'Network500') {
     listeners.push(`  const failingResponses: Array<{ url: string; status: number }> = [];`);
     listeners.push(
@@ -103,7 +109,9 @@ export function synthesizePlaywrightScript(
     assertions.push(`  const hasHorizontalOverflow = await page.evaluate(() => {`);
     assertions.push(`    return document.documentElement.scrollWidth > window.innerWidth;`);
     assertions.push(`  });`);
-    assertions.push(`  expect(hasHorizontalOverflow, 'Expected no horizontal viewport overflow').toBe(false);`);
+    assertions.push(
+      `  expect(hasHorizontalOverflow, 'Expected no horizontal viewport overflow').toBe(false);`
+    );
   }
 
   const lines = [

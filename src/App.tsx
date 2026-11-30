@@ -7,12 +7,7 @@ import { MetricsBar } from './components/MetricsBar';
 import { ProjectConfigModal } from './components/ProjectConfigModal';
 import { TestRunsQueue } from './components/TestRunsQueue';
 import { runBrowserSandboxAudit } from './engine/browserRunner';
-import {
-  loadProjects,
-  loadTestRuns,
-  saveProjects,
-  saveTestRuns,
-} from './storage/persistence';
+import { loadProjects, loadTestRuns, saveProjects, saveTestRuns } from './storage/persistence';
 import type { DetectedDefect, PlaywrightScript, Project, TestRun } from './types';
 
 export default function App() {
@@ -125,9 +120,7 @@ export default function App() {
           callbacks: {
             onLog: (line) => {
               setRuns((prev) =>
-                prev.map((r) =>
-                  r.id === placeholderRunId ? { ...r, logs: [...r.logs, line] } : r
-                )
+                prev.map((r) => (r.id === placeholderRunId ? { ...r, logs: [...r.logs, line] } : r))
               );
             },
           },
@@ -183,6 +176,7 @@ export default function App() {
         />
 
         <DefectInspector
+          key={selectedRun?.id ?? 'none'}
           run={selectedRun}
           project={projects.find((p) => p.id === selectedRun?.projectId) ?? selectedProject}
           onOpenCodeModal={(script) => setActiveCodeScript(script)}
@@ -190,13 +184,16 @@ export default function App() {
         />
       </main>
 
-      <ProjectConfigModal
-        isOpen={configModalState.open}
-        mode={configModalState.mode}
-        initialProject={selectedProject}
-        onClose={() => setConfigModalState((prev) => ({ ...prev, open: false }))}
-        onSave={handleSaveProject}
-      />
+      {configModalState.open && (
+        <ProjectConfigModal
+          key={`${configModalState.mode}-${selectedProject?.id ?? 'new'}`}
+          isOpen={configModalState.open}
+          mode={configModalState.mode}
+          initialProject={selectedProject}
+          onClose={() => setConfigModalState((prev) => ({ ...prev, open: false }))}
+          onSave={handleSaveProject}
+        />
+      )}
 
       <CodeModal script={activeCodeScript} onClose={() => setActiveCodeScript(null)} />
 

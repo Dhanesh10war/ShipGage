@@ -58,7 +58,7 @@ export function isUrlWithinDomainBounds(
     return true;
   }
 
-  let baseHost = '';
+  let baseHost: string;
   try {
     baseHost = new URL(baseUrl).hostname.toLowerCase();
   } catch {
@@ -72,7 +72,11 @@ export function isUrlWithinDomainBounds(
     return false;
   }
 
-  if (parsedCandidate.protocol !== 'http:' && parsedCandidate.protocol !== 'https:' && parsedCandidate.protocol !== 'about:') {
+  if (
+    parsedCandidate.protocol !== 'http:' &&
+    parsedCandidate.protocol !== 'https:' &&
+    parsedCandidate.protocol !== 'about:'
+  ) {
     return false;
   }
 
@@ -138,7 +142,10 @@ function resolveLabelText(el: Element, doc: Document): string | undefined {
   return undefined;
 }
 
-function resolveAccessibleName(el: Element, doc: Document): { name: string; label?: string; placeholder?: string } {
+function resolveAccessibleName(
+  el: Element,
+  doc: Document
+): { name: string; label?: string; placeholder?: string } {
   const ariaLabel = el.getAttribute('aria-label')?.trim();
   const labelText = resolveLabelText(el, doc);
   const placeholder = el.getAttribute('placeholder')?.trim() || undefined;
@@ -211,9 +218,9 @@ export function parseA11yTree(
     const { name, label, placeholder } = resolveAccessibleName(el, doc);
     const idAttr = el.getAttribute('id') || undefined;
     const tagName = el.tagName.toLowerCase();
-    const inputType = tagName === 'input' ? (el.getAttribute('type') || 'text').toLowerCase() : undefined;
-    const disabled =
-      el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true';
+    const inputType =
+      tagName === 'input' ? (el.getAttribute('type') || 'text').toLowerCase() : undefined;
+    const disabled = el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true';
     const isAlreadyActive =
       el.getAttribute('aria-selected') === 'true' ||
       el.getAttribute('aria-pressed') === 'true' ||
@@ -227,7 +234,9 @@ export function parseA11yTree(
 
     const optionsList =
       tagName === 'select'
-        ? Array.from(el.querySelectorAll('option')).map((opt) => opt.getAttribute('value') || opt.textContent?.trim() || '')
+        ? Array.from(el.querySelectorAll('option')).map(
+            (opt) => opt.getAttribute('value') || opt.textContent?.trim() || ''
+          )
         : undefined;
 
     const htmlEl = el as HTMLElement;

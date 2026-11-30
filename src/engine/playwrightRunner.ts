@@ -144,13 +144,15 @@ async function extractPageA11yNodes(
       const placeholder = el.getAttribute('placeholder')?.trim() || undefined;
       const title = el.getAttribute('title')?.trim();
       const tag = el.tagName.toLowerCase();
-      const inputType = tag === 'input' ? (el.getAttribute('type') || 'text').toLowerCase() : undefined;
+      const inputType =
+        tag === 'input' ? (el.getAttribute('type') || 'text').toLowerCase() : undefined;
       const inputVal =
         tag === 'input' && ['submit', 'button', 'reset'].includes(inputType || '')
           ? el.getAttribute('value')?.trim()
           : undefined;
       const text = el.textContent?.replace(/\s+/g, ' ').trim();
-      const name = ariaLabel || labelText || inputVal || text || placeholder || title || `${role}-${idx}`;
+      const name =
+        ariaLabel || labelText || inputVal || text || placeholder || title || `${role}-${idx}`;
 
       const htmlEl = el as HTMLElement;
       const style = window.getComputedStyle(el);
@@ -280,7 +282,7 @@ function attachPageListeners(
   page.on('response', async (res) => {
     const status = res.status();
     if (status < 400) return;
-    let responseBody = '';
+    let responseBody: string;
     try {
       responseBody = (await res.text()).slice(0, 600);
     } catch {
@@ -300,7 +302,10 @@ function attachPageListeners(
 }
 
 async function resolvePlaywrightLocator(page: Page, node: A11yNode) {
-  if ((node.role === 'textbox' || node.role === 'searchbox' || node.role === 'combobox') && node.label) {
+  if (
+    (node.role === 'textbox' || node.role === 'searchbox' || node.role === 'combobox') &&
+    node.label
+  ) {
     return page.getByLabel(node.label).first();
   }
   if ((node.role === 'textbox' || node.role === 'searchbox') && node.placeholder) {
@@ -445,7 +450,10 @@ export async function runPlaywrightAudit(
 
     // Fill inputs
     const inputs = initialState.nodes
-      .filter((n) => (n.role === 'textbox' || n.role === 'searchbox' || n.role === 'combobox') && !n.disabled)
+      .filter(
+        (n) =>
+          (n.role === 'textbox' || n.role === 'searchbox' || n.role === 'combobox') && !n.disabled
+      )
       .slice(0, 6);
 
     for (const inputNode of inputs) {
@@ -625,12 +633,18 @@ export async function runPlaywrightAudit(
           attachPageListeners(replayPage, rConsole, rNetwork);
 
           try {
-            await replayPage.goto(project.baseUrl, { waitUntil: 'domcontentloaded', timeout: 15_000 });
+            await replayPage.goto(project.baseUrl, {
+              waitUntil: 'domcontentloaded',
+              timeout: 15_000,
+            });
             await replayPage.waitForTimeout(300);
 
             for (const st of reproSteps) {
               if (st.actionType === 'goto') continue;
-              const stateNow = await extractPageA11yNodes(replayPage, project.destructiveActionsBlocked);
+              const stateNow = await extractPageA11yNodes(
+                replayPage,
+                project.destructiveActionsBlocked
+              );
               const match = stateNow.nodes.find((n) => n.semanticLocator === st.targetLocator);
               if (!match) continue;
               const loc = await resolvePlaywrightLocator(replayPage, match);
@@ -651,7 +665,10 @@ export async function runPlaywrightAudit(
               return { reproduced: rNetwork.some((e) => e.status >= 400) };
             }
             if (targetCandidate.type === 'VisualOverlap') {
-              const after = await extractPageA11yNodes(replayPage, project.destructiveActionsBlocked);
+              const after = await extractPageA11yNodes(
+                replayPage,
+                project.destructiveActionsBlocked
+              );
               const vis = detectVisualOverlaps({
                 nodes: after.nodes,
                 pageUrl: replayPage.url(),

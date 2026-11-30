@@ -140,9 +140,7 @@ export function detectDeadEndDefect(params: {
     waitDurationMs = DEFAULT_DEAD_END_TIMEOUT_MS,
   } = params;
 
-  const is404 =
-    /\/404(\b|$)/i.test(urlAfter) ||
-    /\b404\b.*not\s+found/i.test(pageTitleAfter);
+  const is404 = /\/404(\b|$)/i.test(urlAfter) || /\b404\b.*not\s+found/i.test(pageTitleAfter);
 
   if (is404) {
     return {
@@ -178,7 +176,8 @@ export function detectDeadEndDefect(params: {
 
   const domChanged = domSignatureBefore !== domSignatureAfter;
   const urlChanged = urlBefore !== urlAfter;
-  const hadSideEffect = domChanged || urlChanged || newConsoleErrorCount > 0 || newNetworkEventCount > 0;
+  const hadSideEffect =
+    domChanged || urlChanged || newConsoleErrorCount > 0 || newNetworkEventCount > 0;
 
   if (!hadSideEffect && (clickedNode.role === 'button' || clickedNode.role === 'link')) {
     return {
@@ -235,7 +234,10 @@ export function detectVisualOverlaps(params: {
       const a = nodes[i];
       const b = nodes[j];
       if (!boxesIntersect(a.boundingBox, b.boundingBox)) continue;
-      if (isBoxContained(a.boundingBox, b.boundingBox) || isBoxContained(b.boundingBox, a.boundingBox)) {
+      if (
+        isBoxContained(a.boundingBox, b.boundingBox) ||
+        isBoxContained(b.boundingBox, a.boundingBox)
+      ) {
         continue;
       }
 

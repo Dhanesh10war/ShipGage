@@ -13,7 +13,14 @@ import {
   ShieldAlert,
   Terminal,
 } from 'lucide-react';
-import type { ActionStep, DetectedDefect, PlaywrightScript, Project, SnapshotFrame, TestRun } from '../types';
+import type {
+  ActionStep,
+  DetectedDefect,
+  PlaywrightScript,
+  Project,
+  SnapshotFrame,
+  TestRun,
+} from '../types';
 
 interface DefectInspectorProps {
   run: TestRun | null;
@@ -32,7 +39,9 @@ function StepBadge({ actionType }: { actionType: ActionStep['actionType'] }) {
     assert: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
   };
   return (
-    <span className={`rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase ${styles[actionType]}`}>
+    <span
+      className={`rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase ${styles[actionType]}`}
+    >
       {actionType}
     </span>
   );
@@ -109,7 +118,7 @@ export function DefectInspector({
   onOpenGitHubModal,
 }: DefectInspectorProps) {
   const [selectedDefectIdx, setSelectedDefectIdx] = useState(0);
-  const [stepCursor, setStepCursor] = useState(0);
+  const [stepCursor, setStepCursor] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [copiedSlack, setCopiedSlack] = useState(false);
 
@@ -123,29 +132,21 @@ export function DefectInspector({
     return run?.steps ?? [];
   }, [activeDefect, run]);
 
-  useEffect(() => {
-    setSelectedDefectIdx(0);
-    setStepCursor(Math.max(0, (run?.steps?.length ?? 1) - 1));
-    setIsPlaying(false);
-  }, [run?.id]);
-
-  useEffect(() => {
-    if (timelineSteps.length > 0) {
-      setStepCursor(timelineSteps.length - 1);
-    } else {
-      setStepCursor(0);
-    }
-  }, [activeDefect?.id, timelineSteps.length]);
+  const effectiveCursor =
+    stepCursor === null
+      ? Math.max(0, timelineSteps.length - 1)
+      : Math.min(stepCursor, Math.max(0, timelineSteps.length - 1));
 
   useEffect(() => {
     if (!isPlaying || timelineSteps.length <= 1) return;
     const timer = setInterval(() => {
       setStepCursor((prev) => {
-        if (prev >= timelineSteps.length - 1) {
+        const current = prev ?? Math.max(0, timelineSteps.length - 1);
+        if (current >= timelineSteps.length - 1) {
           setIsPlaying(false);
-          return prev;
+          return current;
         }
-        return prev + 1;
+        return current + 1;
       });
     }, 950);
     return () => clearInterval(timer);
@@ -159,7 +160,7 @@ export function DefectInspector({
     );
   }
 
-  const currentStep = timelineSteps[stepCursor] ?? null;
+  const currentStep = timelineSteps[effectiveCursor] ?? null;
   const activeScript = activeDefect
     ? run.scripts.find((s) => s.defectId === activeDefect.id || s.id === activeDefect.scriptId)
     : undefined;
@@ -181,10 +182,12 @@ export function DefectInspector({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-forge-border px-5 py-3.5">
         <div>
           <h2 className="text-sm font-semibold text-white">
-            Split-Screen Defect Inspector — <span className="font-mono text-violet-300">{run.id}</span>
+            Split-Screen Defect Inspector —{' '}
+            <span className="font-mono text-violet-300">{run.id}</span>
           </h2>
           <p className="text-xs text-slate-400">
-            {run.projectName} · {run.pagesCrawledCount} state(s) mapped · {run.actionsExecutedCount} step(s) executed
+            {run.projectName} · {run.pagesCrawledCount} state(s) mapped · {run.actionsExecutedCount}{' '}
+            step(s) executed
           </p>
         </div>
 
@@ -194,7 +197,11 @@ export function DefectInspector({
               <button
                 key={def.id}
                 type="button"
-                onClick={() => setSelectedDefectIdx(idx)}
+                onClick={() => {
+                  setSelectedDefectIdx(idx);
+                  setStepCursor(null);
+                  setIsPlaying(false);
+                }}
                 className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
                   idx === selectedDefectIdx
                     ? 'border-violet-500 bg-violet-600/20 text-white'
@@ -220,8 +227,8 @@ export function DefectInspector({
               <button
                 type="button"
                 aria-label="Previous step"
-                disabled={stepCursor <= 0}
-                onClick={() => setStepCursor((c) => Math.max(0, c - 1))}
+                disabled={effectiveCursor <= 0}
+                onClick={() => setStepCursor(Math.max(0, effectiveCursor - 1))}
                 className="rounded-md border border-forge-border bg-forge-bg p-1.5 text-slate-300 transition hover:text-white disabled:opacity-40"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
@@ -231,7 +238,7 @@ export function DefectInspector({
                 aria-label={isPlaying ? 'Pause replay' : 'Play replay'}
                 disabled={timelineSteps.length <= 1}
                 onClick={() => {
-                  if (!isPlaying && stepCursor >= timelineSteps.length - 1) {
+                  if (!isPlaying && effectiveCursor >= timelineSteps.length - 1) {
                     setStepCursor(0);
                   }
                   setIsPlaying((p) => !p);
@@ -244,8 +251,10 @@ export function DefectInspector({
               <button
                 type="button"
                 aria-label="Next step"
-                disabled={stepCursor >= timelineSteps.length - 1}
-                onClick={() => setStepCursor((c) => Math.min(timelineSteps.length - 1, c + 1))}
+                disabled={effectiveCursor >= timelineSteps.length - 1}
+                onClick={() =>
+                  setStepCursor(Math.min(timelineSteps.length - 1, effectiveCursor + 1))
+                }
                 className="rounded-md border border-forge-border bg-forge-bg p-1.5 text-slate-300 transition hover:text-white disabled:opacity-40"
               >
                 <ChevronRight className="h-3.5 w-3.5" />
@@ -265,7 +274,7 @@ export function DefectInspector({
                       setStepCursor(idx);
                     }}
                     className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition ${
-                      idx === stepCursor
+                      idx === effectiveCursor
                         ? 'border-violet-500 bg-violet-600/20 text-white'
                         : 'border-forge-border bg-forge-bg text-slate-400 hover:text-slate-200'
                     }`}
@@ -283,7 +292,9 @@ export function DefectInspector({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <StepBadge actionType={currentStep.actionType} />
-                        <code className="font-mono text-violet-300">{currentStep.targetLocator}</code>
+                        <code className="font-mono text-violet-300">
+                          {currentStep.targetLocator}
+                        </code>
                       </div>
                       <span className="font-mono text-[11px] text-slate-400">
                         {currentStep.durationMs}ms · {currentStep.urlAfter}
@@ -339,7 +350,8 @@ export function DefectInspector({
               <CheckCircle2 className="h-10 w-10 text-emerald-400" />
               <h3 className="mt-3 text-base font-semibold text-white">All User Flows Healthy</h3>
               <p className="mt-1 max-w-sm text-xs text-slate-400">
-                Zero unhandled console exceptions, HTTP 4xx/5xx failures, dead-end CTAs, or visual overlaps were verified during this autonomous crawl.
+                Zero unhandled console exceptions, HTTP 4xx/5xx failures, dead-end CTAs, or visual
+                overlaps were verified during this autonomous crawl.
               </p>
             </div>
           ) : (

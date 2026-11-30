@@ -135,7 +135,9 @@ export function parseStorageState(rawJson: string, baseUrl: string): ParsedStora
     }
 
     if (obj.localStorage && typeof obj.localStorage === 'object' && !Array.isArray(obj.origins)) {
-      origins.push(normalizeOrigin({ origin: defaultOrigin, localStorage: obj.localStorage }, defaultOrigin));
+      origins.push(
+        normalizeOrigin({ origin: defaultOrigin, localStorage: obj.localStorage }, defaultOrigin)
+      );
     }
   } else {
     return {
