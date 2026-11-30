@@ -62,8 +62,11 @@ export interface StorageState {
   origins: StorageStateOrigin[];
 }
 
+export type VaultKeyMode = 'passphrase' | 'device-vault';
+
 export interface EncryptedStoragePayload {
   algorithm: 'AES-GCM';
+  keyMode: VaultKeyMode;
   iv: string;
   ciphertext: string;
   salt: string;
@@ -77,6 +80,7 @@ export interface Project {
   destructiveActionsBlocked: boolean;
   storageStateJson?: string;
   encryptedStorageState?: EncryptedStoragePayload;
+  storageStateLocked?: boolean;
   slackWebhookUrl?: string;
   githubRepo?: string;
   mockTargetId?: string;

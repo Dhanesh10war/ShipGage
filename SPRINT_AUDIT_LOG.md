@@ -70,19 +70,19 @@
 
 ### 1. What's Done
 
-- [x] Built [`src/components/ProjectConfigModal.tsx`](src/components/ProjectConfigModal.tsx) with Target Base URL, Allowed Domains whitelist, Destructive Actions Guardrail toggle, Storage State JSON editor/sample loader, GitHub Repo slug, and Slack Webhook URL fields.
-- [x] Implemented [`src/engine/authInjector.ts`](src/engine/authInjector.ts) (`parseStorageState`, `buildStorageInjectionScript`, `redactStorageState`, `encryptStorageState`, `decryptStorageState`) supporting standard Playwright JSON, cookie arrays, shorthand `{ token, localStorage }`, and Web Crypto `AES-GCM` (256-bit) encryption.
+- [x] Built [`src/components/ProjectConfigModal.tsx`](src/components/ProjectConfigModal.tsx) with Target Base URL, Allowed Domains whitelist, Destructive Actions Guardrail toggle, Storage State JSON editor/sample loader, optional Vault Passphrase protection, inline encrypted-credential unlock, GitHub Repo slug, and Slack Webhook URL fields.
+- [x] Implemented [`src/engine/authInjector.ts`](src/engine/authInjector.ts) (`parseStorageState`, `buildStorageInjectionScript`, `redactStorageState`, `encryptStorageState`, `decryptStorageState`, `getOrCreateDeviceVaultSecret`, `setSessionVaultPassphrase`) supporting standard Playwright JSON, cookie arrays, shorthand `{ token, localStorage }`, and Web Crypto `AES-GCM` (256-bit) encryption without any hardcoded key literal.
+- [x] Updated [`src/storage/persistence.ts`](src/storage/persistence.ts) (`saveProjects`, `loadProjects`, `hydrateProjects`) to strip plaintext `storageStateJson` before writing to `localStorage` and automatically decrypt `encryptedStorageState` into memory on load (or lock passphrase-protected entries until unlocked via [`App.tsx`](src/App.tsx) / [`ProjectConfigModal.tsx`](src/components/ProjectConfigModal.tsx)).
 - [x] Created 5 synthetic mock targets in [`src/data/mockTargets.ts`](src/data/mockTargets.ts): `Clean Healthy App`, `Console Crash App`, `Network 500 Failure`, `Dead-End CTA`, and `Visual Overlap App` (real executable HTML/JS documents usable in both browser sandbox iframes and HTTP Chromium crawls).
-- [x] Added unit tests in [`tests/engine/authInjector.test.ts`](tests/engine/authInjector.test.ts).
+- [x] Added unit and persistence hydration tests in [`tests/engine/authInjector.test.ts`](tests/engine/authInjector.test.ts) and [`tests/storage/persistence.test.ts`](tests/storage/persistence.test.ts).
 
 ### 2. What's Left
 
-- [ ] Wire passphrase/key-vault management so `encryptStorageState` does not rely on a hardcoded default local key constant (`DEFAULT_LOCAL_KEY_MATERIAL`) when persisting sensitive staging tokens.
-- [ ] Automatically decrypt `project.encryptedStorageState` on load in [`src/storage/persistence.ts`](src/storage/persistence.ts) if `storageStateJson` is stripped before saving.
+- None for Day 2 (all Day 2 left & improvement items completed).
 
 ### 3. What Needs Improvement
 
-- Currently [`src/storage/persistence.ts`](src/storage/persistence.ts) persists both `storageStateJson` and `encryptedStorageState` on `Project` in `localStorage` so synchronous crawls can read it; once user-unlock or async hydration is added, omit plaintext `storageStateJson` from `localStorage`.
+- When backend Supabase sync is connected in Phase 3, verify server-side envelope encryption / KMS wrapping alongside client-side AES-GCM-256 so CI webhooks can launch authenticated Playwright workers without manual dashboard unlock.
 
 ### 4. Next Day Work
 
@@ -90,7 +90,7 @@
 
 ### 5. Verification Gate
 
-- `npm run test` ([`tests/engine/authInjector.test.ts`](tests/engine/authInjector.test.ts)): **5/5 passed**.
+- `npm run test` ([`tests/engine/authInjector.test.ts`](tests/engine/authInjector.test.ts) & [`tests/storage/persistence.test.ts`](tests/storage/persistence.test.ts)): **8/8 passed** (full suite: **7 files, 21/21 passed**).
 
 ---
 

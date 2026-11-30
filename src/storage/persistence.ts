@@ -1,5 +1,10 @@
 import type { Project, TestRun } from '../types';
 import { buildDefaultProjects } from '../data/mockTargets';
+import {
+  decryptStorageState,
+  getOrCreateDeviceVaultSecret,
+  getSessionVaultPassphrase,
+} from '../engine/authInjector';
 import { synthesizePlaywrightScript } from '../engine/scriptSynthesizer';
 
 const PROJECTS_STORAGE_KEY = 'qaforge_projects_v1';
@@ -243,23 +248,87 @@ export function loadProjects(): Project[] {
     const raw = window.localStorage.getItem(PROJECTS_STORAGE_KEY);
     if (!raw) {
       const defaults = buildDefaultProjects();
-      window.localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(defaults));
+      saveProjects(defaults);
       return defaults;
     }
     const parsed = JSON.parse(raw) as Project[];
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : buildDefaultProjects();
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      return buildDefaultProjects();
+    }
+    return parsed.map((proj) => ({
+      ...proj,
+      storageStateLocked: Boolean(proj.encryptedStorageState && !proj.storageStateJson),
+    }));
   } catch {
     return buildDefaultProjects();
   }
 }
 
+/**
+ * Persists projects to localStorage while stripping plaintext `storageStateJson`
+ * so session cookies/tokens are only stored encrypted at rest.
+ */
 export function saveProjects(projects: Project[]): void {
   if (!isBrowserStorageAvailable()) return;
   try {
-    window.localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(projects));
+    const sanitized = projects.map(
+      ({ storageStateJson: _omittedPlaintext, storageStateLocked: _omittedLock, ...rest }) => rest
+    );
+    window.localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(sanitized));
   } catch {
     // Ignore storage quota errors
   }
+}
+
+/**
+ * Asynchronously decrypts `project.encryptedStorageState` into memory-only
+ * `storageStateJson` using either the device vault key or an explicit/session passphrase.
+ */
+export async function hydrateProjects(
+  projects: Project[],
+  explicitPassphrase?: string
+): Promise<Project[]> {
+  const activePassphrase = explicitPassphrase?.trim() || getSessionVaultPassphrase();
+  let cachedDeviceSecret: string | null = null;
+
+  return Promise.all(
+    projects.map(async (project) => {
+      if (project.storageStateJson || !project.encryptedStorageState) {
+        return { ...project, storageStateLocked: false };
+      }
+
+      const payload = project.encryptedStorageState;
+      const keyMode = payload.keyMode ?? 'device-vault';
+
+      try {
+        let secret: string | null = null;
+        if (keyMode === 'passphrase') {
+          secret = activePassphrase;
+        } else {
+          if (!cachedDeviceSecret) {
+            cachedDeviceSecret = await getOrCreateDeviceVaultSecret();
+          }
+          secret = cachedDeviceSecret;
+        }
+
+        if (!secret) {
+          return { ...project, storageStateLocked: true };
+        }
+
+        const decrypted = await decryptStorageState(payload, secret);
+        return {
+          ...project,
+          storageStateJson: decrypted,
+          storageStateLocked: false,
+        };
+      } catch {
+        return {
+          ...project,
+          storageStateLocked: true,
+        };
+      }
+    })
+  );
 }
 
 export function loadTestRuns(projects: Project[]): TestRun[] {

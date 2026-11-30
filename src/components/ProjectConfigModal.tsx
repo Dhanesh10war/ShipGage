@@ -1,12 +1,16 @@
 import { useState } from 'react';
-import { KeyRound, Lock, ShieldAlert, X } from 'lucide-react';
+import { KeyRound, Lock, ShieldAlert, Unlock, X } from 'lucide-react';
 import { DESTRUCTIVE_ACTION_KEYWORDS } from '../engine/a11yParser';
 import {
+  decryptStorageState,
   encryptStorageState,
+  getOrCreateDeviceVaultSecret,
+  getSessionVaultPassphrase,
   parseStorageState,
   SAMPLE_STORAGE_STATE_JSON,
+  setSessionVaultPassphrase,
 } from '../engine/authInjector';
-import type { Project } from '../types';
+import type { EncryptedStoragePayload, Project } from '../types';
 
 interface ProjectConfigModalProps {
   isOpen: boolean;
@@ -33,6 +37,9 @@ export function ProjectConfigModal({
     editingProject?.destructiveActionsBlocked ?? true
   );
   const [storageStateJson, setStorageStateJson] = useState(editingProject?.storageStateJson ?? '');
+  const [vaultPassphrase, setVaultPassphrase] = useState(getSessionVaultPassphrase() ?? '');
+  const [unlockPassphrase, setUnlockPassphrase] = useState('');
+  const [isLocked, setIsLocked] = useState(Boolean(editingProject?.storageStateLocked));
   const [githubRepo, setGithubRepo] = useState(editingProject?.githubRepo ?? '');
   const [slackWebhookUrl, setSlackWebhookUrl] = useState(editingProject?.slackWebhookUrl ?? '');
   const [formError, setFormError] = useState<string | null>(null);
@@ -40,6 +47,27 @@ export function ProjectConfigModal({
   if (!isOpen) return null;
 
   const parsedAuth = parseStorageState(storageStateJson, baseUrl);
+
+  const handleUnlockStoredCredentials = async () => {
+    if (!editingProject?.encryptedStorageState) return;
+    if (!unlockPassphrase.trim()) {
+      setFormError('Enter your vault passphrase to unlock stored credentials.');
+      return;
+    }
+    try {
+      const decrypted = await decryptStorageState(
+        editingProject.encryptedStorageState,
+        unlockPassphrase.trim()
+      );
+      setSessionVaultPassphrase(unlockPassphrase.trim());
+      setVaultPassphrase(unlockPassphrase.trim());
+      setStorageStateJson(decrypted);
+      setIsLocked(false);
+      setFormError(null);
+    } catch {
+      setFormError('Incorrect vault passphrase — unable to decrypt storage state.');
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,9 +96,27 @@ export function ProjectConfigModal({
     const allowedDomains =
       parsedDomains.length > 0 ? parsedDomains : [normalizedUrl.hostname.toLowerCase()];
 
-    const encryptedStorageState = storageStateJson.trim()
-      ? await encryptStorageState(storageStateJson)
-      : undefined;
+    let encryptedStorageState: EncryptedStoragePayload | undefined;
+    if (storageStateJson.trim()) {
+      const trimmedPass = vaultPassphrase.trim();
+      if (trimmedPass) {
+        setSessionVaultPassphrase(trimmedPass);
+        encryptedStorageState = await encryptStorageState(
+          storageStateJson,
+          trimmedPass,
+          'passphrase'
+        );
+      } else {
+        const deviceSecret = await getOrCreateDeviceVaultSecret();
+        encryptedStorageState = await encryptStorageState(
+          storageStateJson,
+          deviceSecret,
+          'device-vault'
+        );
+      }
+    } else if (isLocked && editingProject?.encryptedStorageState) {
+      encryptedStorageState = editingProject.encryptedStorageState;
+    }
 
     const savedProject: Project = {
       id: mode === 'edit' && initialProject ? initialProject.id : `proj-${Date.now()}`,
@@ -80,6 +126,7 @@ export function ProjectConfigModal({
       destructiveActionsBlocked: destructiveBlocked,
       storageStateJson: storageStateJson.trim() || undefined,
       encryptedStorageState,
+      storageStateLocked: isLocked && !storageStateJson.trim(),
       githubRepo: githubRepo.trim() || undefined,
       slackWebhookUrl: slackWebhookUrl.trim() || undefined,
       mockTargetId: mode === 'edit' ? initialProject?.mockTargetId : undefined,
@@ -242,8 +289,51 @@ export function ProjectConfigModal({
               )}
               <span className="inline-flex items-center gap-1 text-slate-400">
                 <Lock className="h-3 w-3" />
-                AES-GCM-256 encrypted at rest
+                AES-GCM-256 encrypted at rest (no plaintext in localStorage)
               </span>
+            </div>
+
+            {isLocked && (
+              <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
+                <p className="font-medium text-amber-200">
+                  Encrypted Storage State is locked. Enter your vault passphrase to view or edit:
+                </p>
+                <div className="mt-2 flex gap-2">
+                  <input
+                    type="password"
+                    value={unlockPassphrase}
+                    onChange={(e) => setUnlockPassphrase(e.target.value)}
+                    placeholder="Enter vault passphrase..."
+                    aria-label="Unlock vault passphrase"
+                    className="h-8 flex-1 rounded-lg border border-forge-border bg-forge-bg px-3 text-xs text-slate-100 outline-none focus:border-violet-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleUnlockStoredCredentials}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-amber-500 px-3 text-xs font-semibold text-slate-950 transition hover:bg-amber-400"
+                  >
+                    <Unlock className="h-3.5 w-3.5" />
+                    <span>Unlock</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="mt-3">
+              <label
+                htmlFor="cfg-vault-passphrase"
+                className="mb-1.5 block font-medium text-slate-300"
+              >
+                Vault Passphrase (optional — leave blank for per-device IndexedDB key)
+              </label>
+              <input
+                id="cfg-vault-passphrase"
+                type="password"
+                value={vaultPassphrase}
+                onChange={(e) => setVaultPassphrase(e.target.value)}
+                placeholder="Optional passphrase to protect stored auth cookies/JWTs"
+                className="h-9 w-full rounded-lg border border-forge-border bg-forge-bg px-3 text-slate-100 outline-none focus:border-violet-500"
+              />
             </div>
           </div>
 

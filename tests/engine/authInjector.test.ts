@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   decryptStorageState,
   encryptStorageState,
+  getOrCreateDeviceVaultSecret,
   parseStorageState,
   redactStorageState,
   SAMPLE_STORAGE_STATE_JSON,
@@ -42,13 +43,27 @@ describe('Storage State Injector (Day 2)', () => {
     expect(redacted.cookies[0].value).toContain('***');
   });
 
-  it('encrypts and decrypts storage state with AES-GCM-256 when Web Crypto is available', async () => {
-    const encrypted = await encryptStorageState(SAMPLE_STORAGE_STATE_JSON);
+  it('encrypts and decrypts storage state with explicit passphrase and rejects wrong passphrase', async () => {
+    const passphrase = 'correct-horse-battery-staple';
+    const encrypted = await encryptStorageState(
+      SAMPLE_STORAGE_STATE_JSON,
+      passphrase,
+      'passphrase'
+    );
     if (encrypted) {
       expect(encrypted.algorithm).toBe('AES-GCM');
+      expect(encrypted.keyMode).toBe('passphrase');
       expect(encrypted.ciphertext).not.toContain('session_id');
-      const plain = await decryptStorageState(encrypted);
+      const plain = await decryptStorageState(encrypted, passphrase);
       expect(plain).toBe(SAMPLE_STORAGE_STATE_JSON);
+      await expect(decryptStorageState(encrypted, 'wrong-passphrase')).rejects.toThrow();
     }
+  });
+
+  it('generates a random 256-bit device vault secret when no passphrase is supplied', async () => {
+    const s1 = await getOrCreateDeviceVaultSecret();
+    const s2 = await getOrCreateDeviceVaultSecret();
+    expect(s1).toMatch(/^[0-9a-f]{64}$/);
+    expect(s2).toBe(s1);
   });
 });

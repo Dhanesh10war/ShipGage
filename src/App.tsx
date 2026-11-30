@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Lock, Unlock } from 'lucide-react';
 import { CodeModal } from './components/CodeModal';
 import { DefectInspector } from './components/DefectInspector';
 import { GitHubIssueModal } from './components/GitHubIssueModal';
@@ -6,8 +7,15 @@ import { Header } from './components/Header';
 import { MetricsBar } from './components/MetricsBar';
 import { ProjectConfigModal } from './components/ProjectConfigModal';
 import { TestRunsQueue } from './components/TestRunsQueue';
+import { setSessionVaultPassphrase } from './engine/authInjector';
 import { runBrowserSandboxAudit } from './engine/browserRunner';
-import { loadProjects, loadTestRuns, saveProjects, saveTestRuns } from './storage/persistence';
+import {
+  hydrateProjects,
+  loadProjects,
+  loadTestRuns,
+  saveProjects,
+  saveTestRuns,
+} from './storage/persistence';
 import type { DetectedDefect, PlaywrightScript, Project, TestRun } from './types';
 
 export default function App() {
@@ -30,18 +38,37 @@ export default function App() {
     script?: PlaywrightScript;
   } | null>(null);
   const [auditError, setAuditError] = useState<string | null>(null);
+  const [vaultUnlockInput, setVaultUnlockInput] = useState('');
   const [playwrightBridgeAvailable, setPlaywrightBridgeAvailable] = useState(false);
 
   useEffect(() => {
-    if (!import.meta.env.DEV) return;
-    fetch('/api/health')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data && data.playwright === true) {
-          setPlaywrightBridgeAvailable(true);
-        }
-      })
-      .catch(() => {});
+    let active = true;
+    const needsHydration = projects.some((p) =>
+      Boolean(p.encryptedStorageState && !p.storageStateJson)
+    );
+    if (needsHydration) {
+      hydrateProjects(projects)
+        .then((hydrated) => {
+          if (active) setProjects(hydrated);
+        })
+        .catch(() => {});
+    }
+
+    if (import.meta.env.DEV) {
+      fetch('/api/health')
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (active && data && data.playwright === true) {
+            setPlaywrightBridgeAvailable(true);
+          }
+        })
+        .catch(() => {});
+    }
+    return () => {
+      active = false;
+    };
+    // Hydrate once on initial mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const selectedProject = useMemo(
@@ -68,8 +95,29 @@ export default function App() {
     setSelectedProjectId(updated.id);
   };
 
+  const handleUnlockVault = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!vaultUnlockInput.trim()) return;
+    setSessionVaultPassphrase(vaultUnlockInput.trim());
+    const hydrated = await hydrateProjects(projects, vaultUnlockInput.trim());
+    setProjects(hydrated);
+    const stillLocked = hydrated.find((p) => p.id === selectedProject?.id)?.storageStateLocked;
+    if (stillLocked) {
+      setAuditError('Incorrect vault passphrase for this target.');
+    } else {
+      setAuditError(null);
+      setVaultUnlockInput('');
+    }
+  };
+
   const handleRunAudit = async () => {
     if (!selectedProject || runningCount > 0) return;
+    if (selectedProject.storageStateLocked) {
+      setAuditError(
+        `Storage state for "${selectedProject.name}" is encrypted. Unlock the vault passphrase before running an audit.`
+      );
+      return;
+    }
     setAuditError(null);
 
     const placeholderRunId = `run-live-${Date.now()}`;
@@ -158,6 +206,38 @@ export default function App() {
       />
 
       <main className="mx-auto max-w-[1440px] space-y-5 px-5 py-6">
+        {selectedProject?.storageStateLocked && (
+          <form
+            onSubmit={handleUnlockVault}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-200"
+          >
+            <div className="flex items-center gap-2">
+              <Lock className="h-4 w-4 shrink-0 text-amber-400" />
+              <span>
+                Auth storage state for <strong>{selectedProject.name}</strong> is encrypted with a
+                passphrase. Unlock to inject session cookies into audits:
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="password"
+                value={vaultUnlockInput}
+                onChange={(e) => setVaultUnlockInput(e.target.value)}
+                placeholder="Vault passphrase..."
+                aria-label="Dashboard vault passphrase"
+                className="h-8 rounded-lg border border-forge-border bg-forge-bg px-3 text-xs text-slate-100 outline-none focus:border-violet-500"
+              />
+              <button
+                type="submit"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-amber-500 px-3 font-semibold text-slate-950 transition hover:bg-amber-400"
+              >
+                <Unlock className="h-3.5 w-3.5" />
+                <span>Unlock Vault</span>
+              </button>
+            </div>
+          </form>
+        )}
+
         {auditError && (
           <div
             role="alert"

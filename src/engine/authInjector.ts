@@ -3,6 +3,7 @@ import type {
   StorageState,
   StorageStateCookie,
   StorageStateOrigin,
+  VaultKeyMode,
 } from '../types';
 
 export interface ParsedStorageStateResult {
@@ -249,16 +250,125 @@ async function deriveAesKey(passphrase: string, salt: Uint8Array): Promise<Crypt
   );
 }
 
-const DEFAULT_LOCAL_KEY_MATERIAL = 'qaforge-local-vault-key-v1';
+const VAULT_IDB_NAME = 'qaforge_vault_db';
+const VAULT_IDB_STORE = 'vault_keys';
+const DEVICE_KEY_RECORD_ID = 'device_master_secret';
+
+let ephemeralDeviceSecret: string | null = null;
+let sessionPassphrase: string | null = null;
+
+function generateRandomSecretHex(): string {
+  const bytes = new Uint8Array(32);
+  if (globalThis.crypto?.getRandomValues) {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
 
 /**
- * Encrypts raw storage state JSON using AES-GCM-256 via Web Crypto API.
+ * Sets or clears the operator's in-memory vault passphrase for the current session.
+ * Never persisted to localStorage or disk.
+ */
+export function setSessionVaultPassphrase(passphrase: string | null): void {
+  sessionPassphrase = passphrase && passphrase.trim() ? passphrase.trim() : null;
+}
+
+export function getSessionVaultPassphrase(): string | null {
+  return sessionPassphrase;
+}
+
+/**
+ * Retrieves or generates a random 256-bit per-device vault key stored in IndexedDB
+ * (kept separate from localStorage project metadata; falls back to memory in test envs).
+ */
+export async function getOrCreateDeviceVaultSecret(): Promise<string> {
+  if (ephemeralDeviceSecret) return ephemeralDeviceSecret;
+
+  if (typeof indexedDB !== 'undefined') {
+    const existing = await new Promise<string | null>((resolve) => {
+      try {
+        const req = indexedDB.open(VAULT_IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(VAULT_IDB_STORE)) {
+            db.createObjectStore(VAULT_IDB_STORE, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction(VAULT_IDB_STORE, 'readonly');
+          const getReq = tx.objectStore(VAULT_IDB_STORE).get(DEVICE_KEY_RECORD_ID);
+          getReq.onsuccess = () => {
+            const val = (getReq.result as { secret?: string } | undefined)?.secret ?? null;
+            db.close();
+            resolve(val);
+          };
+          getReq.onerror = () => {
+            db.close();
+            resolve(null);
+          };
+        };
+        req.onerror = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
+
+    if (existing) {
+      ephemeralDeviceSecret = existing;
+      return existing;
+    }
+  }
+
+  const created = generateRandomSecretHex();
+  ephemeralDeviceSecret = created;
+
+  if (typeof indexedDB !== 'undefined') {
+    await new Promise<void>((resolve) => {
+      try {
+        const req = indexedDB.open(VAULT_IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(VAULT_IDB_STORE)) {
+            db.createObjectStore(VAULT_IDB_STORE, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction(VAULT_IDB_STORE, 'readwrite');
+          tx.objectStore(VAULT_IDB_STORE).put({ id: DEVICE_KEY_RECORD_ID, secret: created });
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onerror = () => {
+            db.close();
+            resolve();
+          };
+        };
+        req.onerror = () => resolve();
+      } catch {
+        resolve();
+      }
+    });
+  }
+
+  return created;
+}
+
+/**
+ * Encrypts raw storage state JSON using AES-GCM-256 via Web Crypto API and an explicit secret.
  */
 export async function encryptStorageState(
   rawJson: string,
-  secret = DEFAULT_LOCAL_KEY_MATERIAL
+  secret: string,
+  keyMode: VaultKeyMode = 'passphrase'
 ): Promise<EncryptedStoragePayload | undefined> {
-  if (!rawJson.trim() || !globalThis.crypto?.subtle) {
+  if (!rawJson.trim() || !secret.trim() || !globalThis.crypto?.subtle) {
     return undefined;
   }
 
@@ -274,6 +384,7 @@ export async function encryptStorageState(
 
   return {
     algorithm: 'AES-GCM',
+    keyMode,
     iv: bytesToBase64(iv),
     salt: bytesToBase64(salt),
     ciphertext: bytesToBase64(new Uint8Array(cipherBuffer)),
@@ -281,12 +392,15 @@ export async function encryptStorageState(
 }
 
 /**
- * Decrypts an AES-GCM-256 encrypted storage state payload.
+ * Decrypts an AES-GCM-256 encrypted storage state payload using the provided secret.
  */
 export async function decryptStorageState(
   payload: EncryptedStoragePayload,
-  secret = DEFAULT_LOCAL_KEY_MATERIAL
+  secret: string
 ): Promise<string> {
+  if (!secret.trim()) {
+    throw new Error('Vault passphrase is required to decrypt storage state.');
+  }
   if (!globalThis.crypto?.subtle) {
     throw new Error('Web Crypto API is unavailable in this environment.');
   }
