@@ -1,0 +1,216 @@
+# QAForge Daily Sprint Audit Log
+
+> **Purpose:** Consistent daily engineering audit tracking **What's Done**, **What's Left**, **What Needs Improvement**, **Next Day Work**, and **Verification Gate** results for future reference, regression accountability, and continuous quality improvement.
+
+---
+
+## Standard Daily Audit Template
+
+```markdown
+## Day N — <Sprint Milestone Title> (YYYY-MM-DD)
+
+### 1. What's Done
+- [x] ...
+
+### 2. What's Left
+- [ ] ...
+
+### 3. What Needs Improvement
+- ...
+
+### 4. Next Day Work
+- ...
+
+### 5. Verification Gate
+- `npm run test`: ...
+- `npm run build`: ...
+```
+
+---
+
+## Day 1 — Architectural Foundation & Scaffolding (2026-11-30)
+
+### 1. What's Done
+- [x] Initialized Vite 6 + React 18 + TypeScript project in `/home/drago/projects/Venture/qaforge` ([`package.json`](package.json), [`tsconfig.json`](tsconfig.json), [`vite.config.ts`](vite.config.ts), [`vitest.config.ts`](vitest.config.ts), [`index.html`](index.html)).
+- [x] Configured Tailwind CSS dark-mode operations theme, custom scrollbars, and test status badge classes (`badge-passed`, `badge-failed`, `badge-running`, `badge-warning`) in [`tailwind.config.js`](tailwind.config.js) and [`src/index.css`](src/index.css).
+- [x] Implemented core domain types in [`src/types/index.ts`](src/types/index.ts): `Project`, `TestRun`, `CrawlNode`, `ActionStep`, `DetectedDefect`, `DefectType`, `PrdDefectType`, `PlaywrightScript`, `StorageState`, `SnapshotFrame`, `VisualOverlapEvidence`.
+- [x] Created PostgreSQL / Supabase relational schema contract (`organizations`, `projects`, `test_runs`, `detected_defects`, `playwright_scripts`) in [`supabase/schema.sql`](supabase/schema.sql) and Vercel static caching/security config in [`vercel.json`](vercel.json).
+- [x] Configured Vitest + Testing Library + JSDOM harness ([`tests/setup.ts`](tests/setup.ts), [`tests/smoke.test.ts`](tests/smoke.test.ts)).
+
+### 2. What's Left
+- [ ] Add `eslint.config.js`, `.prettierrc`, and `npm run lint` / `npm run format:check` scripts to match studio static-analysis hygiene.
+- [ ] Add `organization_members` and PostgreSQL Row-Level Security (`ENABLE ROW LEVEL SECURITY` + tenant isolation policies) to [`supabase/schema.sql`](supabase/schema.sql).
+
+### 3. What Needs Improvement
+- `tsconfig.json` includes `src`, `tests`, and `scripts` under `tsc -b`, while Node scripts are `.mjs`; adding JSDoc/strict checks or TypeScript script compilation will keep CLI helpers strictly checked.
+
+### 4. Next Day Work
+- Build `ProjectConfigModal.tsx`, `authInjector.ts`, and the synthetic mock target test apps in `src/data/mockTargets.ts`.
+
+### 5. Verification Gate
+- `npm run build` (`tsc -b && vite build`): **Exited 0**.
+- `npm run test` ([`tests/smoke.test.ts`](tests/smoke.test.ts)): **1/1 passed**.
+
+---
+
+## Day 2 — Target Project Ingestion & Storage State Injection (2026-11-30)
+
+### 1. What's Done
+- [x] Built [`src/components/ProjectConfigModal.tsx`](src/components/ProjectConfigModal.tsx) with Target Base URL, Allowed Domains whitelist, Destructive Actions Guardrail toggle, Storage State JSON editor/sample loader, GitHub Repo slug, and Slack Webhook URL fields.
+- [x] Implemented [`src/engine/authInjector.ts`](src/engine/authInjector.ts) (`parseStorageState`, `buildStorageInjectionScript`, `redactStorageState`, `encryptStorageState`, `decryptStorageState`) supporting standard Playwright JSON, cookie arrays, shorthand `{ token, localStorage }`, and Web Crypto `AES-GCM` (256-bit) encryption.
+- [x] Created 5 synthetic mock targets in [`src/data/mockTargets.ts`](src/data/mockTargets.ts): `Clean Healthy App`, `Console Crash App`, `Network 500 Failure`, `Dead-End CTA`, and `Visual Overlap App` (real executable HTML/JS documents usable in both browser sandbox iframes and HTTP Chromium crawls).
+- [x] Added unit tests in [`tests/engine/authInjector.test.ts`](tests/engine/authInjector.test.ts).
+
+### 2. What's Left
+- [ ] Wire passphrase/key-vault management so `encryptStorageState` does not rely on a hardcoded default local key constant (`DEFAULT_LOCAL_KEY_MATERIAL`) when persisting sensitive staging tokens.
+- [ ] Automatically decrypt `project.encryptedStorageState` on load in [`src/storage/persistence.ts`](src/storage/persistence.ts) if `storageStateJson` is stripped before saving.
+
+### 3. What Needs Improvement
+- Currently [`src/storage/persistence.ts`](src/storage/persistence.ts) persists both `storageStateJson` and `encryptedStorageState` on `Project` in `localStorage` so synchronous crawls can read it; once user-unlock or async hydration is added, omit plaintext `storageStateJson` from `localStorage`.
+
+### 4. Next Day Work
+- Implement `a11yParser.ts`, `formFiller.ts`, and `pageGraph.ts` for semantic element discovery and loop-free graph crawling.
+
+### 5. Verification Gate
+- `npm run test` ([`tests/engine/authInjector.test.ts`](tests/engine/authInjector.test.ts)): **5/5 passed**.
+
+---
+
+## Day 3 — Semantic A11y Tree Explorer & Page Graph Mapper (2026-11-30)
+
+### 1. What's Done
+- [x] Implemented [`src/engine/a11yParser.ts`](src/engine/a11yParser.ts) (`parseA11yTree`, `buildSemanticLocator`, `isDestructiveActionLabel`, `isUrlWithinDomainBounds`) mapping ARIA roles (`button`, `link`, `textbox`, `searchbox`, `combobox`, `checkbox`, `radio`, `tab`, `menuitem`) into resilient Playwright locators (`getByRole`, `getByLabel`, `getByPlaceholder`).
+- [x] Enforced the Safe-Action Boundary Gate (`delete`, `purge`, `cancel`, `terminate`, `drop`, `destroy`, `wipe`, `revoke all`) and strict Domain Whitelist Bounds.
+- [x] Implemented [`src/engine/formFiller.ts`](src/engine/formFiller.ts) (`generateSyntheticValue`, `applySyntheticInputToElement`) for context-aware synthetic inputs (emails, passwords, phones, coupons, URLs, numbers, dates).
+- [x] Implemented [`src/engine/pageGraph.ts`](src/engine/pageGraph.ts) (`computeStateHash`, `PageGraph`) using deterministic 64-bit FNV-1a hashing of `Pathname + Normalized A11y Tree` and hard ceilings (`50` pages / `10` minutes).
+- [x] Verified node discovery speed and loop prevention in [`tests/engine/a11yAndGraph.test.ts`](tests/engine/a11yAndGraph.test.ts).
+
+### 2. What's Left
+- [ ] Upgrade [`src/engine/playwrightRunner.ts`](src/engine/playwrightRunner.ts) from depth-0 entry-page interactive exploration to a true multi-page BFS frontier queue that revisits unvisited internal `CrawlNode` URLs up to `maxPages`.
+- [ ] Add multi-viewport crawl passes (Desktop `1366x900` + Mobile `390x844`) per target run so responsive layout regressions are caught automatically alongside desktop flows.
+
+### 3. What Needs Improvement
+- `a11yParser.ts` and `playwrightRunner.ts` duplicate DOM-to-A11y role/label inference logic (because `page.evaluate` runs inside Chromium's serialized page context). Injecting a single shared browser-side bundle or `page.addScriptTag` helper will eliminate that duplication.
+
+### 4. Next Day Work
+- Build the 4-vector defect detection engine in `src/engine/defectDetector.ts` and capture step-by-step action breadcrumbs.
+
+### 5. Verification Gate
+- `npm run test` ([`tests/engine/a11yAndGraph.test.ts`](tests/engine/a11yAndGraph.test.ts)): **3/3 passed**.
+
+---
+
+## Day 4 — Multi-Vector Defect Detection Engine (2026-11-30)
+
+### 1. What's Done
+- [x] Implemented [`src/engine/defectDetector.ts`](src/engine/defectDetector.ts) covering all 4 failure vectors:
+  - Vector 1 (`Console`): [`detectConsoleDefects`](src/engine/defectDetector.ts#L37-L66) for `console.error`, `pageerror`, and unhandled rejections.
+  - Vector 2 (`Network500`): [`detectNetworkDefects`](src/engine/defectDetector.ts#L71-L106) for HTTP 4xx/5xx responses with endpoint, method, status, request payload, and response body.
+  - Vector 3 (`DeadEnd`): [`detectDeadEndDefect`](src/engine/defectDetector.ts#L112-L195) for zero DOM/navigation mutation after 1,000ms, 404 routes, and stuck spinners, while skipping already-active `aria-selected`/`aria-pressed`/`aria-current` tabs to prevent false positives.
+  - Vector 4 (`VisualOverlap`): [`detectVisualOverlaps`](src/engine/defectDetector.ts#L220-L300) for overlapping element bounding boxes, clipped text (`scrollWidth > clientWidth`), and horizontal viewport overflow.
+- [x] Built real execution engines in [`src/engine/browserRunner.ts`](src/engine/browserRunner.ts) (isolated iframe sandbox) and [`src/engine/playwrightRunner.ts`](src/engine/playwrightRunner.ts) (headless Chromium).
+
+### 2. What's Left
+- [ ] Capture actual PNG screenshots (`page.screenshot({ type: 'png' })`) and/or Playwright trace/video buffers during `playwrightRunner.ts` execution rather than relying solely on DOM HTML previews and bounding-box coordinates.
+- [ ] Wire live `MutationObserver` + active spinner (`[aria-busy="true"]`) tracking in `browserRunner.ts` and `playwrightRunner.ts` into `detectDeadEndDefect`'s `hasInfiniteSpinner` flag.
+- [ ] Add a vision-model perceptual diff hook (e.g., Gemini Vision / SSIM threshold 3%) per Blueprint Section 2 & 6 for pixel-level layout regression checks.
+
+### 3. What Needs Improvement
+- [`src/engine/playwrightRunner.ts`](src/engine/playwrightRunner.ts) (712 lines) and [`src/engine/browserRunner.ts`](src/engine/browserRunner.ts) (627 lines) are large; splitting telemetry attachment, replay execution, and crawl traversal into focused helpers will keep functions small and easier to unit test.
+- `browserRunner.ts` only crawls built-in `mockTargets` (or same-origin pages) when hosted statically without the Vite dev Playwright bridge; consider adding a deployable Fly.io / Modal / Cloudflare Browser Rendering worker client for external URLs in production.
+
+### 4. Next Day Work
+- Build the Replay Verification Gate (`replayGate.ts`) and the Operator Replay Dashboard (`Header.tsx`, `TestRunsQueue.tsx`, `DefectInspector.tsx`).
+
+### 5. Verification Gate
+- `npm run test` ([`tests/engine/defectDetector.test.ts`](tests/engine/defectDetector.test.ts)): **5/5 passed**.
+
+---
+
+## Day 5 — Replay Verification Gate & Test Replay Dashboard (2026-11-30)
+
+### 1. What's Done
+- [x] Implemented [`src/engine/replayGate.ts`](src/engine/replayGate.ts) (`verifyDefectWithReplayGate`) requiring **2 consecutive isolated replay passes** before promoting a defect to `VERIFIED_DEFECT` (quarantining non-reproducible anomalies as `INTERMITTENT_WARNING`).
+- [x] Built [`src/components/Header.tsx`](src/components/Header.tsx) with project switcher, live running counter, execution mode indicator (`Playwright Chromium Bridge` vs `Browser Sandbox Engine`), `Configure` / `New Target` buttons, and `Run Audit` CTA.
+- [x] Built [`src/components/TestRunsQueue.tsx`](src/components/TestRunsQueue.tsx) with status filter tabs (`All`, `Passed`, `Failed`, `Running`), search filter, duration, trigger type, and flaky-blocked badge.
+- [x] Built [`src/components/DefectInspector.tsx`](src/components/DefectInspector.tsx) with split-screen 55%/45% layout: interactive step timeline scrubber (Prev / Play / Pause / Next), Before/After state snapshot cards, console/network telemetry, error card, stack trace, and reproduction steps.
+
+### 2. What's Left
+- [ ] Add visual bounding-box overlay rendering on top of a real rendered preview/screenshot inside `DefectInspector.tsx`'s Before/After snapshot pane (currently displays DOM summary, bounding-box coordinates, and event telemetry).
+- [ ] Add `Escape` key closing and focus-trap restoration across `ProjectConfigModal`, `CodeModal`, and `GitHubIssueModal`.
+
+### 3. What Needs Improvement
+- [`src/components/DefectInspector.tsx`](src/components/DefectInspector.tsx) is 472 lines; extract `TimelineScrubberPane` and `DefectEvidencePane` into separate subcomponents.
+- Expand [`tests/ui/dashboard.test.tsx`](tests/ui/dashboard.test.tsx) with tests for timeline scrubber Prev/Next/Play interactions, `TestRunsQueue` filtering, and `ProjectConfigModal` edit mode.
+
+### 4. Next Day Work
+- Build `scriptSynthesizer.ts`, `CodeModal.tsx`, `GitHubIssueModal.tsx`, and `MetricsBar.tsx`.
+
+### 5. Verification Gate
+- `npm run test` ([`tests/engine/defectDetector.test.ts`](tests/engine/defectDetector.test.ts) & [`tests/ui/dashboard.test.tsx`](tests/ui/dashboard.test.tsx)): **Passed**.
+
+---
+
+## Day 6 — Self-Healing Playwright Code Synthesizer & Exporter (2026-11-30)
+
+### 1. What's Done
+- [x] Implemented [`src/engine/scriptSynthesizer.ts`](src/engine/scriptSynthesizer.ts) (`synthesizePlaywrightScript`) producing standalone, type-safe TypeScript `.spec.ts` files with semantic locators and vector-specific assertions.
+- [x] Built [`src/components/CodeModal.tsx`](src/components/CodeModal.tsx) with syntax highlighting, line numbers, 1-click Copy Code, and 1-click Download `.spec.ts`.
+- [x] Built [`src/components/GitHubIssueModal.tsx`](src/components/GitHubIssueModal.tsx) with pre-filled Markdown issue draft (severity, verification count, semantic locator, stack trace, repro steps, `.spec.ts` snippet), Copy Markdown, and pre-filled GitHub new-issue URL.
+- [x] Built [`src/components/MetricsBar.tsx`](src/components/MetricsBar.tsx) tracking Total Runs, Total Defects Caught, Flaky False Alarms Blocked, and Hours of Manual QA Saved.
+- [x] Validated generated `.spec.ts` syntax via `typescript.transpileModule` in [`tests/engine/scriptSynthesizer.test.ts`](tests/engine/scriptSynthesizer.test.ts).
+
+### 2. What's Left
+- [ ] Wire live HTTP POST dispatch for `project.slackWebhookUrl` (via a lightweight Cloudflare Worker / server relay to avoid browser CORS errors) rather than only copying the formatted Slack alert to the clipboard.
+- [ ] Add an automated execution check that actually runs a synthesized `.spec.ts` file through `npx playwright test` in CI against the mock HTTP server.
+
+### 3. What Needs Improvement
+- `CodeModal.tsx` uses lightweight keyword highlighting; adding string/comment/method token coloring will improve readability for longer multi-step Playwright specs.
+
+### 4. Next Day Work
+- Run headless Chromium verification across all 5 synthetic targets + live UI E2E, dogfood on **ChunkLens** (`5173`) and **OpsPulse** (`5174`), finalize `LICENSE` and `README.md`, and commit on `main`.
+
+### 5. Verification Gate
+- `npm run test` ([`tests/engine/scriptSynthesizer.test.ts`](tests/engine/scriptSynthesizer.test.ts)): **1/1 passed** (`0` TypeScript diagnostics).
+
+---
+
+## Day 7 — Studio Dogfooding, Benchmark Evaluation & Production Build (2026-11-30)
+
+### 1. What's Done
+- [x] Verified all 5 synthetic mock targets in real headless Chromium via [`scripts/verify-mock-targets.mjs`](scripts/verify-mock-targets.mjs):
+  - `Clean Healthy App` → `PASSED` (`0` defects)
+  - `Console Crash App` → `FAILED` (`Console`, `2/2` replays)
+  - `Network 500 Failure` → `FAILED` (`Network500` on `POST /api/pay`, `2/2` replays)
+  - `Dead-End CTA` → `FAILED` (`DeadEnd`, `2/2` replays)
+  - `Visual Overlap App` → `FAILED` (`VisualOverlap` + `DeadEnd`, `2/2` replays)
+- [x] Verified live QAForge UI E2E in headless Chromium via [`scripts/verify-ui-e2e.mjs`](scripts/verify-ui-e2e.mjs) (`0` boot console errors, `0` horizontal overflow at `1366x900`, live Browser Sandbox audit of `Console Crash App` + `VERIFIED_DEFECT (2/2 Replays)` + `.spec.ts` modal export).
+- [x] Performed internal studio dogfooding with [`src/engine/playwrightRunner.ts`](src/engine/playwrightRunner.ts) against built previews of sibling products:
+  - **ChunkLens** (`http://127.0.0.1:5173`): `PASSED` (`5` pages/states, `13` actions, `0` verified defects). Dogfooding caught and fixed an active-tab false positive by adding `isAlreadyActive` (`aria-selected`/`aria-current`/`aria-pressed`) guards in [`a11yParser.ts`](src/engine/a11yParser.ts), [`playwrightRunner.ts`](src/engine/playwrightRunner.ts), and [`defectDetector.ts`](src/engine/defectDetector.ts).
+  - **OpsPulse** (`http://127.0.0.1:5174`): `PASSED` (`2` pages/states, `4` actions, `0` verified defects).
+- [x] Created [`LICENSE`](LICENSE) (MIT), [`README.md`](README.md), and CLI audit runner [`scripts/run-audit.mjs`](scripts/run-audit.mjs).
+- [x] Initialized Git repository on `main` (`ddde144`).
+
+### 2. What's Left (Next Sprint / Production Hardening Backlog)
+- [ ] Add ESLint + Prettier (`npm run lint`, `npm run format:check`) and `.github/workflows/ci.yml` running `lint`, `test`, `build`, `verify-mock-targets.mjs`, and `verify-ui-e2e.mjs`.
+- [ ] Implement multi-page BFS link traversal + multi-viewport (Desktop + Mobile) sweeps in [`playwrightRunner.ts`](src/engine/playwrightRunner.ts).
+- [ ] Capture PNG screenshots per step in `playwrightRunner.ts` and render visual bounding-box overlays in [`DefectInspector.tsx`](src/components/DefectInspector.tsx).
+- [ ] Add Supabase RLS policies in [`supabase/schema.sql`](supabase/schema.sql) and live Cloudflare Worker / Fly.io runner endpoint for remote `$0`-frontend + worker-pool audits.
+- [ ] Execute Phase 3 Pilot Onboarding (run autonomous audits on 2 external staging URLs per Blueprint Section 8).
+
+### 3. What Needs Improvement
+- Eliminate duplicated DOM A11y extraction logic between [`a11yParser.ts`](src/engine/a11yParser.ts) and [`playwrightRunner.ts`](src/engine/playwrightRunner.ts).
+- Modularize [`playwrightRunner.ts`](src/engine/playwrightRunner.ts) (712 lines), [`browserRunner.ts`](src/engine/browserRunner.ts) (627 lines), and [`DefectInspector.tsx`](src/components/DefectInspector.tsx) (472 lines).
+- Add keyboard `Escape` support across all modals and wire live Slack webhook relay delivery.
+
+### 4. Next Day Work (Day 8 — Hardening & Multi-Page Crawler Sprint)
+1. Add ESLint + Prettier + `.github/workflows/ci.yml` and modal `Escape` key accessibility + expanded `tests/ui/dashboard.test.tsx` coverage.
+2. Refactor `playwrightRunner.ts` to support multi-page BFS navigation queues, Desktop (`1366x900`) + Mobile (`390x844`) sweeps, and base64/artifact PNG screenshots rendered inside `DefectInspector.tsx`.
+3. Add Supabase RLS policies (`organization_members`) to `supabase/schema.sql` and wire real Slack webhook POST relay testing.
+4. Update this `SPRINT_AUDIT_LOG.md` at the end of Day 8 with completed items, new findings, and verification results.
+
+### 5. Verification Gate (Latest Run)
+- `npm run build` (`tsc -b && vite build`): **Exited 0** (`3.29s`, static bundle in `dist/`).
+- `npm run test`: **6 test files, 18 tests passed** (`3.57s`).
+- `node scripts/verify-mock-targets.mjs`: **5/5 mock targets passed** in headless Chromium.
+- `node scripts/verify-ui-e2e.mjs`: **Passed** in headless Chromium.
