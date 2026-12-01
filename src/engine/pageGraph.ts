@@ -1,6 +1,7 @@
 import type { A11yNode, CrawlNode } from '../types';
 
 export const HARD_MAX_PAGES = 50;
+export const HARD_MAX_DEPTH = 5;
 export const HARD_MAX_DURATION_MS = 10 * 60 * 1000;
 
 export interface PageTransition {
@@ -44,16 +45,33 @@ export class PageGraph {
   private readonly visited = new Map<string, CrawlNode>();
   private readonly transitions: PageTransition[] = [];
   private readonly maxPages: number;
+  private readonly maxDepth: number;
   private readonly maxDurationMs: number;
   private readonly startedAtMs: number;
 
-  constructor(options: { maxPages?: number; maxDurationMs?: number; startedAtMs?: number } = {}) {
+  constructor(
+    options: {
+      maxPages?: number;
+      maxDepth?: number;
+      maxDurationMs?: number;
+      startedAtMs?: number;
+    } = {}
+  ) {
     this.maxPages = Math.min(options.maxPages ?? HARD_MAX_PAGES, HARD_MAX_PAGES);
+    this.maxDepth = Math.min(options.maxDepth ?? HARD_MAX_DEPTH, HARD_MAX_DEPTH);
     this.maxDurationMs = Math.min(
       options.maxDurationMs ?? HARD_MAX_DURATION_MS,
       HARD_MAX_DURATION_MS
     );
     this.startedAtMs = options.startedAtMs ?? Date.now();
+  }
+
+  getMaxDepth(): number {
+    return this.maxDepth;
+  }
+
+  canVisitDepth(depth: number): boolean {
+    return depth >= 0 && depth <= this.maxDepth;
   }
 
   hasExceededBudget(nowMs = Date.now()): boolean {

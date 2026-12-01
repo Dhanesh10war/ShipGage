@@ -62,7 +62,7 @@ export interface StorageState {
   origins: StorageStateOrigin[];
 }
 
-export type VaultKeyMode = 'passphrase' | 'device-vault';
+export type VaultKeyMode = 'passphrase' | 'device-vault' | 'envelope-kms';
 
 export interface EncryptedStoragePayload {
   algorithm: 'AES-GCM';
@@ -70,6 +70,8 @@ export interface EncryptedStoragePayload {
   iv: string;
   ciphertext: string;
   salt: string;
+  wrappedDek?: string;
+  kekId?: string;
 }
 
 export interface Project {
@@ -101,6 +103,7 @@ export interface A11yNode {
   options?: string[];
   disabled: boolean;
   isAlreadyActive?: boolean;
+  inGlobalNav?: boolean;
   destructiveBlocked: boolean;
   boundingBox: BoundingBox;
   isClipped?: boolean;

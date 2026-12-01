@@ -20,7 +20,7 @@ import {
   isUrlWithinDomainBounds,
   normalizeRawA11yItems,
 } from './a11yParser';
-import { parseStorageState } from './authInjector';
+import { parseStorageState, resolveWorkerStorageState } from './authInjector';
 import {
   DEFAULT_DEAD_END_TIMEOUT_MS,
   DEFAULT_NETWORK_IDLE_DEBOUNCE_MS,
@@ -46,7 +46,9 @@ export interface ViewportSpec {
 export interface PlaywrightAuditOptions {
   triggerType?: TriggerType;
   maxPages?: number;
+  maxDepth?: number;
   maxActionsPerPage?: number;
+  workerSecret?: string;
   viewport?: ViewportSpec;
   viewports?: ViewportSpec[];
   onLog?: (line: string) => void;
@@ -207,17 +209,24 @@ export async function runPlaywrightAudit(
     options.onLog?.(line);
   };
 
-  const parsedAuth = parseStorageState(project.storageStateJson || '', project.baseUrl);
+  const resolvedStorageJson = await resolveWorkerStorageState(
+    project,
+    options.workerSecret ?? process.env.QAFORGE_VAULT_SECRET
+  );
+  const parsedAuth = parseStorageState(resolvedStorageJson || '', project.baseUrl);
   const maxPages = options.maxPages ?? 15;
+  const maxDepth = options.maxDepth ?? 3;
   const maxActions = options.maxActionsPerPage ?? 8;
   const graph = new PageGraph({
     maxPages,
+    maxDepth,
     startedAtMs,
   });
   const steps: ActionStep[] = [];
   const candidateDefects: CandidateDefect[] = [];
   const discoveredUrls: string[] = [];
   const queuedUrls = new Set<string>();
+  const clickedGlobalNavLocators = new Set<string>();
 
   const startUrl = normalizeCrawlUrl(project.baseUrl, project.baseUrl) ?? project.baseUrl;
   const queue: BfsQueueEntry[] = [{ url: startUrl, depth: 0, trailSteps: [] }];
@@ -352,22 +361,25 @@ export async function runPlaywrightAudit(
         })
       );
 
-      // Enqueue newly discovered in-bounds non-hash links into BFS frontier
-      for (const node of pageState.nodes) {
-        if (node.role !== 'link' || !node.href || node.destructiveBlocked) continue;
-        if (node.href.startsWith('#')) continue;
-        if (!isUrlWithinDomainBounds(node.href, project.baseUrl, project.allowedDomains)) continue;
-        const resolvedHref = normalizeCrawlUrl(node.href, landedUrl);
-        if (!resolvedHref || queuedUrls.has(resolvedHref)) continue;
-        queuedUrls.add(resolvedHref);
-        queue.push({
-          url: resolvedHref,
-          depth: entry.depth + 1,
-          trailSteps: pageTrailSteps,
-          parentStateHash: crawlNode.stateHash,
-          viaLocator: node.semanticLocator,
-          viaLabel: node.name,
-        });
+      // Enqueue newly discovered in-bounds non-hash links into BFS frontier within maxDepth
+      if (graph.canVisitDepth(entry.depth + 1)) {
+        for (const node of pageState.nodes) {
+          if (node.role !== 'link' || !node.href || node.destructiveBlocked) continue;
+          if (node.href.startsWith('#')) continue;
+          if (!isUrlWithinDomainBounds(node.href, project.baseUrl, project.allowedDomains))
+            continue;
+          const resolvedHref = normalizeCrawlUrl(node.href, landedUrl);
+          if (!resolvedHref || queuedUrls.has(resolvedHref)) continue;
+          queuedUrls.add(resolvedHref);
+          queue.push({
+            url: resolvedHref,
+            depth: entry.depth + 1,
+            trailSteps: pageTrailSteps,
+            parentStateHash: crawlNode.stateHash,
+            viaLocator: node.semanticLocator,
+            viaLabel: node.name,
+          });
+        }
       }
 
       // Fill inputs on current page
@@ -433,6 +445,13 @@ export async function runPlaywrightAudit(
           if (resolvedLink && resolvedLink !== landedUrl && queuedUrls.has(resolvedLink)) {
             continue;
           }
+        }
+        if (actionNode.inGlobalNav && clickedGlobalNavLocators.has(actionNode.semanticLocator)) {
+          log(`Deduplicated shared global nav control: ${actionNode.semanticLocator}`);
+          continue;
+        }
+        if (actionNode.inGlobalNav) {
+          clickedGlobalNavLocators.add(actionNode.semanticLocator);
         }
 
         // Return to current BFS page if a previous click navigated away
@@ -538,6 +557,7 @@ export async function runPlaywrightAudit(
 
         if (
           fullDocLoaded &&
+          graph.canVisitDepth(entry.depth + 1) &&
           normalizedAfter !== landedUrl &&
           isUrlWithinDomainBounds(normalizedAfter, project.baseUrl, project.allowedDomains) &&
           !queuedUrls.has(normalizedAfter)

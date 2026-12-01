@@ -40,11 +40,14 @@ async function main() {
         res.statusCode = 200;
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         res.end(`<!doctype html><html><head><title>MPA Home</title></head><body>
+          <header>
+            <nav>
+              <button type="button" id="global-status" onclick="this.setAttribute('data-ping','1')">System Status</button>
+              <a href="/mpa/pricing">Pricing</a>
+              <a href="https://external-blocked.example.com/docs">External Docs</a>
+            </nav>
+          </header>
           <h1>Home</h1>
-          <nav>
-            <a href="/mpa/pricing">Pricing</a>
-            <a href="https://external-blocked.example.com/docs">External Docs</a>
-          </nav>
         </body></html>`);
         return;
       }
@@ -62,6 +65,11 @@ async function main() {
             }
           </style>
         </head><body>
+          <header>
+            <nav>
+              <button type="button" id="global-status" onclick="this.setAttribute('data-ping','1')">System Status</button>
+            </nav>
+          </header>
           <h1>Pricing</h1>
           <div class="actions">
             <a id="plan-pro" href="/mpa/checkout">Go to Checkout</a>
@@ -153,9 +161,17 @@ async function main() {
         (d) => d.type === 'VisualOverlap' && d.visualEvidence?.viewport.width === 390
       );
       const crawledAll3 = mpaRun.pagesCrawledCount >= 3;
-      const mpaOk = mpaRun.status === 'FAILED' && crawledAll3 && hasNetwork500 && hasMobileVisual;
+      const deduplicatedNav = mpaRun.logs.some((l) =>
+        l.includes('Deduplicated shared global nav control')
+      );
+      const mpaOk =
+        mpaRun.status === 'FAILED' &&
+        crawledAll3 &&
+        hasNetwork500 &&
+        hasMobileVisual &&
+        deduplicatedNav;
       console.log(
-        `[${mpaOk ? 'PASS' : 'FAIL'}] Multi-Page BFS + Desktop/Mobile Sweep -> pages=${mpaRun.pagesCrawledCount}, verifiedDefects=${mpaVerified.length} (network500=${hasNetwork500}, mobile390Visual=${hasMobileVisual}), duration=${mpaRun.durationMs}ms`
+        `[${mpaOk ? 'PASS' : 'FAIL'}] Multi-Page BFS + Desktop/Mobile Sweep -> pages=${mpaRun.pagesCrawledCount}, verifiedDefects=${mpaVerified.length} (network500=${hasNetwork500}, mobile390Visual=${hasMobileVisual}, navDedup=${deduplicatedNav}), duration=${mpaRun.durationMs}ms`
       );
       for (const d of mpaVerified) {
         console.log(`   -> ${d.type} (${d.reproductionCount}/2 replays): ${d.errorMessage}`);

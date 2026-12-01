@@ -8,7 +8,12 @@ import {
   parseA11yTree,
 } from '../../src/engine/a11yParser';
 import { generateSyntheticValue } from '../../src/engine/formFiller';
-import { computeStateHash, HARD_MAX_PAGES, PageGraph } from '../../src/engine/pageGraph';
+import {
+  computeStateHash,
+  HARD_MAX_DEPTH,
+  HARD_MAX_PAGES,
+  PageGraph,
+} from '../../src/engine/pageGraph';
 import { normalizeCrawlUrl } from '../../src/engine/playwrightRunner';
 
 describe('Semantic A11y Parser, Form Filler & PageGraph (Day 3)', () => {
@@ -111,5 +116,21 @@ describe('Semantic A11y Parser, Form Filler & PageGraph (Day 3)', () => {
       'https://app.example.com/'
     );
     expect(normalizeCrawlUrl('javascript:void(0)', 'https://app.example.com/')).toBeNull();
+  });
+
+  it('enforces configurable BFS maxDepth and detects shared global navigation containers', () => {
+    const boundedGraph = new PageGraph({ maxPages: 10, maxDepth: 2 });
+    expect(boundedGraph.getMaxDepth()).toBe(2);
+    expect(boundedGraph.canVisitDepth(2)).toBe(true);
+    expect(boundedGraph.canVisitDepth(3)).toBe(false);
+    expect(HARD_MAX_DEPTH).toBe(5);
+
+    document.body.innerHTML = `
+      <header><nav><button id="nav-help">Help</button></nav></header>
+      <main><button id="main-submit">Submit</button></main>
+    `;
+    const nodes = parseA11yTree(document);
+    expect(nodes.find((n) => n.id === 'nav-help')?.inGlobalNav).toBe(true);
+    expect(nodes.find((n) => n.id === 'main-submit')?.inGlobalNav).toBe(false);
   });
 });

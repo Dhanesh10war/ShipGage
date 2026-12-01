@@ -1,5 +1,6 @@
 import type {
   EncryptedStoragePayload,
+  Project,
   StorageState,
   StorageStateCookie,
   StorageStateOrigin,
@@ -416,6 +417,104 @@ export async function decryptStorageState(
   );
 
   return new TextDecoder().decode(plainBuffer);
+}
+
+/**
+ * Envelope Encryption (KMS-ready):
+ * Generates a fresh 256-bit Data Encryption Key (DEK) per storage payload, encrypts
+ * the storage state with the DEK (AES-GCM-256), and wraps the DEK with the master KEK.
+ * Allows headless CI workers to unwrap DEKs non-interactively using an env/KMS secret.
+ */
+export async function encryptStorageStateWithEnvelope(
+  rawJson: string,
+  masterKek: string,
+  kekId = 'kms-master-v1'
+): Promise<EncryptedStoragePayload | undefined> {
+  if (!rawJson.trim() || !masterKek.trim() || !globalThis.crypto?.subtle) {
+    return undefined;
+  }
+
+  const dekHex = generateRandomSecretHex();
+  const dataPayload = await encryptStorageState(rawJson, dekHex, 'envelope-kms');
+  if (!dataPayload) return undefined;
+
+  const wrappedDekPayload = await encryptStorageState(dekHex, masterKek, 'envelope-kms');
+  if (!wrappedDekPayload) return undefined;
+
+  return {
+    algorithm: 'AES-GCM',
+    keyMode: 'envelope-kms',
+    iv: dataPayload.iv,
+    salt: dataPayload.salt,
+    ciphertext: dataPayload.ciphertext,
+    wrappedDek: JSON.stringify({
+      iv: wrappedDekPayload.iv,
+      salt: wrappedDekPayload.salt,
+      ciphertext: wrappedDekPayload.ciphertext,
+    }),
+    kekId,
+  };
+}
+
+/**
+ * Unwraps the DEK using the master KEK and decrypts an envelope-encrypted storage state.
+ */
+export async function decryptStorageStateWithEnvelope(
+  payload: EncryptedStoragePayload,
+  masterKek: string
+): Promise<string> {
+  if (!payload.wrappedDek) {
+    throw new Error('Missing wrappedDek on envelope-kms payload.');
+  }
+  const wrapped = JSON.parse(payload.wrappedDek) as {
+    iv: string;
+    salt: string;
+    ciphertext: string;
+  };
+  const dekHex = await decryptStorageState(
+    {
+      algorithm: 'AES-GCM',
+      keyMode: 'envelope-kms',
+      iv: wrapped.iv,
+      salt: wrapped.salt,
+      ciphertext: wrapped.ciphertext,
+    },
+    masterKek
+  );
+  return decryptStorageState(payload, dekHex);
+}
+
+/**
+ * Non-interactive storage state resolver for CI workers & CLI audits.
+ * Uses plaintext `storageStateJson` if present in memory, or decrypts `encryptedStorageState`
+ * (`envelope-kms` or `passphrase`) using a CI/KMS worker secret.
+ */
+export async function resolveWorkerStorageState(
+  project: Pick<Project, 'storageStateJson' | 'encryptedStorageState'>,
+  workerSecret?: string
+): Promise<string | undefined> {
+  if (project.storageStateJson?.trim()) {
+    return project.storageStateJson;
+  }
+  const enc = project.encryptedStorageState;
+  if (!enc) return undefined;
+
+  if (enc.keyMode === 'envelope-kms') {
+    if (!workerSecret?.trim()) {
+      throw new Error('CI worker secret (KEK) is required to unwrap envelope-kms storage state.');
+    }
+    return decryptStorageStateWithEnvelope(enc, workerSecret.trim());
+  }
+
+  if (enc.keyMode === 'passphrase') {
+    if (!workerSecret?.trim()) {
+      throw new Error('Vault passphrase secret is required for non-interactive worker execution.');
+    }
+    return decryptStorageState(enc, workerSecret.trim());
+  }
+
+  const deviceSecret = await getOrCreateDeviceVaultSecret();
+  return decryptStorageState(enc, deviceSecret);
 }
 
 export const SAMPLE_STORAGE_STATE_JSON = JSON.stringify(

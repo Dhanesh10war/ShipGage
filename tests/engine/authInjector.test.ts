@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   decryptStorageState,
+  decryptStorageStateWithEnvelope,
   encryptStorageState,
+  encryptStorageStateWithEnvelope,
   getOrCreateDeviceVaultSecret,
   parseStorageState,
   redactStorageState,
+  resolveWorkerStorageState,
   SAMPLE_STORAGE_STATE_JSON,
 } from '../../src/engine/authInjector';
 
@@ -65,5 +68,32 @@ describe('Storage State Injector (Day 2)', () => {
     const s2 = await getOrCreateDeviceVaultSecret();
     expect(s1).toMatch(/^[0-9a-f]{64}$/);
     expect(s2).toBe(s1);
+  });
+
+  it('supports KMS-style envelope encryption and non-interactive CI worker resolution', async () => {
+    const masterKek = 'ci-kms-master-key-2026';
+    const envelope = await encryptStorageStateWithEnvelope(
+      SAMPLE_STORAGE_STATE_JSON,
+      masterKek,
+      'kms-key-prod-1'
+    );
+    if (!envelope) return;
+
+    expect(envelope.keyMode).toBe('envelope-kms');
+    expect(envelope.kekId).toBe('kms-key-prod-1');
+    expect(envelope.wrappedDek).toBeTruthy();
+
+    const unwrapped = await decryptStorageStateWithEnvelope(envelope, masterKek);
+    expect(unwrapped).toBe(SAMPLE_STORAGE_STATE_JSON);
+
+    const resolved = await resolveWorkerStorageState(
+      { encryptedStorageState: envelope },
+      masterKek
+    );
+    expect(resolved).toBe(SAMPLE_STORAGE_STATE_JSON);
+
+    await expect(resolveWorkerStorageState({ encryptedStorageState: envelope })).rejects.toThrow(
+      /CI worker secret/i
+    );
   });
 });

@@ -27,6 +27,9 @@ CREATE TABLE IF NOT EXISTS projects (
     name VARCHAR(255) NOT NULL,
     base_url VARCHAR(500) NOT NULL,
     storage_state_json JSONB,
+    encrypted_storage_state JSONB,
+    kms_wrapped_dek TEXT,
+    vault_key_version VARCHAR(32) DEFAULT 'aes-gcm-256-v1',
     allowed_domains TEXT[] DEFAULT ARRAY[]::TEXT[],
     destructive_actions_blocked BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()

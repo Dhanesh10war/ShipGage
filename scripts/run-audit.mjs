@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
@@ -7,7 +8,7 @@ const projectRoot = path.resolve(__dirname, '..');
 
 /** @param {string[]} argv */
 function parseArgs(argv) {
-  const args = { url: '', name: 'CLI Target', maxPages: 10 };
+  const args = { url: '', name: 'CLI Target', maxPages: 10, maxDepth: 3, storageStatePath: '' };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--url' && argv[i + 1]) {
       args.url = argv[++i];
@@ -15,6 +16,10 @@ function parseArgs(argv) {
       args.name = argv[++i];
     } else if (argv[i] === '--max-pages' && argv[i + 1]) {
       args.maxPages = Number(argv[++i]) || 10;
+    } else if (argv[i] === '--max-depth' && argv[i + 1]) {
+      args.maxDepth = Number(argv[++i]) || 3;
+    } else if (argv[i] === '--storage-state' && argv[i + 1]) {
+      args.storageStatePath = argv[++i];
     }
   }
   return args;
@@ -23,8 +28,22 @@ function parseArgs(argv) {
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (!opts.url) {
-    console.error('Usage: npm run audit -- --url http://localhost:5173 [--name "ChunkLens"]');
+    console.error(
+      'Usage: npm run audit -- --url http://localhost:5173 [--name "ChunkLens"] [--max-pages 10] [--max-depth 3] [--storage-state state.json]'
+    );
     process.exit(1);
+  }
+
+  let storageStateJson;
+  let encryptedStorageState;
+  if (opts.storageStatePath) {
+    const raw = fs.readFileSync(path.resolve(opts.storageStatePath), 'utf8');
+    const parsedFile = JSON.parse(raw);
+    if (parsedFile && parsedFile.algorithm === 'AES-GCM' && parsedFile.ciphertext) {
+      encryptedStorageState = parsedFile;
+    } else {
+      storageStateJson = raw;
+    }
   }
 
   const parsed = new URL(opts.url);
@@ -34,6 +53,8 @@ async function main() {
     baseUrl: opts.url,
     allowedDomains: [parsed.hostname],
     destructiveActionsBlocked: true,
+    storageStateJson,
+    encryptedStorageState,
     createdAt: new Date().toISOString(),
   };
 
@@ -45,9 +66,13 @@ async function main() {
   });
 
   try {
-    const mod = await server.ssrLoadModule('/src/engine/playwrightRunner.ts');
+    const mod = /** @type {typeof import('../src/engine/playwrightRunner')} */ (
+      await server.ssrLoadModule('/src/engine/playwrightRunner.ts')
+    );
     const run = await mod.runPlaywrightAudit(project, {
       maxPages: opts.maxPages,
+      maxDepth: opts.maxDepth,
+      workerSecret: process.env.QAFORGE_VAULT_SECRET,
       onLog: (/** @type {string} */ line) => console.log(line),
     });
 

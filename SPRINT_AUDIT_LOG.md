@@ -44,6 +44,7 @@
 - [x] Configured Vitest + Testing Library + JSDOM harness ([`tests/setup.ts`](tests/setup.ts), [`tests/smoke.test.ts`](tests/smoke.test.ts)).
 - [x] Added ESLint 10 + TypeScript-ESLint + React Hooks + Prettier ([`eslint.config.js`](eslint.config.js), [`.prettierrc`](.prettierrc), [`.prettierignore`](.prettierignore)) with `npm run lint`, `npm run format`, and `npm run format:check`, resolving all React `set-state-in-effect`, `react-refresh`, and `no-useless-assignment` findings across [`DefectInspector.tsx`](src/components/DefectInspector.tsx), [`ProjectConfigModal.tsx`](src/components/ProjectConfigModal.tsx), [`GitHubIssueModal.tsx`](src/components/GitHubIssueModal.tsx) (extracted [`src/utils/issueFormatter.ts`](src/utils/issueFormatter.ts)), [`App.tsx`](src/App.tsx), and `src/engine/*`.
 - [x] Enabled strict JS checking (`"allowJs": true`, `"checkJs": true`) in [`tsconfig.json`](tsconfig.json) and added JSDoc types to [`scripts/run-audit.mjs`](scripts/run-audit.mjs), [`scripts/verify-mock-targets.mjs`](scripts/verify-mock-targets.mjs), and [`scripts/verify-ui-e2e.mjs`](scripts/verify-ui-e2e.mjs).
+- [x] Added GitHub Actions CI pipeline in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) running `format:check`, `lint`, `typecheck`, `test`, `build`, Playwright E2E scripts, and `npm audit`.
 
 ### 2. What's Left
 
@@ -51,7 +52,7 @@
 
 ### 3. What Needs Improvement
 
-- Keep `npm run lint`, `npm run format:check`, `npm run test`, and `npm run build` wired into a `.github/workflows/ci.yml` pipeline once connected to a remote GitHub repository.
+- None pending for Day 1 (`.github/workflows/ci.yml` is ready for remote GitHub activation).
 
 ### 4. Next Day Work
 
@@ -71,7 +72,7 @@
 ### 1. What's Done
 
 - [x] Built [`src/components/ProjectConfigModal.tsx`](src/components/ProjectConfigModal.tsx) with Target Base URL, Allowed Domains whitelist, Destructive Actions Guardrail toggle, Storage State JSON editor/sample loader, optional Vault Passphrase protection, inline encrypted-credential unlock, GitHub Repo slug, and Slack Webhook URL fields.
-- [x] Implemented [`src/engine/authInjector.ts`](src/engine/authInjector.ts) (`parseStorageState`, `buildStorageInjectionScript`, `redactStorageState`, `encryptStorageState`, `decryptStorageState`, `getOrCreateDeviceVaultSecret`, `setSessionVaultPassphrase`) supporting standard Playwright JSON, cookie arrays, shorthand `{ token, localStorage }`, and Web Crypto `AES-GCM` (256-bit) encryption without any hardcoded key literal.
+- [x] Implemented [`src/engine/authInjector.ts`](src/engine/authInjector.ts) (`parseStorageState`, `buildStorageInjectionScript`, `redactStorageState`, `encryptStorageState`, `decryptStorageState`, `encryptStorageStateWithEnvelope`, `decryptStorageStateWithEnvelope`, `resolveWorkerStorageState`, `getOrCreateDeviceVaultSecret`, `setSessionVaultPassphrase`) supporting standard Playwright JSON, cookie arrays, shorthand `{ token, localStorage }`, Web Crypto `AES-GCM-256` encryption, and KMS-style DEK envelope wrapping for non-interactive CI workers ([`scripts/run-audit.mjs`](scripts/run-audit.mjs) + [`supabase/schema.sql`](supabase/schema.sql) `encrypted_storage_state` / `kms_wrapped_dek` / `vault_key_version`).
 - [x] Updated [`src/storage/persistence.ts`](src/storage/persistence.ts) (`saveProjects`, `loadProjects`, `hydrateProjects`) to strip plaintext `storageStateJson` before writing to `localStorage` and automatically decrypt `encryptedStorageState` into memory on load (or lock passphrase-protected entries until unlocked via [`App.tsx`](src/App.tsx) / [`ProjectConfigModal.tsx`](src/components/ProjectConfigModal.tsx)).
 - [x] Created 5 synthetic mock targets in [`src/data/mockTargets.ts`](src/data/mockTargets.ts): `Clean Healthy App`, `Console Crash App`, `Network 500 Failure`, `Dead-End CTA`, and `Visual Overlap App` (real executable HTML/JS documents usable in both browser sandbox iframes and HTTP Chromium crawls).
 - [x] Added unit and persistence hydration tests in [`tests/engine/authInjector.test.ts`](tests/engine/authInjector.test.ts) and [`tests/storage/persistence.test.ts`](tests/storage/persistence.test.ts).
@@ -82,7 +83,7 @@
 
 ### 3. What Needs Improvement
 
-- When backend Supabase sync is connected in Phase 3, verify server-side envelope encryption / KMS wrapping alongside client-side AES-GCM-256 so CI webhooks can launch authenticated Playwright workers without manual dashboard unlock.
+- None pending for Day 2 (wire live cloud KMS provider SDK when deploying remote Supabase CI workers in Phase 3).
 
 ### 4. Next Day Work
 
@@ -90,7 +91,7 @@
 
 ### 5. Verification Gate
 
-- `npm run test` ([`tests/engine/authInjector.test.ts`](tests/engine/authInjector.test.ts) & [`tests/storage/persistence.test.ts`](tests/storage/persistence.test.ts)): **8/8 passed** (full suite: **7 files, 21/21 passed**).
+- `npm run test` ([`tests/engine/authInjector.test.ts`](tests/engine/authInjector.test.ts) & [`tests/storage/persistence.test.ts`](tests/storage/persistence.test.ts)): **9/9 passed** (full suite: **7 files, 24/24 passed**).
 
 ---
 
@@ -102,9 +103,9 @@
 - [x] Eliminated duplicated DOM-to-A11y extraction logic between `a11yParser.ts` and `playwrightRunner.ts` by sharing the self-contained [`collectDomA11ySnapshot`](src/engine/a11yParser.ts) routine across JSDOM/iframe sandbox and Playwright `page.evaluate`.
 - [x] Enforced the Safe-Action Boundary Gate (`delete`, `purge`, `cancel`, `terminate`, `drop`, `destroy`, `wipe`, `revoke all`) and strict Domain Whitelist Bounds.
 - [x] Implemented [`src/engine/formFiller.ts`](src/engine/formFiller.ts) (`generateSyntheticValue`, `applySyntheticInputToElement`) for context-aware synthetic inputs (emails, passwords, phones, coupons, URLs, numbers, dates).
-- [x] Implemented [`src/engine/pageGraph.ts`](src/engine/pageGraph.ts) (`computeStateHash`, `PageGraph`) using deterministic 64-bit FNV-1a hashing of `Pathname + Normalized A11y Tree` and hard ceilings (`50` pages / `10` minutes).
-- [x] Upgraded [`src/engine/playwrightRunner.ts`](src/engine/playwrightRunner.ts) to a true multi-page BFS frontier queue (`normalizeCrawlUrl`, link discovery, state deduplication, multi-step `trailSteps` replay) and multi-viewport crawl passes (Desktop `1366x900` + Mobile `390x844` responsive sweep).
-- [x] Verified node discovery speed, shared extraction parity, URL normalization, multi-page BFS traversal, and mobile-only visual overlap catching in [`tests/engine/a11yAndGraph.test.ts`](tests/engine/a11yAndGraph.test.ts) and [`scripts/verify-mock-targets.mjs`](scripts/verify-mock-targets.mjs).
+- [x] Implemented [`src/engine/pageGraph.ts`](src/engine/pageGraph.ts) (`computeStateHash`, `PageGraph`, `HARD_MAX_PAGES = 50`, `HARD_MAX_DEPTH = 5`) using deterministic 64-bit FNV-1a hashing of `Pathname + Normalized A11y Tree`, configurable `maxDepth` bounds (`canVisitDepth`), and hard execution ceilings (`50` pages / `10` minutes).
+- [x] Upgraded [`src/engine/playwrightRunner.ts`](src/engine/playwrightRunner.ts) to a true multi-page BFS frontier queue (`normalizeCrawlUrl`, link discovery within `maxDepth`, state deduplication, shared global `<header>`/`<nav>` click deduplication via `inGlobalNav` + `clickedGlobalNavLocators`, multi-step `trailSteps` replay) and multi-viewport crawl passes (Desktop `1366x900` + Mobile `390x844` responsive sweep).
+- [x] Verified node discovery speed, shared extraction parity, URL normalization, `maxDepth` bounds, `inGlobalNav` deduplication, multi-page BFS traversal, and mobile-only visual overlap catching in [`tests/engine/a11yAndGraph.test.ts`](tests/engine/a11yAndGraph.test.ts) and [`scripts/verify-mock-targets.mjs`](scripts/verify-mock-targets.mjs).
 
 ### 2. What's Left
 
@@ -112,7 +113,7 @@
 
 ### 3. What Needs Improvement
 
-- Add configurable BFS `maxDepth` ceiling alongside `maxPages` and add per-element click deduplication across shared global navigation headers so repeated navbar links aren't re-clicked on every subpage.
+- None pending for Day 3 (configurable `maxDepth` and shared global navigation click deduplication are active and tested).
 
 ### 4. Next Day Work
 
@@ -120,8 +121,8 @@
 
 ### 5. Verification Gate
 
-- `npm run test` ([`tests/engine/a11yAndGraph.test.ts`](tests/engine/a11yAndGraph.test.ts)): **4/4 passed** (full suite: **7 files, 22/22 passed**).
-- `node scripts/verify-mock-targets.mjs`: **5/5 mock targets + Multi-Page BFS + Desktop/Mobile Sweep passed** in headless Chromium.
+- `npm run test` ([`tests/engine/a11yAndGraph.test.ts`](tests/engine/a11yAndGraph.test.ts)): **5/5 passed** (full suite: **7 files, 24/24 passed**).
+- `node scripts/verify-mock-targets.mjs`: **5/5 mock targets + Multi-Page BFS + Desktop/Mobile Sweep + Global Nav Dedup passed** in headless Chromium.
 
 ---
 

@@ -41,6 +41,7 @@ export interface RawDomA11yItem {
   options?: string[];
   disabled: boolean;
   isAlreadyActive: boolean;
+  inGlobalNav: boolean;
   boundingBox: BoundingBox;
   isClipped: boolean;
 }
@@ -261,6 +262,7 @@ export function collectDomA11ySnapshot(params: {
         el.getAttribute('aria-pressed') === 'true' ||
         el.getAttribute('aria-current') === 'page' ||
         el.getAttribute('aria-current') === 'true',
+      inGlobalNav: Boolean(el.closest('header, nav, [role="navigation"]')),
       boundingBox: rect
         ? {
             x: Math.round(rect.left * 100) / 100,
@@ -324,6 +326,7 @@ export function normalizeRawA11yItems(
       options: item.options,
       disabled: item.disabled,
       isAlreadyActive: item.isAlreadyActive,
+      inGlobalNav: item.inGlobalNav,
       destructiveBlocked:
         blockDestructive &&
         (item.role === 'button' || item.role === 'link' || item.role === 'menuitem')
