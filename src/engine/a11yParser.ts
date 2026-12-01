@@ -11,7 +11,7 @@ export const DESTRUCTIVE_ACTION_KEYWORDS = [
   'revoke all',
 ] as const;
 
-const INTERACTIVE_SELECTOR = [
+export const INTERACTIVE_SELECTOR = [
   'button',
   'a[href]',
   'input:not([type="hidden"])',
@@ -27,6 +27,32 @@ const INTERACTIVE_SELECTOR = [
   '[role="tab"]',
   '[role="menuitem"]',
 ].join(', ');
+
+export interface RawDomA11yItem {
+  id: string;
+  role: A11yRole;
+  name: string;
+  tagName: string;
+  inputType?: string;
+  label?: string;
+  placeholder?: string;
+  href?: string;
+  value?: string;
+  options?: string[];
+  disabled: boolean;
+  isAlreadyActive: boolean;
+  boundingBox: BoundingBox;
+  isClipped: boolean;
+}
+
+export interface RawDomSnapshot {
+  items: RawDomA11yItem[];
+  domSignature: string;
+  domSummary: string;
+  title: string;
+  scrollWidth: number;
+  htmlPreview: string;
+}
 
 function escapeSingleQuotes(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -94,73 +120,6 @@ export function isUrlWithinDomainBounds(
   });
 }
 
-function inferRole(el: Element): A11yRole | null {
-  const explicitRole = el.getAttribute('role')?.trim().toLowerCase();
-  const validRoles: Set<string> = new Set([
-    'button',
-    'link',
-    'textbox',
-    'searchbox',
-    'combobox',
-    'checkbox',
-    'radio',
-    'tab',
-    'menuitem',
-  ]);
-  if (explicitRole && validRoles.has(explicitRole)) {
-    return explicitRole as A11yRole;
-  }
-
-  const tag = el.tagName.toLowerCase();
-  if (tag === 'button') return 'button';
-  if (tag === 'a' && el.hasAttribute('href')) return 'link';
-  if (tag === 'select') return 'combobox';
-  if (tag === 'textarea') return 'textbox';
-  if (tag === 'input') {
-    const type = (el.getAttribute('type') || 'text').toLowerCase();
-    if (type === 'submit' || type === 'button' || type === 'reset') return 'button';
-    if (type === 'checkbox') return 'checkbox';
-    if (type === 'radio') return 'radio';
-    if (type === 'search') return 'searchbox';
-    return 'textbox';
-  }
-  return null;
-}
-
-function resolveLabelText(el: Element, doc: Document): string | undefined {
-  const id = el.getAttribute('id');
-  if (id) {
-    const label = doc.querySelector(`label[for="${CSS.escape ? CSS.escape(id) : id}"]`);
-    if (label?.textContent?.trim()) {
-      return label.textContent.trim();
-    }
-  }
-  const wrappingLabel = el.closest('label');
-  if (wrappingLabel?.textContent?.trim()) {
-    return wrappingLabel.textContent.trim();
-  }
-  return undefined;
-}
-
-function resolveAccessibleName(
-  el: Element,
-  doc: Document
-): { name: string; label?: string; placeholder?: string } {
-  const ariaLabel = el.getAttribute('aria-label')?.trim();
-  const labelText = resolveLabelText(el, doc);
-  const placeholder = el.getAttribute('placeholder')?.trim() || undefined;
-  const title = el.getAttribute('title')?.trim();
-  const inputVal =
-    el.tagName.toLowerCase() === 'input' &&
-    ['submit', 'button', 'reset'].includes((el.getAttribute('type') || '').toLowerCase())
-      ? el.getAttribute('value')?.trim()
-      : undefined;
-  const text = el.textContent?.replace(/\s+/g, ' ').trim();
-
-  const name = ariaLabel || labelText || inputVal || text || placeholder || title || '';
-  return { name, label: ariaLabel || labelText, placeholder };
-}
-
 /**
  * Builds a resilient semantic Playwright locator prioritizing role, label, and placeholder.
  */
@@ -187,17 +146,193 @@ export function buildSemanticLocator(params: {
   return `page.getByRole('${role}')`;
 }
 
-function readBoundingBox(el: Element): BoundingBox {
-  const rect = typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null;
-  if (!rect) {
-    return { x: 0, y: 0, width: 0, height: 0 };
-  }
-  return {
-    x: Math.round(rect.left * 100) / 100,
-    y: Math.round(rect.top * 100) / 100,
-    width: Math.round(rect.width * 100) / 100,
-    height: Math.round(rect.height * 100) / 100,
+/**
+ * Self-contained browser/DOM extraction routine shared by both `parseA11yTree`
+ * (JSDOM / iframe sandbox) and `playwrightRunner` (`page.evaluate`).
+ * Must not reference module-scoped helper functions so Playwright can serialize it cleanly.
+ */
+export function collectDomA11ySnapshot(params: {
+  selector: string;
+  requireVisibleBounds?: boolean;
+  rootDocument?: Document;
+}): RawDomSnapshot {
+  const doc = params.rootDocument ?? document;
+  const requireVisible = params.requireVisibleBounds ?? false;
+  const win = doc.defaultView ?? (typeof window !== 'undefined' ? window : null);
+
+  const validRoles = new Set([
+    'button',
+    'link',
+    'textbox',
+    'searchbox',
+    'combobox',
+    'checkbox',
+    'radio',
+    'tab',
+    'menuitem',
+  ]);
+
+  const inferRole = (el: Element): A11yRole | null => {
+    const explicit = el.getAttribute('role')?.trim().toLowerCase();
+    if (explicit && validRoles.has(explicit)) return explicit as A11yRole;
+    const tag = el.tagName.toLowerCase();
+    if (tag === 'button') return 'button';
+    if (tag === 'a' && el.hasAttribute('href')) return 'link';
+    if (tag === 'select') return 'combobox';
+    if (tag === 'textarea') return 'textbox';
+    if (tag === 'input') {
+      const type = (el.getAttribute('type') || 'text').toLowerCase();
+      if (type === 'submit' || type === 'button' || type === 'reset') return 'button';
+      if (type === 'checkbox') return 'checkbox';
+      if (type === 'radio') return 'radio';
+      if (type === 'search') return 'searchbox';
+      return 'textbox';
+    }
+    return null;
   };
+
+  const resolveLabel = (el: Element): string | undefined => {
+    const id = el.getAttribute('id');
+    if (id) {
+      const escapedId = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(id) : id;
+      const lbl = doc.querySelector(`label[for="${escapedId}"]`);
+      if (lbl?.textContent?.trim()) return lbl.textContent.trim();
+    }
+    const wrap = el.closest('label');
+    return wrap?.textContent?.trim() || undefined;
+  };
+
+  const elements = Array.from(doc.querySelectorAll(params.selector));
+  const items: RawDomA11yItem[] = [];
+
+  elements.forEach((el, idx) => {
+    const rect = typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null;
+    if (requireVisible && (!rect || rect.width <= 0 || rect.height <= 0)) return;
+
+    const role = inferRole(el);
+    if (!role) return;
+
+    const ariaLabel = el.getAttribute('aria-label')?.trim();
+    const labelText = resolveLabel(el);
+    const placeholder = el.getAttribute('placeholder')?.trim() || undefined;
+    const titleAttr = el.getAttribute('title')?.trim();
+    const tag = el.tagName.toLowerCase();
+    const inputType =
+      tag === 'input' ? (el.getAttribute('type') || 'text').toLowerCase() : undefined;
+    const inputVal =
+      tag === 'input' && ['submit', 'button', 'reset'].includes(inputType || '')
+        ? el.getAttribute('value')?.trim()
+        : undefined;
+    const text = el.textContent?.replace(/\s+/g, ' ').trim();
+    const name = ariaLabel || labelText || inputVal || text || placeholder || titleAttr || '';
+
+    const htmlEl = el as HTMLElement;
+    const style = win?.getComputedStyle ? win.getComputedStyle(el) : null;
+    const overflowClipped =
+      !style || style.overflowX === 'hidden' || style.textOverflow === 'ellipsis';
+    const isClipped =
+      overflowClipped &&
+      typeof htmlEl.scrollWidth === 'number' &&
+      typeof htmlEl.clientWidth === 'number' &&
+      htmlEl.clientWidth > 0 &&
+      htmlEl.scrollWidth > htmlEl.clientWidth + 2;
+
+    const options =
+      tag === 'select'
+        ? Array.from(el.querySelectorAll('option')).map(
+            (o) => o.getAttribute('value') || o.textContent?.trim() || ''
+          )
+        : undefined;
+
+    items.push({
+      id: el.getAttribute('id') || `a11y-${role}-${idx}`,
+      role,
+      name: name || el.getAttribute('id') || `${role}-${idx}`,
+      tagName: tag,
+      inputType,
+      label: ariaLabel || labelText,
+      placeholder,
+      href: el.getAttribute('href') || undefined,
+      value: (el as HTMLInputElement).value ?? el.getAttribute('value') ?? undefined,
+      options,
+      disabled: el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true',
+      isAlreadyActive:
+        el.getAttribute('aria-selected') === 'true' ||
+        el.getAttribute('aria-pressed') === 'true' ||
+        el.getAttribute('aria-current') === 'page' ||
+        el.getAttribute('aria-current') === 'true',
+      boundingBox: rect
+        ? {
+            x: Math.round(rect.left * 100) / 100,
+            y: Math.round(rect.top * 100) / 100,
+            width: Math.round(rect.width * 100) / 100,
+            height: Math.round(rect.height * 100) / 100,
+          }
+        : { x: 0, y: 0, width: 0, height: 0 },
+      isClipped,
+    });
+  });
+
+  const bodyText = (doc.body?.textContent || '').replace(/\s+/g, ' ').trim();
+  const htmlStr = doc.body?.innerHTML || '';
+  const locHref = doc.location?.href || '';
+  let h = 2166136261;
+  const key = `${locHref}::${htmlStr}`;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+
+  return {
+    items,
+    domSignature: (h >>> 0).toString(16).padStart(8, '0'),
+    domSummary: `${doc.title || 'Untitled'} | ${items.length} interactive nodes | ${bodyText.length} chars`,
+    title: doc.title || 'Untitled',
+    scrollWidth: doc.documentElement?.scrollWidth || win?.innerWidth || 0,
+    htmlPreview: htmlStr.slice(0, 2400),
+  };
+}
+
+/**
+ * Converts raw DOM A11y items into normalized semantic A11yNodes with locators and safety flags.
+ */
+export function normalizeRawA11yItems(
+  items: RawDomA11yItem[],
+  options: { destructiveActionsBlocked?: boolean } = {}
+): A11yNode[] {
+  const blockDestructive = options.destructiveActionsBlocked ?? true;
+
+  return items.map((item) => {
+    const isSyntheticId = item.id.startsWith('a11y-') || item.id.startsWith('pw-');
+    return {
+      id: item.id,
+      role: item.role,
+      name: item.name,
+      semanticLocator: buildSemanticLocator({
+        role: item.role,
+        name: item.name,
+        label: item.label,
+        placeholder: item.placeholder,
+        id: isSyntheticId ? undefined : item.id,
+      }),
+      tagName: item.tagName,
+      inputType: item.inputType,
+      label: item.label,
+      placeholder: item.placeholder,
+      href: item.href,
+      value: item.value,
+      options: item.options,
+      disabled: item.disabled,
+      isAlreadyActive: item.isAlreadyActive,
+      destructiveBlocked:
+        blockDestructive &&
+        (item.role === 'button' || item.role === 'link' || item.role === 'menuitem')
+          ? isDestructiveActionLabel(item.name)
+          : false,
+      boundingBox: item.boundingBox,
+      isClipped: item.isClipped,
+    };
+  });
 }
 
 /**
@@ -207,64 +342,10 @@ export function parseA11yTree(
   doc: Document,
   options: { destructiveActionsBlocked?: boolean } = {}
 ): A11yNode[] {
-  const blockDestructive = options.destructiveActionsBlocked ?? true;
-  const elements = Array.from(doc.querySelectorAll(INTERACTIVE_SELECTOR));
-  const nodes: A11yNode[] = [];
-
-  elements.forEach((el, index) => {
-    const role = inferRole(el);
-    if (!role) return;
-
-    const { name, label, placeholder } = resolveAccessibleName(el, doc);
-    const idAttr = el.getAttribute('id') || undefined;
-    const tagName = el.tagName.toLowerCase();
-    const inputType =
-      tagName === 'input' ? (el.getAttribute('type') || 'text').toLowerCase() : undefined;
-    const disabled = el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true';
-    const isAlreadyActive =
-      el.getAttribute('aria-selected') === 'true' ||
-      el.getAttribute('aria-pressed') === 'true' ||
-      el.getAttribute('aria-current') === 'page' ||
-      el.getAttribute('aria-current') === 'true';
-
-    const destructiveBlocked =
-      blockDestructive && (role === 'button' || role === 'link' || role === 'menuitem')
-        ? isDestructiveActionLabel(name)
-        : false;
-
-    const optionsList =
-      tagName === 'select'
-        ? Array.from(el.querySelectorAll('option')).map(
-            (opt) => opt.getAttribute('value') || opt.textContent?.trim() || ''
-          )
-        : undefined;
-
-    const htmlEl = el as HTMLElement;
-    const isClipped =
-      typeof htmlEl.scrollWidth === 'number' &&
-      typeof htmlEl.clientWidth === 'number' &&
-      htmlEl.clientWidth > 0 &&
-      htmlEl.scrollWidth > htmlEl.clientWidth + 2;
-
-    nodes.push({
-      id: idAttr || `a11y-${role}-${index}`,
-      role,
-      name: name || idAttr || `${role}-${index}`,
-      semanticLocator: buildSemanticLocator({ role, name, label, placeholder, id: idAttr }),
-      tagName,
-      inputType,
-      label,
-      placeholder,
-      href: el.getAttribute('href') || undefined,
-      value: (el as HTMLInputElement).value ?? el.getAttribute('value') ?? undefined,
-      options: optionsList,
-      disabled,
-      isAlreadyActive,
-      destructiveBlocked,
-      boundingBox: readBoundingBox(el),
-      isClipped,
-    });
+  const snapshot = collectDomA11ySnapshot({
+    selector: INTERACTIVE_SELECTOR,
+    requireVisibleBounds: false,
+    rootDocument: doc,
   });
-
-  return nodes;
+  return normalizeRawA11yItems(snapshot.items, options);
 }

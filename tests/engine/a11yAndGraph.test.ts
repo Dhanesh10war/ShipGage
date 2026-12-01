@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  collectDomA11ySnapshot,
+  INTERACTIVE_SELECTOR,
   isDestructiveActionLabel,
   isUrlWithinDomainBounds,
+  normalizeRawA11yItems,
   parseA11yTree,
 } from '../../src/engine/a11yParser';
 import { generateSyntheticValue } from '../../src/engine/formFiller';
 import { computeStateHash, HARD_MAX_PAGES, PageGraph } from '../../src/engine/pageGraph';
+import { normalizeCrawlUrl } from '../../src/engine/playwrightRunner';
 
 describe('Semantic A11y Parser, Form Filler & PageGraph (Day 3)', () => {
   it('discovers interactive nodes and builds resilient semantic locators in <50ms', () => {
@@ -86,5 +90,26 @@ describe('Semantic A11y Parser, Form Filler & PageGraph (Day 3)', () => {
     expect(r2.isNew).toBe(false);
     expect(graph.getVisitedCount()).toBe(1);
     expect(HARD_MAX_PAGES).toBe(50);
+  });
+
+  it('shares identical DOM A11y extraction between parseA11yTree and collectDomA11ySnapshot and normalizes BFS URLs', () => {
+    document.body.innerHTML = `<a href="/pricing/#features">Pricing</a><button aria-selected="true">Overview</button>`;
+    const parsed = parseA11yTree(document);
+    const snapshot = collectDomA11ySnapshot({
+      selector: INTERACTIVE_SELECTOR,
+      requireVisibleBounds: false,
+      rootDocument: document,
+    });
+    const normalized = normalizeRawA11yItems(snapshot.items);
+    expect(normalized).toEqual(parsed);
+    expect(parsed.find((n) => n.name === 'Overview')?.isAlreadyActive).toBe(true);
+
+    expect(normalizeCrawlUrl('/pricing/#features', 'https://app.example.com/')).toBe(
+      'https://app.example.com/pricing'
+    );
+    expect(normalizeCrawlUrl('#/settings', 'https://app.example.com/')).toBe(
+      'https://app.example.com/'
+    );
+    expect(normalizeCrawlUrl('javascript:void(0)', 'https://app.example.com/')).toBeNull();
   });
 });

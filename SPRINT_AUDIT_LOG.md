@@ -98,28 +98,30 @@
 
 ### 1. What's Done
 
-- [x] Implemented [`src/engine/a11yParser.ts`](src/engine/a11yParser.ts) (`parseA11yTree`, `buildSemanticLocator`, `isDestructiveActionLabel`, `isUrlWithinDomainBounds`) mapping ARIA roles (`button`, `link`, `textbox`, `searchbox`, `combobox`, `checkbox`, `radio`, `tab`, `menuitem`) into resilient Playwright locators (`getByRole`, `getByLabel`, `getByPlaceholder`).
+- [x] Implemented [`src/engine/a11yParser.ts`](src/engine/a11yParser.ts) (`collectDomA11ySnapshot`, `normalizeRawA11yItems`, `parseA11yTree`, `buildSemanticLocator`, `isDestructiveActionLabel`, `isUrlWithinDomainBounds`) mapping ARIA roles (`button`, `link`, `textbox`, `searchbox`, `combobox`, `checkbox`, `radio`, `tab`, `menuitem`) into resilient Playwright locators (`getByRole`, `getByLabel`, `getByPlaceholder`).
+- [x] Eliminated duplicated DOM-to-A11y extraction logic between `a11yParser.ts` and `playwrightRunner.ts` by sharing the self-contained [`collectDomA11ySnapshot`](src/engine/a11yParser.ts) routine across JSDOM/iframe sandbox and Playwright `page.evaluate`.
 - [x] Enforced the Safe-Action Boundary Gate (`delete`, `purge`, `cancel`, `terminate`, `drop`, `destroy`, `wipe`, `revoke all`) and strict Domain Whitelist Bounds.
 - [x] Implemented [`src/engine/formFiller.ts`](src/engine/formFiller.ts) (`generateSyntheticValue`, `applySyntheticInputToElement`) for context-aware synthetic inputs (emails, passwords, phones, coupons, URLs, numbers, dates).
 - [x] Implemented [`src/engine/pageGraph.ts`](src/engine/pageGraph.ts) (`computeStateHash`, `PageGraph`) using deterministic 64-bit FNV-1a hashing of `Pathname + Normalized A11y Tree` and hard ceilings (`50` pages / `10` minutes).
-- [x] Verified node discovery speed and loop prevention in [`tests/engine/a11yAndGraph.test.ts`](tests/engine/a11yAndGraph.test.ts).
+- [x] Upgraded [`src/engine/playwrightRunner.ts`](src/engine/playwrightRunner.ts) to a true multi-page BFS frontier queue (`normalizeCrawlUrl`, link discovery, state deduplication, multi-step `trailSteps` replay) and multi-viewport crawl passes (Desktop `1366x900` + Mobile `390x844` responsive sweep).
+- [x] Verified node discovery speed, shared extraction parity, URL normalization, multi-page BFS traversal, and mobile-only visual overlap catching in [`tests/engine/a11yAndGraph.test.ts`](tests/engine/a11yAndGraph.test.ts) and [`scripts/verify-mock-targets.mjs`](scripts/verify-mock-targets.mjs).
 
 ### 2. What's Left
 
-- [ ] Upgrade [`src/engine/playwrightRunner.ts`](src/engine/playwrightRunner.ts) from depth-0 entry-page interactive exploration to a true multi-page BFS frontier queue that revisits unvisited internal `CrawlNode` URLs up to `maxPages`.
-- [ ] Add multi-viewport crawl passes (Desktop `1366x900` + Mobile `390x844`) per target run so responsive layout regressions are caught automatically alongside desktop flows.
+- None for Day 3 (all Day 3 left & improvement items completed).
 
 ### 3. What Needs Improvement
 
-- `a11yParser.ts` and `playwrightRunner.ts` duplicate DOM-to-A11y role/label inference logic (because `page.evaluate` runs inside Chromium's serialized page context). Injecting a single shared browser-side bundle or `page.addScriptTag` helper will eliminate that duplication.
+- Add configurable BFS `maxDepth` ceiling alongside `maxPages` and add per-element click deduplication across shared global navigation headers so repeated navbar links aren't re-clicked on every subpage.
 
 ### 4. Next Day Work
 
-- Build the 4-vector defect detection engine in `src/engine/defectDetector.ts` and capture step-by-step action breadcrumbs.
+- Execute Day 4 improvements: capture real PNG screenshots (`page.screenshot`), wire `MutationObserver` + `[aria-busy="true"]` infinite-spinner checks, and modularize `playwrightRunner.ts` / `browserRunner.ts`.
 
 ### 5. Verification Gate
 
-- `npm run test` ([`tests/engine/a11yAndGraph.test.ts`](tests/engine/a11yAndGraph.test.ts)): **3/3 passed**.
+- `npm run test` ([`tests/engine/a11yAndGraph.test.ts`](tests/engine/a11yAndGraph.test.ts)): **4/4 passed** (full suite: **7 files, 22/22 passed**).
+- `node scripts/verify-mock-targets.mjs`: **5/5 mock targets + Multi-Page BFS + Desktop/Mobile Sweep passed** in headless Chromium.
 
 ---
 

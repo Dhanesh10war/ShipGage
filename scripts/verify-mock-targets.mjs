@@ -36,6 +36,52 @@ async function main() {
         return;
       }
 
+      if (reqUrl.pathname === '/mpa') {
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.end(`<!doctype html><html><head><title>MPA Home</title></head><body>
+          <h1>Home</h1>
+          <nav>
+            <a href="/mpa/pricing">Pricing</a>
+            <a href="https://external-blocked.example.com/docs">External Docs</a>
+          </nav>
+        </body></html>`);
+        return;
+      }
+
+      if (reqUrl.pathname === '/mpa/pricing') {
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.end(`<!doctype html><html><head><title>MPA Pricing</title>
+          <style>
+            .actions { position: relative; display: flex; gap: 24px; padding: 16px; }
+            @media (max-width: 600px) {
+              .actions { display: block; height: 120px; }
+              #plan-pro { position: absolute; left: 16px; top: 16px; width: 200px; height: 40px; }
+              #plan-ent { position: absolute; left: 60px; top: 24px; width: 360px; height: 40px; }
+            }
+          </style>
+        </head><body>
+          <h1>Pricing</h1>
+          <div class="actions">
+            <a id="plan-pro" href="/mpa/checkout">Go to Checkout</a>
+            <button id="plan-ent" type="button" onclick="document.getElementById('note').textContent='Contacted'">Contact Sales</button>
+          </div>
+          <div id="note"></div>
+        </body></html>`);
+        return;
+      }
+
+      if (reqUrl.pathname === '/mpa/checkout') {
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.end(`<!doctype html><html><head><title>MPA Checkout</title></head><body>
+          <h1>Checkout</h1>
+          <button id="pay-now" type="button" onclick="fetch('/api/pay', { method: 'POST' })">Complete Payment</button>
+        </body></html>`);
+        return;
+      }
+
       const id = reqUrl.pathname.replace(/^\/+/, '');
       const target = MOCK_TARGETS.find((t) => t.id === id);
       if (!target) {
@@ -85,6 +131,36 @@ async function main() {
           passedAll = false;
         }
       }
+
+      // Multi-page BFS + Desktop/Mobile responsive sweep verification
+      const mpaRun = await runPlaywrightAudit(
+        {
+          id: 'e2e-mpa-bfs',
+          name: 'Multi-Page Responsive App',
+          baseUrl: `http://127.0.0.1:${port}/mpa`,
+          allowedDomains: ['127.0.0.1'],
+          destructiveActionsBlocked: true,
+          createdAt: new Date().toISOString(),
+        },
+        {
+          maxPages: 10,
+        }
+      );
+
+      const mpaVerified = mpaRun.defects.filter((d) => d.verificationStatus === 'VERIFIED_DEFECT');
+      const hasNetwork500 = mpaVerified.some((d) => d.type === 'Network500');
+      const hasMobileVisual = mpaVerified.some(
+        (d) => d.type === 'VisualOverlap' && d.visualEvidence?.viewport.width === 390
+      );
+      const crawledAll3 = mpaRun.pagesCrawledCount >= 3;
+      const mpaOk = mpaRun.status === 'FAILED' && crawledAll3 && hasNetwork500 && hasMobileVisual;
+      console.log(
+        `[${mpaOk ? 'PASS' : 'FAIL'}] Multi-Page BFS + Desktop/Mobile Sweep -> pages=${mpaRun.pagesCrawledCount}, verifiedDefects=${mpaVerified.length} (network500=${hasNetwork500}, mobile390Visual=${hasMobileVisual}), duration=${mpaRun.durationMs}ms`
+      );
+      for (const d of mpaVerified) {
+        console.log(`   -> ${d.type} (${d.reproductionCount}/2 replays): ${d.errorMessage}`);
+      }
+      if (!mpaOk) passedAll = false;
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }
