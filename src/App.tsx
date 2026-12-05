@@ -269,6 +269,7 @@ export default function App() {
           key={selectedRun?.id ?? 'none'}
           run={selectedRun}
           project={projects.find((p) => p.id === selectedRun?.projectId) ?? selectedProject}
+          playwrightBridgeAvailable={playwrightBridgeAvailable}
           onOpenCodeModal={(script) => setActiveCodeScript(script)}
           onOpenGitHubModal={(defect, script) => setActiveGitHubPayload({ defect, script })}
         />

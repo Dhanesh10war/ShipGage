@@ -171,13 +171,13 @@
 
 ### 2. What's Left
 
-- [ ] Add visual bounding-box overlay rendering on top of a real rendered preview/screenshot inside `DefectInspector.tsx`'s Before/After snapshot pane (currently displays DOM summary, bounding-box coordinates, and event telemetry).
-- [ ] Add `Escape` key closing and focus-trap restoration across `ProjectConfigModal`, `CodeModal`, and `GitHubIssueModal`.
+- [x] _(Completed in Day 8)_ Add visual bounding-box overlay rendering on top of a real rendered preview/screenshot inside `DefectInspector.tsx`'s Before/After snapshot pane ([`TimelineScrubberPane.tsx`](src/components/TimelineScrubberPane.tsx) renders PNG `screenshotDataUrl` frames or DOM wireframes with scaled percentage bounding-box overlays `bounding-box-primary` / `bounding-box-secondary` + `Before`/`After`/`Split` modes).
+- [x] _(Completed in Day 8)_ Add `Escape` key closing and focus-trap restoration across `ProjectConfigModal`, `CodeModal`, and `GitHubIssueModal` via [`src/hooks/useModalAccessibility.ts`](src/hooks/useModalAccessibility.ts).
 
 ### 3. What Needs Improvement
 
-- [`src/components/DefectInspector.tsx`](src/components/DefectInspector.tsx) is 472 lines; extract `TimelineScrubberPane` and `DefectEvidencePane` into separate subcomponents.
-- Expand [`tests/ui/dashboard.test.tsx`](tests/ui/dashboard.test.tsx) with tests for timeline scrubber Prev/Next/Play interactions, `TestRunsQueue` filtering, and `ProjectConfigModal` edit mode.
+- [x] _(Completed in Day 8)_ [`src/components/DefectInspector.tsx`](src/components/DefectInspector.tsx) refactored from 472 lines to ~112 lines by extracting [`TimelineScrubberPane.tsx`](src/components/TimelineScrubberPane.tsx) and [`DefectEvidencePane.tsx`](src/components/DefectEvidencePane.tsx).
+- [x] _(Completed in Day 8)_ Expanded [`tests/ui/dashboard.test.tsx`](tests/ui/dashboard.test.tsx) with tests for timeline scrubber Prev/Next/Play interactions & view modes, `Escape`-key modal dismissal, `TestRunsQueue` filtering, and `ProjectConfigModal` edit/create modes (`remoteWorkerUrl` + `slackWebhookUrl`).
 
 ### 4. Next Day Work
 
@@ -201,12 +201,12 @@
 
 ### 2. What's Left
 
-- [ ] Wire live HTTP POST dispatch for `project.slackWebhookUrl` (via a lightweight Cloudflare Worker / server relay to avoid browser CORS errors) rather than only copying the formatted Slack alert to the clipboard.
-- [ ] Add an automated execution check that actually runs a synthesized `.spec.ts` file through `npx playwright test` in CI against the mock HTTP server.
+- [x] _(Completed in Day 8)_ Wire live HTTP POST dispatch for `project.slackWebhookUrl` ([`src/engine/slackNotifier.ts`](src/engine/slackNotifier.ts), [`vite.config.ts`](vite.config.ts) `/api/slack-notify` dev relay, remote worker `/slack-notify` relay, and direct webhook fallback triggered from [`DefectEvidencePane.tsx`](src/components/DefectEvidencePane.tsx)).
+- [x] _(Completed in Day 8)_ Add an automated execution check that actually runs a synthesized `.spec.ts` file through `npx playwright test` in CI against the mock HTTP server ([`scripts/verify-synthesized-spec.mjs`](scripts/verify-synthesized-spec.mjs) & [`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
 ### 3. What Needs Improvement
 
-- `CodeModal.tsx` uses lightweight keyword highlighting; adding string/comment/method token coloring will improve readability for longer multi-step Playwright specs.
+- [x] _(Completed in Day 8)_ Upgraded `CodeModal.tsx` `highlightLine` tokenizer (`TOKEN_REGEX`) with color coding for comments, strings, JS/TS keywords, `test`/`expect`, and Playwright methods.
 
 ### 4. Next Day Work
 
@@ -237,28 +237,48 @@
 
 ### 2. What's Left (Next Sprint / Production Hardening Backlog)
 
-- [ ] Add ESLint + Prettier (`npm run lint`, `npm run format:check`) and `.github/workflows/ci.yml` running `lint`, `test`, `build`, `verify-mock-targets.mjs`, and `verify-ui-e2e.mjs`.
-- [ ] Implement multi-page BFS link traversal + multi-viewport (Desktop + Mobile) sweeps in [`playwrightRunner.ts`](src/engine/playwrightRunner.ts).
-- [ ] Capture PNG screenshots per step in `playwrightRunner.ts` and render visual bounding-box overlays in [`DefectInspector.tsx`](src/components/DefectInspector.tsx).
-- [ ] Add Supabase RLS policies in [`supabase/schema.sql`](supabase/schema.sql) and live Cloudflare Worker / Fly.io runner endpoint for remote `$0`-frontend + worker-pool audits.
-- [ ] Execute Phase 3 Pilot Onboarding (run autonomous audits on 2 external staging URLs per Blueprint Section 8).
+- [x] _(Completed)_ Add ESLint + Prettier (`npm run lint`, `npm run format:check`) and [`.github/workflows/ci.yml`](.github/workflows/ci.yml) running `format:check`, `lint`, `test`, `build`, `verify-synthesized-spec.mjs`, `verify-mock-targets.mjs`, and `verify-ui-e2e.mjs`.
+- [x] _(Completed)_ Implement multi-page BFS link traversal + multi-viewport (Desktop + Mobile) sweeps in [`playwrightRunner.ts`](src/engine/playwrightRunner.ts).
+- [x] _(Completed)_ Capture PNG screenshots per step in `playwrightRunner.ts` and render visual bounding-box overlays in [`TimelineScrubberPane.tsx`](src/components/TimelineScrubberPane.tsx) inside [`DefectInspector.tsx`](src/components/DefectInspector.tsx).
+- [x] _(Completed)_ Add Supabase RLS policies in [`supabase/schema.sql`](supabase/schema.sql) and live Cloudflare Worker / Fly.io runner endpoint ([`worker/`](worker/) & [`src/engine/remoteWorkerClient.ts`](src/engine/remoteWorkerClient.ts)) for remote `$0`-frontend + worker-pool audits.
+- [ ] Execute Phase 3 Pilot Onboarding (external GTM milestone: run autonomous audits on 2 real external customer staging URLs per Blueprint Section 8).
 
 ### 3. What Needs Improvement
 
-- Eliminate duplicated DOM A11y extraction logic between [`a11yParser.ts`](src/engine/a11yParser.ts) and [`playwrightRunner.ts`](src/engine/playwrightRunner.ts).
-- Modularize [`playwrightRunner.ts`](src/engine/playwrightRunner.ts) (712 lines), [`browserRunner.ts`](src/engine/browserRunner.ts) (627 lines), and [`DefectInspector.tsx`](src/components/DefectInspector.tsx) (472 lines).
-- Add keyboard `Escape` support across all modals and wire live Slack webhook relay delivery.
+- [x] _(Completed)_ Eliminated duplicated DOM A11y extraction logic between [`a11yParser.ts`](src/engine/a11yParser.ts) and [`playwrightRunner.ts`](src/engine/playwrightRunner.ts).
+- [x] _(Completed)_ Modularized [`playwrightRunner.ts`](src/engine/playwrightRunner.ts), [`browserRunner.ts`](src/engine/browserRunner.ts), and [`DefectInspector.tsx`](src/components/DefectInspector.tsx) into focused single-responsibility modules.
+- [x] _(Completed)_ Added keyboard `Escape` + focus restoration via [`useModalAccessibility.ts`](src/hooks/useModalAccessibility.ts) across all modals and wired live Slack webhook relay delivery via [`slackNotifier.ts`](src/engine/slackNotifier.ts).
 
 ### 4. Next Day Work (Day 8 — Hardening & Multi-Page Crawler Sprint)
 
-1. Add ESLint + Prettier + `.github/workflows/ci.yml` and modal `Escape` key accessibility + expanded `tests/ui/dashboard.test.tsx` coverage.
-2. Refactor `playwrightRunner.ts` to support multi-page BFS navigation queues, Desktop (`1366x900`) + Mobile (`390x844`) sweeps, and base64/artifact PNG screenshots rendered inside `DefectInspector.tsx`.
-3. Add Supabase RLS policies (`organization_members`) to `supabase/schema.sql` and wire real Slack webhook POST relay testing.
-4. Update this `SPRINT_AUDIT_LOG.md` at the end of Day 8 with completed items, new findings, and verification results.
+1. [x] _(Completed)_ Add ESLint + Prettier + `.github/workflows/ci.yml` and modal `Escape` key accessibility + expanded `tests/ui/dashboard.test.tsx` coverage.
+2. [x] _(Completed)_ Refactor `playwrightRunner.ts` to support multi-page BFS navigation queues, Desktop (`1366x900`) + Mobile (`390x844`) sweeps, and base64/artifact PNG screenshots rendered inside `DefectInspector.tsx`.
+3. [x] _(Completed)_ Add Supabase RLS policies (`organization_members`) to `supabase/schema.sql` and wire real Slack webhook POST relay testing.
+4. [x] _(Completed)_ Update this `SPRINT_AUDIT_LOG.md` at the end of Day 8 with completed items, new findings, and verification results.
 
-### 5. Verification Gate (Latest Run)
+---
 
-- `npm run build` (`tsc -b && vite build`): **Exited 0** (`3.29s`, static bundle in `dist/`).
-- `npm run test`: **6 test files, 18 tests passed** (`3.57s`).
-- `node scripts/verify-mock-targets.mjs`: **5/5 mock targets passed** in headless Chromium.
-- `node scripts/verify-ui-e2e.mjs`: **Passed** in headless Chromium.
+## Day 8 — Full-Sprint Backlog Completion & Production Hardening (2026-12-05)
+
+### 1. What's Done
+
+- [x] Extracted [`src/components/TimelineScrubberPane.tsx`](src/components/TimelineScrubberPane.tsx) and [`src/components/DefectEvidencePane.tsx`](src/components/DefectEvidencePane.tsx) from [`DefectInspector.tsx`](src/components/DefectInspector.tsx), adding PNG/wireframe visual bounding-box overlay rendering (`bounding-box-primary`, `bounding-box-secondary`) and `Before` / `After` / `Split` snapshot toggles.
+- [x] Added reusable modal accessibility hook [`src/hooks/useModalAccessibility.ts`](src/hooks/useModalAccessibility.ts) with `Escape`-to-close and focus restoration on close across [`ProjectConfigModal.tsx`](src/components/ProjectConfigModal.tsx), [`CodeModal.tsx`](src/components/CodeModal.tsx), and [`GitHubIssueModal.tsx`](src/components/GitHubIssueModal.tsx).
+- [x] Upgraded syntax highlighting in [`CodeModal.tsx`](src/components/CodeModal.tsx) to tokenize comments, string literals, Playwright methods, `test`/`expect`, and TypeScript/JS keywords.
+- [x] Implemented live Slack webhook delivery in [`src/engine/slackNotifier.ts`](src/engine/slackNotifier.ts) (`formatSlackAlertText`, `buildSlackWebhookPayload`, `dispatchSlackAlert`) wired to `Send Slack Alert` in [`DefectEvidencePane.tsx`](src/components/DefectEvidencePane.tsx) and `/api/slack-notify` relay middleware in [`vite.config.ts`](vite.config.ts).
+- [x] Added end-to-end execution verification for synthesized specs in [`scripts/verify-synthesized-spec.mjs`](scripts/verify-synthesized-spec.mjs) (audits broken `/api/pay` server, swaps target URL to `?mode=fixed`, executes generated `.spec.ts` via real `playwright test`) and wired it into [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+- [x] Expanded unit and UI test coverage in [`tests/engine/slackNotifier.test.ts`](tests/engine/slackNotifier.test.ts) and [`tests/ui/dashboard.test.tsx`](tests/ui/dashboard.test.tsx).
+
+### 2. What's Left
+
+- [ ] **Phase 3 Pilot Onboarding (External GTM):** Run autonomous QAForge audits against 2 real external staging URLs once user/design-partner staging targets and credentials are supplied.
+
+### 3. Verification Gate (Latest Run)
+
+- `npm run format:check`: **Passed** (`prettier --check .`).
+- `npm run lint`: **Passed** (`eslint .`).
+- `npm run build` (`tsc -b && vite build`): **Passed** (production bundle in `dist/`).
+- `npm run test`: **9 test files, 30 tests passed** (`vitest run`).
+- `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed` via real `@playwright/test` runner).
+- `node scripts/verify-mock-targets.mjs`: **7/7 checks passed** in headless Chromium (`Clean Healthy App`, `Console Crash App`, `Network 500 Failure`, `Dead-End CTA`, `Visual Overlap App`, `Multi-Page BFS + Desktop/Mobile Sweep`, `Infinite Spinner Detection`).
+- `node scripts/verify-ui-e2e.mjs`: **Passed** in headless Chromium (`0` boot console errors, `0` horizontal overflow, live Browser Sandbox audit + `2/2` Replay Gate + `.spec.ts` export verified).

@@ -31,6 +31,45 @@ function qaforgeLocalBridgePlugin(): Plugin {
           }
         });
       });
+
+      server.middlewares.use('/api/slack-notify', async (req, res, next) => {
+        if (req.method !== 'POST') return next();
+        let body = '';
+        req.on('data', (chunk) => {
+          body += String(chunk);
+        });
+        req.on('end', async () => {
+          try {
+            const { webhookUrl, payload } = JSON.parse(body || '{}') as {
+              webhookUrl?: string;
+              payload?: unknown;
+            };
+            if (!webhookUrl) {
+              res.statusCode = 400;
+              res.end('Missing webhookUrl');
+              return;
+            }
+            const parsed = new URL(webhookUrl);
+            if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+              res.statusCode = 400;
+              res.end('Webhook URL must be http(s)');
+              return;
+            }
+            const upstream = await fetch(parsed.toString(), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload ?? {}),
+            });
+            res.statusCode = upstream.ok ? 200 : upstream.status;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ ok: upstream.ok, status: upstream.status }));
+          } catch (err) {
+            res.statusCode = 500;
+            res.setHeader('Content-Type', 'text/plain');
+            res.end(err instanceof Error ? err.message : String(err));
+          }
+        });
+      });
     },
   };
 }

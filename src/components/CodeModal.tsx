@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Check, Copy, Download, FileCode2, X } from 'lucide-react';
+import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import type { PlaywrightScript } from '../types';
 
 interface CodeModalProps {
@@ -7,27 +8,38 @@ interface CodeModalProps {
   onClose: () => void;
 }
 
-function highlightLine(line: string): JSX.Element {
-  const trimmed = line.trim();
-  if (trimmed.startsWith('//')) {
-    return <span className="text-slate-500 italic">{line}</span>;
-  }
+const TOKEN_REGEX =
+  /(\/\/.*$|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:import|from|export|const|let|async|await|return|if|new|true|false|test|expect)\b|\.(?:goto|getByRole|getByLabel|getByPlaceholder|locator|fill|selectOption|click|waitForTimeout|on|toEqual|toHaveURL|toBeVisible|toBeGreaterThan)\b)/gm;
 
-  const keywordRegex = /\b(import|from|export|const|let|async|await|return|if|new|true|false)\b/g;
+function highlightLine(line: string): JSX.Element {
   const parts: Array<string | JSX.Element> = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;
+  TOKEN_REGEX.lastIndex = 0;
 
-  while ((match = keywordRegex.exec(line)) !== null) {
+  while ((match = TOKEN_REGEX.exec(line)) !== null) {
     if (match.index > lastIndex) {
       parts.push(line.slice(lastIndex, match.index));
     }
+    const token = match[0];
+    let cls: string;
+    if (token.startsWith('//')) {
+      cls = 'text-slate-500 italic';
+    } else if (token.startsWith('"') || token.startsWith("'")) {
+      cls = 'text-emerald-300';
+    } else if (token.startsWith('.')) {
+      cls = 'text-sky-300';
+    } else if (token === 'test' || token === 'expect') {
+      cls = 'text-amber-300 font-semibold';
+    } else {
+      cls = 'text-violet-400 font-medium';
+    }
     parts.push(
-      <span key={`${match.index}-${match[0]}`} className="text-violet-400 font-medium">
-        {match[0]}
+      <span key={`${match.index}-${token}`} className={cls}>
+        {token}
       </span>
     );
-    lastIndex = match.index + match[0].length;
+    lastIndex = match.index + token.length;
   }
   if (lastIndex < line.length) {
     parts.push(line.slice(lastIndex));
@@ -38,6 +50,7 @@ function highlightLine(line: string): JSX.Element {
 
 export function CodeModal({ script, onClose }: CodeModalProps) {
   const [copied, setCopied] = useState(false);
+  const dialogRef = useModalAccessibility(Boolean(script), onClose);
 
   if (!script) return null;
 
@@ -67,6 +80,8 @@ export function CodeModal({ script, onClose }: CodeModalProps) {
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"

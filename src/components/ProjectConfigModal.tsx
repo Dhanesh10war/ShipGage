@@ -10,6 +10,7 @@ import {
   SAMPLE_STORAGE_STATE_JSON,
   setSessionVaultPassphrase,
 } from '../engine/authInjector';
+import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import type { EncryptedStoragePayload, Project } from '../types';
 
 interface ProjectConfigModalProps {
@@ -44,6 +45,7 @@ export function ProjectConfigModal({
   const [slackWebhookUrl, setSlackWebhookUrl] = useState(editingProject?.slackWebhookUrl ?? '');
   const [remoteWorkerUrl, setRemoteWorkerUrl] = useState(editingProject?.remoteWorkerUrl ?? '');
   const [formError, setFormError] = useState<string | null>(null);
+  const dialogRef = useModalAccessibility(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -142,6 +144,8 @@ export function ProjectConfigModal({
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"

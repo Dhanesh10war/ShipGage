@@ -52,6 +52,9 @@ jobs:
       - name: Run 5-target + Multi-Page BFS Playwright engine verification
         run: node scripts/verify-mock-targets.mjs
 
+      - name: Execute synthesized .spec.ts via Playwright Test runner
+        run: node scripts/verify-synthesized-spec.mjs
+
       - name: Run live QAForge UI E2E verification
         run: node scripts/verify-ui-e2e.mjs
 

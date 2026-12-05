@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Check, Copy, ExternalLink, Github, X } from 'lucide-react';
+import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import type { DetectedDefect, PlaywrightScript, Project } from '../types';
 import { buildGitHubIssueMarkdown } from '../utils/issueFormatter';
 
@@ -12,6 +13,7 @@ interface GitHubIssueModalProps {
 
 export function GitHubIssueModal({ defect, project, script, onClose }: GitHubIssueModalProps) {
   const [copied, setCopied] = useState(false);
+  const dialogRef = useModalAccessibility(Boolean(defect), onClose);
 
   if (!defect) return null;
 
@@ -35,6 +37,8 @@ export function GitHubIssueModal({ defect, project, script, onClose }: GitHubIss
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
