@@ -135,26 +135,28 @@
   - Vector 2 (`Network500`): [`detectNetworkDefects`](src/engine/defectDetector.ts#L71-L106) for HTTP 4xx/5xx responses with endpoint, method, status, request payload, and response body.
   - Vector 3 (`DeadEnd`): [`detectDeadEndDefect`](src/engine/defectDetector.ts#L112-L195) for zero DOM/navigation mutation after 1,000ms, 404 routes, and stuck spinners, while skipping already-active `aria-selected`/`aria-pressed`/`aria-current` tabs to prevent false positives.
   - Vector 4 (`VisualOverlap`): [`detectVisualOverlaps`](src/engine/defectDetector.ts#L220-L300) for overlapping element bounding boxes, clipped text (`scrollWidth > clientWidth`), and horizontal viewport overflow.
-- [x] Built real execution engines in [`src/engine/browserRunner.ts`](src/engine/browserRunner.ts) (isolated iframe sandbox) and [`src/engine/playwrightRunner.ts`](src/engine/playwrightRunner.ts) (headless Chromium).
+- [x] Built and modularized real execution engines across [`src/engine/telemetryCollector.ts`](src/engine/telemetryCollector.ts), [`src/engine/playwrightRunner.ts`](src/engine/playwrightRunner.ts), [`src/engine/sandboxFrame.ts`](src/engine/sandboxFrame.ts), and [`src/engine/browserRunner.ts`](src/engine/browserRunner.ts).
+- [x] Wired real PNG screenshot capture (`capturePngDataUrl` via `page.screenshot({ type: 'png' })`) onto `SnapshotFrame.screenshotDataUrl` and `DetectedDefect.screenshotUrl`, while keeping `localStorage` quota-safe in [`src/storage/persistence.ts`](src/storage/persistence.ts) (full PNGs stored in IndexedDB & live memory).
+- [x] Wired live `MutationObserver` DOM stability (`waitForDomMutationStability` in `telemetryCollector.ts` + iframe `MutationObserver` in `sandboxFrame.ts`) and active spinner detection (`detectActiveSpinnerInDocument` checking `[aria-busy="true"]`, `[role="progressbar"]`, `[data-loading="true"]`, `.animate-spin`) into `detectDeadEndDefect`'s `hasInfiniteSpinner` flag and 2x Replay Gate.
+- [x] Implemented [`src/engine/visualDiff.ts`](src/engine/visualDiff.ts) (`computePerceptualDiff` SSIM block diff with 3% tolerance threshold + `createPerceptualShiftCandidate` + `analyzeScreenshotWithGeminiVision` Gemini 2.5 Flash layout hook).
+- [x] Implemented [`src/engine/remoteWorkerClient.ts`](src/engine/remoteWorkerClient.ts) (`runRemoteWorkerAudit`) and wired optional `remoteWorkerUrl` configuration in [`ProjectConfigModal.tsx`](src/components/ProjectConfigModal.tsx), [`Header.tsx`](src/components/Header.tsx), and [`App.tsx`](src/App.tsx) so static `dist/` deployments can execute external URL audits via a remote worker.
 
 ### 2. What's Left
 
-- [ ] Capture actual PNG screenshots (`page.screenshot({ type: 'png' })`) and/or Playwright trace/video buffers during `playwrightRunner.ts` execution rather than relying solely on DOM HTML previews and bounding-box coordinates.
-- [ ] Wire live `MutationObserver` + active spinner (`[aria-busy="true"]`) tracking in `browserRunner.ts` and `playwrightRunner.ts` into `detectDeadEndDefect`'s `hasInfiniteSpinner` flag.
-- [ ] Add a vision-model perceptual diff hook (e.g., Gemini Vision / SSIM threshold 3%) per Blueprint Section 2 & 6 for pixel-level layout regression checks.
+- None for Day 4 (all Day 4 left & improvement items completed).
 
 ### 3. What Needs Improvement
 
-- [`src/engine/playwrightRunner.ts`](src/engine/playwrightRunner.ts) (712 lines) and [`src/engine/browserRunner.ts`](src/engine/browserRunner.ts) (627 lines) are large; splitting telemetry attachment, replay execution, and crawl traversal into focused helpers will keep functions small and easier to unit test.
-- `browserRunner.ts` only crawls built-in `mockTargets` (or same-origin pages) when hosted statically without the Vite dev Playwright bridge; consider adding a deployable Fly.io / Modal / Cloudflare Browser Rendering worker client for external URLs in production.
+- Add a visual PNG diff overlay comparison mode in `DefectInspector.tsx` (Day 5 UI) so operators can view captured `screenshotDataUrl` / `screenshotUrl` frames with bounding-box highlights directly in the split-screen inspector.
 
 ### 4. Next Day Work
 
-- Build the Replay Verification Gate (`replayGate.ts`) and the Operator Replay Dashboard (`Header.tsx`, `TestRunsQueue.tsx`, `DefectInspector.tsx`).
+- Execute Day 5 improvements: render visual PNG/HTML snapshot previews with bounding-box overlays in `DefectInspector.tsx` and add `Escape` key accessibility across all modals.
 
 ### 5. Verification Gate
 
-- `npm run test` ([`tests/engine/defectDetector.test.ts`](tests/engine/defectDetector.test.ts)): **5/5 passed**.
+- `npm run test` ([`tests/engine/defectDetector.test.ts`](tests/engine/defectDetector.test.ts) & [`tests/engine/visualDiffAndWorker.test.ts`](tests/engine/visualDiffAndWorker.test.ts)): **8/8 passed** (full suite: **8 files, 27/27 passed**).
+- `node scripts/verify-mock-targets.mjs`: **5/5 mock targets + Multi-Page BFS (with real PNG screenshots) + Infinite Spinner Detection passed** in headless Chromium.
 
 ---
 

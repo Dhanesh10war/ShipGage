@@ -42,6 +42,7 @@ export function ProjectConfigModal({
   const [isLocked, setIsLocked] = useState(Boolean(editingProject?.storageStateLocked));
   const [githubRepo, setGithubRepo] = useState(editingProject?.githubRepo ?? '');
   const [slackWebhookUrl, setSlackWebhookUrl] = useState(editingProject?.slackWebhookUrl ?? '');
+  const [remoteWorkerUrl, setRemoteWorkerUrl] = useState(editingProject?.remoteWorkerUrl ?? '');
   const [formError, setFormError] = useState<string | null>(null);
 
   if (!isOpen) return null;
@@ -129,6 +130,7 @@ export function ProjectConfigModal({
       storageStateLocked: isLocked && !storageStateJson.trim(),
       githubRepo: githubRepo.trim() || undefined,
       slackWebhookUrl: slackWebhookUrl.trim() || undefined,
+      remoteWorkerUrl: remoteWorkerUrl.trim() || undefined,
       mockTargetId: mode === 'edit' ? initialProject?.mockTargetId : undefined,
       createdAt:
         mode === 'edit' && initialProject ? initialProject.createdAt : new Date().toISOString(),
@@ -368,6 +370,20 @@ export function ProjectConfigModal({
                 className="h-9 w-full rounded-lg border border-forge-border bg-forge-bg px-3 font-mono text-slate-100 outline-none focus:border-violet-500"
               />
             </div>
+          </div>
+
+          <div>
+            <label htmlFor="cfg-remote-worker" className="mb-1.5 block font-medium text-slate-300">
+              Remote Playwright Worker URL (optional — for external URLs in static deployments)
+            </label>
+            <input
+              id="cfg-remote-worker"
+              type="text"
+              value={remoteWorkerUrl}
+              onChange={(e) => setRemoteWorkerUrl(e.target.value)}
+              placeholder="https://qaforge-worker.fly.dev"
+              className="h-9 w-full rounded-lg border border-forge-border bg-forge-bg px-3 font-mono text-slate-100 outline-none focus:border-violet-500"
+            />
           </div>
 
           <div className="flex items-center justify-end gap-2.5 border-t border-forge-border pt-4">

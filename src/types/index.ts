@@ -85,6 +85,7 @@ export interface Project {
   storageStateLocked?: boolean;
   slackWebhookUrl?: string;
   githubRepo?: string;
+  remoteWorkerUrl?: string;
   mockTargetId?: string;
   createdAt: string;
 }
@@ -145,6 +146,7 @@ export interface SnapshotFrame {
   domSignature: string;
   domSummary: string;
   htmlPreview: string;
+  screenshotDataUrl?: string;
   highlightedBox?: BoundingBox;
   secondaryBox?: BoundingBox;
   consoleEvents: ConsoleEvent[];
@@ -170,13 +172,14 @@ export interface ActionStep {
 }
 
 export interface VisualOverlapEvidence {
-  reason: 'ELEMENT_OVERLAP' | 'CLIPPED_TEXT' | 'HORIZONTAL_OVERFLOW';
+  reason: 'ELEMENT_OVERLAP' | 'CLIPPED_TEXT' | 'HORIZONTAL_OVERFLOW' | 'PERCEPTUAL_SHIFT';
   viewport: { width: number; height: number };
   primaryElement: string;
   secondaryElement?: string;
   primaryBox?: BoundingBox;
   secondaryBox?: BoundingBox;
   overflowPx?: number;
+  perceptualDiffPct?: number;
 }
 
 export interface DetectedDefect {
@@ -196,6 +199,7 @@ export interface DetectedDefect {
   endpointUrl?: string;
   requestPayload?: string;
   responseBody?: string;
+  screenshotUrl?: string;
   visualEvidence?: VisualOverlapEvidence;
   reproductionSteps: ActionStep[];
   snapshots: SnapshotFrame[];

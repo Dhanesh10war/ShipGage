@@ -10,6 +10,7 @@ interface HeaderProps {
   isRunning: boolean;
   runningCount: number;
   playwrightBridgeAvailable: boolean;
+  remoteWorkerConfigured?: boolean;
 }
 
 export function Header({
@@ -21,6 +22,7 @@ export function Header({
   isRunning,
   runningCount,
   playwrightBridgeAvailable,
+  remoteWorkerConfigured = false,
 }: HeaderProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-forge-border bg-forge-surface/90 backdrop-blur-md">
@@ -46,11 +48,17 @@ export function Header({
           <div className="hidden items-center gap-1.5 rounded-lg border border-forge-border bg-forge-bg px-2.5 py-1.5 text-xs text-slate-300 md:flex">
             <span
               className={`h-2 w-2 rounded-full ${
-                playwrightBridgeAvailable ? 'bg-emerald-400' : 'bg-sky-400'
+                playwrightBridgeAvailable || remoteWorkerConfigured
+                  ? 'bg-emerald-400'
+                  : 'bg-sky-400'
               }`}
             />
             <span>
-              {playwrightBridgeAvailable ? 'Playwright Chromium Bridge' : 'Browser Sandbox Engine'}
+              {playwrightBridgeAvailable
+                ? 'Playwright Chromium Bridge'
+                : remoteWorkerConfigured
+                  ? 'Remote Playwright Worker'
+                  : 'Browser Sandbox Engine'}
             </span>
           </div>
 

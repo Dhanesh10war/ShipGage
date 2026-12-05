@@ -350,7 +350,25 @@ export function loadTestRuns(projects: Project[]): TestRun[] {
 export function saveTestRuns(runs: TestRun[]): void {
   if (!isBrowserStorageAvailable()) return;
   try {
-    window.localStorage.setItem(RUNS_STORAGE_KEY, JSON.stringify(runs.slice(0, 30)));
+    // Strip heavy PNG data URLs from localStorage to stay within 5MB quota; full artifacts persist in IndexedDB.
+    const compactRuns = runs.slice(0, 30).map((run) => ({
+      ...run,
+      steps: run.steps.map((step) => ({
+        ...step,
+        snapshotBefore: step.snapshotBefore
+          ? { ...step.snapshotBefore, screenshotDataUrl: undefined }
+          : undefined,
+        snapshotAfter: step.snapshotAfter
+          ? { ...step.snapshotAfter, screenshotDataUrl: undefined }
+          : undefined,
+      })),
+      defects: run.defects.map((def) => ({
+        ...def,
+        screenshotUrl: undefined,
+        snapshots: def.snapshots.map((snap) => ({ ...snap, screenshotDataUrl: undefined })),
+      })),
+    }));
+    window.localStorage.setItem(RUNS_STORAGE_KEY, JSON.stringify(compactRuns));
   } catch {
     // Ignore storage quota errors
   }

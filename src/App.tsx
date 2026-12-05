@@ -9,6 +9,7 @@ import { ProjectConfigModal } from './components/ProjectConfigModal';
 import { TestRunsQueue } from './components/TestRunsQueue';
 import { setSessionVaultPassphrase } from './engine/authInjector';
 import { runBrowserSandboxAudit } from './engine/browserRunner';
+import { runRemoteWorkerAudit } from './engine/remoteWorkerClient';
 import {
   hydrateProjects,
   loadProjects,
@@ -110,6 +111,11 @@ export default function App() {
     }
   };
 
+  const effectiveRemoteWorkerUrl =
+    selectedProject?.remoteWorkerUrl?.trim() ||
+    (import.meta.env.VITE_QAFORGE_WORKER_URL as string | undefined)?.trim() ||
+    '';
+
   const handleRunAudit = async () => {
     if (!selectedProject || runningCount > 0) return;
     if (selectedProject.storageStateLocked) {
@@ -120,6 +126,10 @@ export default function App() {
     }
     setAuditError(null);
 
+    const usePlaywrightRemote =
+      !selectedProject.mockTargetId &&
+      (playwrightBridgeAvailable || Boolean(effectiveRemoteWorkerUrl));
+
     const placeholderRunId = `run-live-${Date.now()}`;
     const placeholderRun: TestRun = {
       id: placeholderRunId,
@@ -128,10 +138,7 @@ export default function App() {
       targetUrl: selectedProject.baseUrl,
       triggerType: 'MANUAL',
       status: 'RUNNING',
-      executionMode:
-        playwrightBridgeAvailable && !selectedProject.mockTargetId
-          ? 'playwright-chromium'
-          : 'browser-sandbox',
+      executionMode: usePlaywrightRemote ? 'playwright-chromium' : 'browser-sandbox',
       pagesCrawledCount: 0,
       actionsExecutedCount: 0,
       defectsCount: 0,
@@ -162,6 +169,8 @@ export default function App() {
           throw new Error(errText || `Playwright bridge returned HTTP ${res.status}`);
         }
         completedRun = (await res.json()) as TestRun;
+      } else if (!selectedProject.mockTargetId && effectiveRemoteWorkerUrl) {
+        completedRun = await runRemoteWorkerAudit(effectiveRemoteWorkerUrl, selectedProject);
       } else {
         completedRun = await runBrowserSandboxAudit(selectedProject, {
           triggerType: 'MANUAL',
@@ -203,6 +212,7 @@ export default function App() {
         isRunning={runningCount > 0}
         runningCount={runningCount}
         playwrightBridgeAvailable={playwrightBridgeAvailable}
+        remoteWorkerConfigured={Boolean(effectiveRemoteWorkerUrl)}
       />
 
       <main className="mx-auto max-w-[1440px] space-y-5 px-5 py-6">

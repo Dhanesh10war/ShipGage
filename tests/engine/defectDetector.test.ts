@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { detectActiveSpinnerInDocument } from '../../src/engine/a11yParser';
 import {
   detectConsoleDefects,
   detectDeadEndDefect,
@@ -116,6 +117,24 @@ describe('Multi-Vector Defect Detector & Replay Gate (Days 4 & 5)', () => {
       snapshots: [],
     });
     expect(activeTabDefect).toBeNull();
+
+    document.body.innerHTML = `<div role="progressbar" aria-busy="true">Loading...</div>`;
+    expect(detectActiveSpinnerInDocument(document)).toBe(true);
+    const spinnerDefect = detectDeadEndDefect({
+      clickedNode: ctaNode,
+      urlBefore: 'https://app.qaforge.local',
+      urlAfter: 'https://app.qaforge.local',
+      domSignatureBefore: 'abc123',
+      domSignatureAfter: 'def456',
+      newConsoleErrorCount: 0,
+      newNetworkEventCount: 0,
+      pageTitleAfter: 'App',
+      hasInfiniteSpinner: true,
+      reproductionSteps: sampleSteps,
+      snapshots: [],
+    });
+    expect(spinnerDefect).not.toBeNull();
+    expect(spinnerDefect!.signature).toContain('DeadEnd:Spinner:');
   });
 
   it('Vector 4: detects overlapping bounding boxes and horizontal viewport overflow', () => {

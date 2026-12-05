@@ -53,6 +53,7 @@ export interface RawDomSnapshot {
   title: string;
   scrollWidth: number;
   htmlPreview: string;
+  hasActiveSpinner: boolean;
 }
 
 function escapeSingleQuotes(value: string): string {
@@ -285,6 +286,12 @@ export function collectDomA11ySnapshot(params: {
     h = Math.imul(h, 16777619);
   }
 
+  const hasActiveSpinner = Boolean(
+    doc.querySelector(
+      '[aria-busy="true"], [role="progressbar"], [data-loading="true"], .animate-spin'
+    )
+  );
+
   return {
     items,
     domSignature: (h >>> 0).toString(16).padStart(8, '0'),
@@ -292,7 +299,19 @@ export function collectDomA11ySnapshot(params: {
     title: doc.title || 'Untitled',
     scrollWidth: doc.documentElement?.scrollWidth || win?.innerWidth || 0,
     htmlPreview: htmlStr.slice(0, 2400),
+    hasActiveSpinner,
   };
+}
+
+/**
+ * Checks whether a DOM Document currently shows an unresolved loading spinner or aria-busy indicator.
+ */
+export function detectActiveSpinnerInDocument(doc: Document): boolean {
+  return Boolean(
+    doc.querySelector(
+      '[aria-busy="true"], [role="progressbar"], [data-loading="true"], .animate-spin'
+    )
+  );
 }
 
 /**

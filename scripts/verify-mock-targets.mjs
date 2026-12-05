@@ -90,6 +90,17 @@ async function main() {
         return;
       }
 
+      if (reqUrl.pathname === '/spinner') {
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.end(`<!doctype html><html><head><title>Spinner App</title></head><body>
+          <h1>Sync Report</h1>
+          <button id="sync-btn" type="button" onclick="document.getElementById('loader').setAttribute('aria-busy','true')">Start Sync</button>
+          <div id="loader" role="progressbar"></div>
+        </body></html>`);
+        return;
+      }
+
       const id = reqUrl.pathname.replace(/^\/+/, '');
       const target = MOCK_TARGETS.find((t) => t.id === id);
       if (!target) {
@@ -164,19 +175,49 @@ async function main() {
       const deduplicatedNav = mpaRun.logs.some((l) =>
         l.includes('Deduplicated shared global nav control')
       );
+      const hasPngScreenshots = mpaVerified.every(
+        (d) =>
+          typeof d.screenshotUrl === 'string' &&
+          d.screenshotUrl.startsWith('data:image/png;base64,')
+      );
       const mpaOk =
         mpaRun.status === 'FAILED' &&
         crawledAll3 &&
         hasNetwork500 &&
         hasMobileVisual &&
-        deduplicatedNav;
+        deduplicatedNav &&
+        hasPngScreenshots;
       console.log(
-        `[${mpaOk ? 'PASS' : 'FAIL'}] Multi-Page BFS + Desktop/Mobile Sweep -> pages=${mpaRun.pagesCrawledCount}, verifiedDefects=${mpaVerified.length} (network500=${hasNetwork500}, mobile390Visual=${hasMobileVisual}, navDedup=${deduplicatedNav}), duration=${mpaRun.durationMs}ms`
+        `[${mpaOk ? 'PASS' : 'FAIL'}] Multi-Page BFS + Desktop/Mobile Sweep -> pages=${mpaRun.pagesCrawledCount}, verifiedDefects=${mpaVerified.length} (network500=${hasNetwork500}, mobile390Visual=${hasMobileVisual}, navDedup=${deduplicatedNav}, pngScreenshots=${hasPngScreenshots}), duration=${mpaRun.durationMs}ms`
       );
       for (const d of mpaVerified) {
         console.log(`   -> ${d.type} (${d.reproductionCount}/2 replays): ${d.errorMessage}`);
       }
       if (!mpaOk) passedAll = false;
+
+      // Infinite Spinner Detection verification
+      const spinnerRun = await runPlaywrightAudit(
+        {
+          id: 'e2e-spinner',
+          name: 'Infinite Spinner App',
+          baseUrl: `http://127.0.0.1:${port}/spinner`,
+          allowedDomains: ['127.0.0.1'],
+          destructiveActionsBlocked: true,
+          createdAt: new Date().toISOString(),
+        },
+        { viewport: { width: 1280, height: 800 } }
+      );
+      const spinnerDefect = spinnerRun.defects.find(
+        (d) =>
+          d.verificationStatus === 'VERIFIED_DEFECT' &&
+          d.type === 'DeadEnd' &&
+          /spinner/i.test(d.errorMessage)
+      );
+      const spinnerOk = spinnerRun.status === 'FAILED' && Boolean(spinnerDefect);
+      console.log(
+        `[${spinnerOk ? 'PASS' : 'FAIL'}] Infinite Spinner Detection -> status=${spinnerRun.status}, defect=${spinnerDefect?.errorMessage ?? 'none'}`
+      );
+      if (!spinnerOk) passedAll = false;
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }

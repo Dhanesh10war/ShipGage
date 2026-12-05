@@ -329,6 +329,10 @@ export function materializeDefect(
     scriptId?: string;
   }
 ): DetectedDefect {
+  const latestScreenshot =
+    [...candidate.snapshots].reverse().find((s) => Boolean(s.screenshotDataUrl))
+      ?.screenshotDataUrl ?? undefined;
+
   return {
     id: params.id,
     testRunId: params.testRunId,
@@ -346,6 +350,7 @@ export function materializeDefect(
     endpointUrl: candidate.endpointUrl,
     requestPayload: candidate.requestPayload,
     responseBody: candidate.responseBody,
+    screenshotUrl: latestScreenshot,
     visualEvidence: candidate.visualEvidence,
     reproductionSteps: candidate.reproductionSteps,
     snapshots: candidate.snapshots,
