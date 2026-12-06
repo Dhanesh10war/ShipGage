@@ -86,6 +86,13 @@ async function main() {
     if (videoBuf.byteLength < 100) {
       throw new Error(`Expected non-empty WebM recording, got ${videoBuf.byteLength} bytes`);
     }
+    if (!run.traceUrl || !run.traceUrl.includes('/artifacts/')) {
+      throw new Error(`Expected hosted Playwright traceUrl artifact, got ${run.traceUrl}`);
+    }
+    const traceFetch = await fetch(run.traceUrl);
+    if (traceFetch.status !== 200 || traceFetch.headers.get('content-type') !== 'application/zip') {
+      throw new Error(`Expected trace.zip download 200 application/zip, got ${traceFetch.status}`);
+    }
 
     // 3. HMAC-SHA256 verified GitHub PR webhook trigger
     const webhookBody = JSON.stringify({

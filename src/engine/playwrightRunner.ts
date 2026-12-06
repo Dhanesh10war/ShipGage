@@ -4,6 +4,7 @@ import path from 'node:path';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import type {
   ActionStep,
+  AutoLoginConfig,
   ConsoleEvent,
   DetectedDefect,
   NetworkEvent,
@@ -15,7 +16,8 @@ import type {
   TriggerType,
 } from '../types';
 import { isUrlWithinDomainBounds } from './a11yParser';
-import { parseStorageState, resolveWorkerStorageState } from './authInjector';
+import { generateTotpCode, parseStorageState, resolveWorkerStorageState } from './authInjector';
+import { diffPngDataUrls } from './playwrightPngDiff';
 import {
   evaluateClickableActionCandidate,
   normalizeCrawlUrl,
@@ -115,6 +117,7 @@ export interface PlaywrightAuditOptions {
   maxPages?: number;
   maxDepth?: number;
   maxActionsPerPage?: number;
+  replayConcurrency?: number;
   workerSecret?: string;
   captureScreenshots?: boolean;
   recordVideo?: boolean;
@@ -123,6 +126,89 @@ export interface PlaywrightAuditOptions {
   viewport?: ViewportSpec;
   viewports?: ViewportSpec[];
   onLog?: (line: string) => void;
+}
+
+async function runWithConcurrency<T, R>(
+  items: T[],
+  limit: number,
+  worker: (item: T, index: number) => Promise<R>
+): Promise<R[]> {
+  if (items.length === 0) return [];
+  const concurrency = Math.max(1, Math.min(limit, items.length));
+  const results = new Array<R>(items.length);
+  let nextIdx = 0;
+
+  async function runNext() {
+    while (nextIdx < items.length) {
+      const currentIdx = nextIdx;
+      nextIdx += 1;
+      results[currentIdx] = await worker(items[currentIdx], currentIdx);
+    }
+  }
+
+  await Promise.all(Array.from({ length: concurrency }, () => runNext()));
+  return results;
+}
+
+async function performAutoLoginIfConfigured(
+  browser: Browser,
+  autoLogin: AutoLoginConfig,
+  baseStorageState: StorageState | undefined,
+  securityPolicy: { allowLocalhostOrigin?: string },
+  log: (msg: string) => void
+): Promise<StorageState | undefined> {
+  if (!autoLogin.loginUrl?.trim() || !autoLogin.username?.trim() || !autoLogin.password) {
+    return baseStorageState;
+  }
+  const ctx = await createSsrfGuardedContext(
+    browser,
+    { viewport: DEFAULT_DESKTOP_VIEWPORT, storageState: baseStorageState },
+    securityPolicy
+  );
+  const page = await ctx.newPage();
+  try {
+    log(`[Auth] Running managed auto-login flow at ${autoLogin.loginUrl}...`);
+    await page.goto(autoLogin.loginUrl, { waitUntil: 'domcontentloaded', timeout: 15_000 });
+    await page.waitForTimeout(250);
+
+    const userField = page
+      .locator(
+        'input[type="email"], input[name*="user" i], input[name*="email" i], input[type="text"]'
+      )
+      .first();
+    if ((await userField.count()) > 0) {
+      await userField.fill(autoLogin.username).catch(() => {});
+    }
+    const passField = page.locator('input[type="password"]').first();
+    if ((await passField.count()) > 0) {
+      await passField.fill(autoLogin.password).catch(() => {});
+    }
+    if (autoLogin.totpSecret?.trim()) {
+      const otpField = page
+        .locator(
+          'input[name*="otp" i], input[name*="totp" i], input[name*="code" i], input[autocomplete="one-time-code"]'
+        )
+        .first();
+      if ((await otpField.count()) > 0) {
+        const otp = await generateTotpCode(autoLogin.totpSecret.trim());
+        await otpField.fill(otp).catch(() => {});
+        log('[Auth] Populated RFC 6238 TOTP 2FA code.');
+      }
+    }
+    const submitBtn = page
+      .locator(
+        'button[type="submit"], input[type="submit"], button:has-text("Sign in"), button:has-text("Log in")'
+      )
+      .first();
+    if ((await submitBtn.count()) > 0) {
+      await submitBtn.click({ timeout: 4000 }).catch(() => {});
+      await waitForDomMutationStability(page, 400, 1200);
+    }
+    const updatedState = (await ctx.storageState()) as StorageState;
+    return updatedState;
+  } finally {
+    await ctx.close().catch(() => {});
+  }
 }
 
 interface BfsQueueEntry {
@@ -145,7 +231,7 @@ async function runResponsiveSweep(params: {
   securityPolicy: { allowLocalhostOrigin?: string };
   log: (msg: string) => void;
 }): Promise<void> {
-  for (const secViewport of params.viewports) {
+  await runWithConcurrency(params.viewports, 2, async (secViewport) => {
     params.log(
       `Running responsive viewport pass (${secViewport.width}x${secViewport.height}) across ${params.discoveredUrls.length} URL(s)`
     );
@@ -219,7 +305,7 @@ async function runResponsiveSweep(params: {
     } finally {
       await vpContext.close();
     }
-  }
+  });
 }
 
 async function runPlaywrightReplayGate(params: {
@@ -230,149 +316,179 @@ async function runPlaywrightReplayGate(params: {
   primaryViewport: ViewportSpec;
   storageStateOption?: StorageState;
   securityPolicy: { allowLocalhostOrigin?: string };
+  replayConcurrency?: number;
 }): Promise<{
   verifiedDefects: DetectedDefect[];
   scripts: PlaywrightScript[];
   intermittentWarningsCount: number;
+  traceUrl?: string;
 }> {
-  const verifiedDefects: DetectedDefect[] = [];
-  const scripts: PlaywrightScript[] = [];
-  let intermittentWarningsCount = 0;
-
   const uniqueCandidates = Array.from(
     new Map(params.candidateDefects.map((c) => [c.signature, c])).values()
   );
 
-  for (let i = 0; i < uniqueCandidates.length; i++) {
-    const candidate = uniqueCandidates[i];
-    const replayViewport =
-      candidate.visualEvidence?.viewport ??
-      candidate.snapshots[0]?.viewport ??
-      params.primaryViewport;
+  let traceUrl: string | undefined;
 
-    const gateResult = await verifyDefectWithReplayGate({
-      candidate,
-      testRunId: params.runId,
-      defectId: `def-${params.runId}-${i + 1}`,
-      requiredPasses: 2,
-      replayExecutor: async (reproSteps, targetCandidate) => {
-        const replayCtx = await createSsrfGuardedContext(
-          params.browser,
-          {
-            viewport: replayViewport,
-            storageState: params.storageStateOption,
-          },
-          params.securityPolicy
-        );
-        const replayPage = await replayCtx.newPage();
-        const rConsole: ConsoleEvent[] = [];
-        const rNetwork: NetworkEvent[] = [];
-        attachPageListeners(replayPage, rConsole, rNetwork);
+  const evaluated = await runWithConcurrency(
+    uniqueCandidates,
+    params.replayConcurrency ?? 2,
+    async (candidate, i) => {
+      const replayViewport =
+        candidate.visualEvidence?.viewport ??
+        candidate.snapshots[0]?.viewport ??
+        params.primaryViewport;
+      const shouldTrace = i === 0;
+      let candidateTraceUrl: string | undefined;
 
-        try {
-          const firstGoto = reproSteps.find((s) => s.actionType === 'goto');
-          await replayPage.goto(firstGoto?.urlAfter || params.project.baseUrl, {
-            waitUntil: 'domcontentloaded',
-            timeout: 15_000,
-          });
-          await replayPage.waitForTimeout(300);
-
-          for (const st of reproSteps) {
-            if (st.actionType === 'goto') {
-              const currentNorm = normalizeCrawlUrl(replayPage.url(), params.project.baseUrl);
-              const targetNorm = normalizeCrawlUrl(st.urlAfter, params.project.baseUrl);
-              if (targetNorm && currentNorm !== targetNorm) {
-                await replayPage.goto(st.urlAfter, {
-                  waitUntil: 'domcontentloaded',
-                  timeout: 15_000,
-                });
-                await replayPage.waitForTimeout(250);
-              }
-              continue;
-            }
-            const stateNow = await extractPageA11yNodes(
-              replayPage,
-              params.project.destructiveActionsBlocked
-            );
-            const match = stateNow.nodes.find((n) => n.semanticLocator === st.targetLocator);
-            const fallbackNode =
-              match ??
-              ({
-                id: 'replay-fallback',
-                role: 'button',
-                name: st.targetLabel,
-                semanticLocator: st.targetLocator,
-                fallbackLocators: st.fallbackLocators,
-                tagName: 'button',
-                disabled: false,
-                destructiveBlocked: false,
-                boundingBox: { x: 0, y: 0, width: 0, height: 0 },
-              } as const);
-            const resolved = await resolvePlaywrightLocatorWithHealing(replayPage, fallbackNode);
-            const loc = resolved.locator;
-            if (resolved.healedToLocator && !targetCandidate.healedToLocator) {
-              targetCandidate.healedFromLocator = resolved.healedFromLocator;
-              targetCandidate.healedToLocator = resolved.healedToLocator;
-            }
-            if (st.actionType === 'fill') {
-              await loc.fill(st.inputValue ?? '', { timeout: 2500 }).catch(() => {});
-            } else if (st.actionType === 'select') {
-              await loc.selectOption(st.inputValue ?? '', { timeout: 2500 }).catch(() => {});
-            } else if (st.actionType === 'click') {
-              await loc.click({ timeout: 2500 }).catch(() => {});
-              await waitForDomMutationStability(replayPage, 300, 700);
-            }
-          }
-
-          if (targetCandidate.type === 'Console') {
-            return { reproduced: rConsole.some((e) => e.level === 'error') };
-          }
-          if (targetCandidate.type === 'Network500') {
-            return { reproduced: rNetwork.some((e) => e.status >= 400) };
-          }
-          if (targetCandidate.type === 'VisualOverlap') {
-            const after = await extractPageA11yNodes(
-              replayPage,
-              params.project.destructiveActionsBlocked
-            );
-            const vis = detectVisualOverlaps({
-              nodes: after.nodes,
-              pageUrl: replayPage.url(),
+      const gateResult = await verifyDefectWithReplayGate({
+        candidate,
+        testRunId: params.runId,
+        defectId: `def-${params.runId}-${i + 1}`,
+        requiredPasses: 2,
+        replayExecutor: async (reproSteps, targetCandidate) => {
+          const replayCtx = await createSsrfGuardedContext(
+            params.browser,
+            {
               viewport: replayViewport,
-              documentScrollWidth: after.scrollWidth,
-              reproductionSteps: reproSteps,
-              snapshots: [],
-            });
-            return { reproduced: vis.length > 0 };
+              storageState: params.storageStateOption,
+            },
+            params.securityPolicy
+          );
+          if (shouldTrace && !candidateTraceUrl) {
+            await replayCtx.tracing.start({ screenshots: true, snapshots: true }).catch(() => {});
           }
-          if (targetCandidate.type === 'A11yViolation') {
-            const after = await extractPageA11yNodes(
+          const replayPage = await replayCtx.newPage();
+          const rConsole: ConsoleEvent[] = [];
+          const rNetwork: NetworkEvent[] = [];
+          attachPageListeners(replayPage, rConsole, rNetwork);
+
+          try {
+            const firstGoto = reproSteps.find((s) => s.actionType === 'goto');
+            await replayPage.goto(firstGoto?.urlAfter || params.project.baseUrl, {
+              waitUntil: 'domcontentloaded',
+              timeout: 15_000,
+            });
+            await replayPage.waitForTimeout(300);
+
+            for (const st of reproSteps) {
+              if (st.actionType === 'goto') {
+                const currentNorm = normalizeCrawlUrl(replayPage.url(), params.project.baseUrl);
+                const targetNorm = normalizeCrawlUrl(st.urlAfter, params.project.baseUrl);
+                if (targetNorm && currentNorm !== targetNorm) {
+                  await replayPage.goto(st.urlAfter, {
+                    waitUntil: 'domcontentloaded',
+                    timeout: 15_000,
+                  });
+                  await replayPage.waitForTimeout(250);
+                }
+                continue;
+              }
+              const stateNow = await extractPageA11yNodes(
+                replayPage,
+                params.project.destructiveActionsBlocked
+              );
+              const match = stateNow.nodes.find((n) => n.semanticLocator === st.targetLocator);
+              const fallbackNode =
+                match ??
+                ({
+                  id: 'replay-fallback',
+                  role: 'button',
+                  name: st.targetLabel,
+                  semanticLocator: st.targetLocator,
+                  fallbackLocators: st.fallbackLocators,
+                  tagName: 'button',
+                  disabled: false,
+                  destructiveBlocked: false,
+                  boundingBox: { x: 0, y: 0, width: 0, height: 0 },
+                } as const);
+              const resolved = await resolvePlaywrightLocatorWithHealing(replayPage, fallbackNode);
+              const loc = resolved.locator;
+              if (resolved.healedToLocator && !targetCandidate.healedToLocator) {
+                targetCandidate.healedFromLocator = resolved.healedFromLocator;
+                targetCandidate.healedToLocator = resolved.healedToLocator;
+              }
+              if (st.actionType === 'fill') {
+                await loc.fill(st.inputValue ?? '', { timeout: 2500 }).catch(() => {});
+              } else if (st.actionType === 'select') {
+                await loc.selectOption(st.inputValue ?? '', { timeout: 2500 }).catch(() => {});
+              } else if (st.actionType === 'click') {
+                await loc.click({ timeout: 2500 }).catch(() => {});
+                await waitForDomMutationStability(replayPage, 300, 700);
+              }
+            }
+
+            if (targetCandidate.type === 'Console') {
+              return { reproduced: rConsole.some((e) => e.level === 'error') };
+            }
+            if (targetCandidate.type === 'Network500') {
+              return { reproduced: rNetwork.some((e) => e.status >= 400) };
+            }
+            if (targetCandidate.type === 'VisualOverlap') {
+              const after = await extractPageA11yNodes(
+                replayPage,
+                params.project.destructiveActionsBlocked
+              );
+              const vis = detectVisualOverlaps({
+                nodes: after.nodes,
+                pageUrl: replayPage.url(),
+                viewport: replayViewport,
+                documentScrollWidth: after.scrollWidth,
+                reproductionSteps: reproSteps,
+                snapshots: [],
+              });
+              return { reproduced: vis.length > 0 };
+            }
+            if (targetCandidate.type === 'A11yViolation') {
+              const after = await extractPageA11yNodes(
+                replayPage,
+                params.project.destructiveActionsBlocked
+              );
+              const a11yIssues = detectA11yViolations({
+                nodes: after.nodes,
+                pageUrl: replayPage.url(),
+                reproductionSteps: reproSteps,
+                snapshots: [],
+              });
+              return { reproduced: a11yIssues.length > 0 };
+            }
+
+            const afterDeadEnd = await extractPageA11yNodes(
               replayPage,
               params.project.destructiveActionsBlocked
             );
-            const a11yIssues = detectA11yViolations({
-              nodes: after.nodes,
-              pageUrl: replayPage.url(),
-              reproductionSteps: reproSteps,
-              snapshots: [],
-            });
-            return { reproduced: a11yIssues.length > 0 };
+            if (targetCandidate.signature.startsWith('DeadEnd:Spinner:')) {
+              return { reproduced: afterDeadEnd.hasActiveSpinner };
+            }
+            return { reproduced: rConsole.length === 0 && rNetwork.length === 0 };
+          } finally {
+            if (shouldTrace && !candidateTraceUrl) {
+              const tmpTracePath = path.join(os.tmpdir(), `qaforge-trace-${params.runId}-${i}.zip`);
+              await replayCtx.tracing.stop({ path: tmpTracePath }).catch(() => {});
+              if (fs.existsSync(tmpTracePath)) {
+                const zipBuf = fs.readFileSync(tmpTracePath);
+                if (zipBuf.byteLength > 0 && zipBuf.byteLength <= 3_500_000) {
+                  candidateTraceUrl = `data:application/zip;base64,${zipBuf.toString('base64')}`;
+                }
+                fs.rmSync(tmpTracePath, { force: true });
+              }
+            }
+            await replayCtx.close();
           }
+        },
+      });
 
-          const afterDeadEnd = await extractPageA11yNodes(
-            replayPage,
-            params.project.destructiveActionsBlocked
-          );
-          if (targetCandidate.signature.startsWith('DeadEnd:Spinner:')) {
-            return { reproduced: afterDeadEnd.hasActiveSpinner };
-          }
-          return { reproduced: rConsole.length === 0 && rNetwork.length === 0 };
-        } finally {
-          await replayCtx.close();
-        }
-      },
-    });
+      if (!traceUrl && candidateTraceUrl && gateResult.verificationStatus === 'VERIFIED_DEFECT') {
+        traceUrl = candidateTraceUrl;
+      }
+      return gateResult;
+    }
+  );
 
+  const verifiedDefects: DetectedDefect[] = [];
+  const scripts: PlaywrightScript[] = [];
+  let intermittentWarningsCount = 0;
+
+  for (const gateResult of evaluated) {
     if (gateResult.verificationStatus === 'VERIFIED_DEFECT') {
       const script = synthesizePlaywrightScript(gateResult.defect, params.project);
       gateResult.defect.scriptId = script.id;
@@ -384,7 +500,7 @@ async function runPlaywrightReplayGate(params: {
     }
   }
 
-  return { verifiedDefects, scripts, intermittentWarningsCount };
+  return { verifiedDefects, scripts, intermittentWarningsCount, traceUrl };
 }
 
 /**
@@ -446,10 +562,19 @@ export async function runPlaywrightAudit(
       headless: true,
       ...(executablePath ? { executablePath } : { channel: 'chromium' }),
     });
-    const storageStateOption =
+    const baseStorageOption =
       parsedAuth.cookieCount > 0 || parsedAuth.localStorageKeyCount > 0
         ? parsedAuth.storageState
         : undefined;
+    const storageStateOption = project.autoLogin
+      ? await performAutoLoginIfConfigured(
+          browser,
+          project.autoLogin,
+          baseStorageOption,
+          securityPolicy,
+          log
+        )
+      : baseStorageOption;
 
     context = await createSsrfGuardedContext(
       browser,
@@ -658,6 +783,7 @@ export async function runPlaywrightAudit(
         const resolvedClick = await resolvePlaywrightLocatorWithHealing(page, actionNode);
         const locator = resolvedClick.locator;
         const beforeState = await extractPageA11yNodes(page, project.destructiveActionsBlocked);
+        const beforeClickShot = captureScreenshots ? await capturePngDataUrl(page) : undefined;
         const urlBefore = page.url();
         const consoleBefore = consoleEvents.length;
         const networkBefore = networkEvents.length;
@@ -685,6 +811,26 @@ export async function runPlaywrightAudit(
         const urlAfter = page.url();
         const normalizedAfter = normalizeCrawlUrl(urlAfter, landedUrl) ?? urlAfter;
         const clickScreenshot = captureScreenshots ? await capturePngDataUrl(page) : undefined;
+        const pixelDiff =
+          beforeClickShot && clickScreenshot
+            ? diffPngDataUrls(beforeClickShot, clickScreenshot)
+            : null;
+
+        const snapBefore: SnapshotFrame | undefined = beforeClickShot
+          ? {
+              stepIndex: steps.length + 1,
+              title: beforeState.title,
+              url: urlBefore,
+              viewport: primaryViewport,
+              domSignature: beforeState.domSignature,
+              domSummary: beforeState.domSummary,
+              htmlPreview: beforeState.htmlPreview,
+              screenshotDataUrl: beforeClickShot,
+              consoleEvents: [],
+              networkEvents: [],
+              capturedAt: new Date().toISOString(),
+            }
+          : undefined;
 
         const snapAfter: SnapshotFrame = {
           stepIndex: steps.length + 1,
@@ -695,6 +841,8 @@ export async function runPlaywrightAudit(
           domSummary: afterState.domSummary,
           htmlPreview: afterState.htmlPreview,
           screenshotDataUrl: clickScreenshot,
+          heatmapDataUrl: pixelDiff?.heatmapDataUrl,
+          pixelMismatchPct: pixelDiff?.mismatchPct,
           highlightedBox: actionNode.boundingBox,
           consoleEvents: consoleEvents.slice(consoleBefore),
           networkEvents: networkEvents.slice(networkBefore),
@@ -711,6 +859,7 @@ export async function runPlaywrightAudit(
           urlAfter,
           domSummaryBefore: beforeState.domSummary,
           domSummaryAfter: afterState.domSummary,
+          snapshotBefore: snapBefore,
           snapshotAfter: snapAfter,
           durationMs: Date.now() - clickStart,
           timestamp: new Date().toISOString(),
@@ -824,15 +973,17 @@ export async function runPlaywrightAudit(
     });
 
     // Phase 3: Replay Verification Gate
-    const { verifiedDefects, scripts, intermittentWarningsCount } = await runPlaywrightReplayGate({
-      browser,
-      candidateDefects,
-      project,
-      runId,
-      primaryViewport,
-      storageStateOption,
-      securityPolicy,
-    });
+    const { verifiedDefects, scripts, intermittentWarningsCount, traceUrl } =
+      await runPlaywrightReplayGate({
+        browser,
+        candidateDefects,
+        project,
+        runId,
+        primaryViewport,
+        storageStateOption,
+        securityPolicy,
+        replayConcurrency: options.replayConcurrency,
+      });
 
     const geminiKey = options.geminiApiKey ?? process.env.GEMINI_API_KEY;
     if (geminiKey) {
@@ -871,6 +1022,7 @@ export async function runPlaywrightAudit(
       defects: verifiedDefects,
       scripts,
       replayVideoUrl,
+      traceUrl,
       logs,
       startedAt,
       completedAt: new Date().toISOString(),

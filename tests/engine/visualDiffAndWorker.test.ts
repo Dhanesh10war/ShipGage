@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { generateTotpCode } from '../../src/engine/authInjector';
+import { decodePngRgba, diffPngDataUrls, encodePngRgba } from '../../src/engine/playwrightPngDiff';
 import { runRemoteWorkerAudit } from '../../src/engine/remoteWorkerClient';
 import {
   analyzeScreenshotWithGeminiVision,
@@ -148,5 +150,33 @@ describe('Perceptual SSIM Visual Diff, Gemini Vision Hook & Remote Worker Client
     await expect(runRemoteWorkerAudit('not-a-url', project)).rejects.toThrow(
       /Invalid remote worker URL/i
     );
+  });
+
+  it('encodes/decodes PNGs, generates pixel-diff heatmaps, and computes RFC 6238 TOTP codes', async () => {
+    const beforeRgba = new Uint8ClampedArray(makeSolidRgba(4, 4, 20, 30, 40));
+    const afterRgba = new Uint8ClampedArray(makeSolidRgba(4, 4, 20, 30, 40));
+    // Shift 4 pixels (25%) significantly to trigger diff
+    for (let i = 0; i < 4; i += 1) {
+      afterRgba[i * 4] = 240;
+      afterRgba[i * 4 + 1] = 240;
+      afterRgba[i * 4 + 2] = 240;
+    }
+
+    const pngA = `data:image/png;base64,${encodePngRgba(4, 4, beforeRgba).toString('base64')}`;
+    const pngB = `data:image/png;base64,${encodePngRgba(4, 4, afterRgba).toString('base64')}`;
+
+    const decoded = decodePngRgba(encodePngRgba(4, 4, afterRgba));
+    expect(decoded?.width).toBe(4);
+    expect(decoded?.height).toBe(4);
+
+    const diff = diffPngDataUrls(pngA, pngB);
+    expect(diff).not.toBeNull();
+    expect(diff!.mismatchCount).toBe(4);
+    expect(diff!.mismatchPct).toBe(25);
+    expect(diff!.heatmapDataUrl).toMatch(/^data:image\/png;base64,/);
+
+    // Standard RFC 6238 SHA-1 vector ("12345678901234567890" at t=59s -> 8 digits 94287082, 6 digits 287082)
+    const code = await generateTotpCode('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', 59_000, 6, 30);
+    expect(code).toBe('287082');
   });
 });

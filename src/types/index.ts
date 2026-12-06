@@ -75,6 +75,13 @@ export interface EncryptedStoragePayload {
   kekId?: string;
 }
 
+export interface AutoLoginConfig {
+  loginUrl: string;
+  username: string;
+  password: string;
+  totpSecret?: string;
+}
+
 export interface Project {
   id: string;
   name: string;
@@ -84,6 +91,7 @@ export interface Project {
   storageStateJson?: string;
   encryptedStorageState?: EncryptedStoragePayload;
   storageStateLocked?: boolean;
+  autoLogin?: AutoLoginConfig;
   slackWebhookUrl?: string;
   githubRepo?: string;
   remoteWorkerUrl?: string;
@@ -152,6 +160,8 @@ export interface SnapshotFrame {
   htmlPreview: string;
   screenshotDataUrl?: string;
   baselineScreenshotUrl?: string;
+  heatmapDataUrl?: string;
+  pixelMismatchPct?: number;
   highlightedBox?: BoundingBox;
   secondaryBox?: BoundingBox;
   consoleEvents: ConsoleEvent[];
@@ -247,6 +257,7 @@ export interface TestRun {
   defects: DetectedDefect[];
   scripts: PlaywrightScript[];
   replayVideoUrl?: string;
+  traceUrl?: string;
   artifactUrls?: string[];
   logs: string[];
   startedAt: string;

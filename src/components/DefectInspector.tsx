@@ -143,6 +143,7 @@ export function DefectInspector({
           runStatus={run.status}
           logs={run.logs}
           replayVideoUrl={run.replayVideoUrl}
+          traceUrl={run.traceUrl}
           baselineScreenshotUrl={baselineScreenshotUrl}
           onSelectStep={(idx) => {
             setIsPlaying(false);

@@ -369,6 +369,29 @@
 
 ---
 
+## High-ARPA Engine Differentiators (Milestone 3, 2026-12-06)
+
+### 1. What's Done
+
+- [x] **Pixelmatch Regression Heatmap Diffing:** Built zero-dependency RGBA pixel comparison engine in [`src/engine/visualPixelDiff.ts`](src/engine/visualPixelDiff.ts) (`compareRgbaPixelBuffers`) + pure Node PNG decoder/encoder in [`src/engine/playwrightPngDiff.ts`](src/engine/playwrightPngDiff.ts) (`decodePngRgba`, `encodePngRgba`, `diffPngDataUrls`), producing `heatmapDataUrl` & `pixelMismatchPct` rendered inside the **`heatmap`** tab in [`src/components/TimelineScrubberPane.tsx`](src/components/TimelineScrubberPane.tsx).
+- [x] **Playwright `trace.zip` Artifact Capture & Download:** Enabled `tracing.start`/`tracing.stop` during defect verification replays in [`src/engine/playwrightRunner.ts`](src/engine/playwrightRunner.ts), uploaded via [`src/engine/r2Storage.ts`](src/engine/r2Storage.ts) & served via `/artifacts/:runId/trace.zip` in [`worker/server.mjs`](worker/server.mjs), with **Trace .zip** download surfaced via [`src/components/DefectInspector.tsx`](src/components/DefectInspector.tsx) and [`src/components/TimelineScrubberPane.tsx`](src/components/TimelineScrubberPane.tsx).
+- [x] **Managed Auto-Login + RFC 6238 TOTP 2FA Vault:** Added [`generateTotpCode`](src/engine/authInjector.ts) in [`src/engine/authInjector.ts`](src/engine/authInjector.ts), wired `performAutoLoginIfConfigured` in [`src/engine/playwrightRunner.ts`](src/engine/playwrightRunner.ts), and added optional **Managed Auto-Login + 2FA TOTP Credentials** configuration fields to [`src/components/ProjectConfigModal.tsx`](src/components/ProjectConfigModal.tsx).
+- [x] **Parallelized Worker Context Execution:** Added concurrency-bounded `runWithConcurrency` execution in [`src/engine/playwrightRunner.ts`](src/engine/playwrightRunner.ts) for both Phase 2 (`runResponsiveSweep`) and Phase 3 (`runPlaywrightReplayGate`), cutting multi-page & visual-overlap E2E run durations.
+
+### 2. Verification Gate (Latest Run)
+
+- `npm run format:check`: **Passed** (`prettier --check .`).
+- `npm run lint`: **Passed** (`eslint .`, 0 errors, 0 warnings).
+- `npm run typecheck && npx tsc -p tsconfig.worker.json --noEmit`: **Passed**.
+- `npm run build` & `npm run build:worker`: **Passed**.
+- `npm test`: **14 test files, 54 tests passed** (`vitest run`).
+- `node scripts/verify-worker-e2e.mjs`: **Passed** (`/health`, `/readyz`, `/audit` -> `2` defects + `4.0KB` WebM + downloadable `trace.zip`, `/audit/stream`, `POST /jobs -> stream`, `POST /replay-defect`, `/billing/plans`, SSRF guards, `/webhooks/github`).
+- `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed`).
+- `node scripts/verify-mock-targets.mjs`: **7/7 checks passed**.
+- `node scripts/verify-ui-e2e.mjs`: **Passed**.
+
+---
+
 ## Production Hardening & SaaS Control Plane (Milestones 1 & 2, 2026-12-06)
 
 ### 1. What's Done
@@ -387,6 +410,29 @@
 - `npm run build` & `npm run build:worker`: **Passed**.
 - `npm test`: **14 test files, 53 tests passed** (`vitest run`).
 - `node scripts/verify-worker-e2e.mjs`: **Passed** (`/health`, `/readyz`, `/audit` -> `2` defects + `4.3KB` WebM artifact, `/audit/stream`, `POST /jobs -> stream`, `POST /replay-defect`, `/billing/plans`, SSRF webhook + crawl guards, `/webhooks/github`).
+- `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed`).
+- `node scripts/verify-mock-targets.mjs`: **7/7 checks passed**.
+- `node scripts/verify-ui-e2e.mjs`: **Passed**.
+
+---
+
+## High-ARPA Engine Differentiators (Milestone 3, 2026-12-06)
+
+### 1. What's Done
+
+- [x] **Pixelmatch Regression Heatmap Diffing:** Built zero-dependency RGBA pixel comparison engine in [`src/engine/visualPixelDiff.ts`](src/engine/visualPixelDiff.ts) (`compareRgbaPixelBuffers`) + pure Node PNG decoder/encoder in [`src/engine/playwrightPngDiff.ts`](src/engine/playwrightPngDiff.ts) (`decodePngRgba`, `encodePngRgba`, `diffPngDataUrls`), producing `heatmapDataUrl` & `pixelMismatchPct` rendered inside the **`heatmap`** tab in [`src/components/TimelineScrubberPane.tsx`](src/components/TimelineScrubberPane.tsx).
+- [x] **Playwright `trace.zip` Artifact Capture & Download:** Enabled `tracing.start`/`tracing.stop` during defect verification replays in [`src/engine/playwrightRunner.ts`](src/engine/playwrightRunner.ts), uploaded via [`src/engine/r2Storage.ts`](src/engine/r2Storage.ts) & served via `/artifacts/:runId/trace.zip` in [`worker/server.mjs`](worker/server.mjs), with **Trace .zip** download surfaced via [`src/components/DefectInspector.tsx`](src/components/DefectInspector.tsx) and [`src/components/TimelineScrubberPane.tsx`](src/components/TimelineScrubberPane.tsx).
+- [x] **Managed Auto-Login + RFC 6238 TOTP 2FA Vault:** Added [`generateTotpCode`](src/engine/authInjector.ts) in [`src/engine/authInjector.ts`](src/engine/authInjector.ts), wired `performAutoLoginIfConfigured` in [`src/engine/playwrightRunner.ts`](src/engine/playwrightRunner.ts), and added optional **Managed Auto-Login + 2FA TOTP Credentials** configuration fields to [`src/components/ProjectConfigModal.tsx`](src/components/ProjectConfigModal.tsx).
+- [x] **Parallelized Worker Context Execution:** Added concurrency-bounded `runWithConcurrency` execution in [`src/engine/playwrightRunner.ts`](src/engine/playwrightRunner.ts) for both Phase 2 (`runResponsiveSweep`) and Phase 3 (`runPlaywrightReplayGate`), cutting multi-page & visual-overlap E2E run durations.
+
+### 2. Verification Gate (Latest Run)
+
+- `npm run format:check`: **Passed** (`prettier --check .`).
+- `npm run lint`: **Passed** (`eslint .`, 0 errors, 0 warnings).
+- `npm run typecheck && npx tsc -p tsconfig.worker.json --noEmit`: **Passed**.
+- `npm run build` & `npm run build:worker`: **Passed**.
+- `npm test`: **14 test files, 54 tests passed** (`vitest run`).
+- `node scripts/verify-worker-e2e.mjs`: **Passed** (`/health`, `/readyz`, `/audit` -> `2` defects + `4.0KB` WebM + downloadable `trace.zip`, `/audit/stream`, `POST /jobs -> stream`, `POST /replay-defect`, `/billing/plans`, SSRF guards, `/webhooks/github`).
 - `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed`).
 - `node scripts/verify-mock-targets.mjs`: **7/7 checks passed**.
 - `node scripts/verify-ui-e2e.mjs`: **Passed**.

@@ -95,6 +95,7 @@ function persistLocalArtifacts(run, artifactDir, baseOrigin) {
   fs.mkdirSync(runDir, { recursive: true });
   const artifactUrls = [...(run.artifactUrls || [])];
   let replayVideoUrl = run.replayVideoUrl;
+  let traceUrl = run.traceUrl;
 
   if (replayVideoUrl && replayVideoUrl.startsWith('data:video/')) {
     const b64 = replayVideoUrl.split(',')[1];
@@ -102,6 +103,15 @@ function persistLocalArtifacts(run, artifactDir, baseOrigin) {
       fs.writeFileSync(path.join(runDir, 'replay.webm'), Buffer.from(b64, 'base64'));
       replayVideoUrl = `${baseOrigin}/artifacts/${encodeURIComponent(run.id)}/replay.webm`;
       artifactUrls.push(replayVideoUrl);
+    }
+  }
+
+  if (traceUrl && traceUrl.startsWith('data:application/zip')) {
+    const b64 = traceUrl.split(',')[1];
+    if (b64) {
+      fs.writeFileSync(path.join(runDir, 'trace.zip'), Buffer.from(b64, 'base64'));
+      traceUrl = `${baseOrigin}/artifacts/${encodeURIComponent(run.id)}/trace.zip`;
+      artifactUrls.push(traceUrl);
     }
   }
 
@@ -119,7 +129,7 @@ function persistLocalArtifacts(run, artifactDir, baseOrigin) {
     return defect;
   });
 
-  return { ...run, replayVideoUrl, defects: nextDefects, artifactUrls };
+  return { ...run, replayVideoUrl, traceUrl, defects: nextDefects, artifactUrls };
 }
 
 /**
@@ -315,7 +325,9 @@ export async function createWorkerServer(options = {}) {
             ? 'video/webm'
             : safeFile.endsWith('.png')
               ? 'image/png'
-              : 'application/octet-stream'
+              : safeFile.endsWith('.zip')
+                ? 'application/zip'
+                : 'application/octet-stream'
         );
         fs.createReadStream(filePath).pipe(res);
         return;

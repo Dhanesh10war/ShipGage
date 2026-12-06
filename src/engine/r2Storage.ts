@@ -278,6 +278,7 @@ export async function uploadRunArtifactsToR2(params: {
 }): Promise<{ run: TestRun; uploadedUrls: string[] }> {
   const uploadedUrls: string[] = [];
   let replayVideoUrl = params.run.replayVideoUrl;
+  let traceUrl = params.run.traceUrl;
 
   if (replayVideoUrl?.startsWith('data:video/')) {
     const decoded = decodeDataUrlBytes(replayVideoUrl);
@@ -291,6 +292,21 @@ export async function uploadRunArtifactsToR2(params: {
         fetchFn: params.fetchFn,
       });
       uploadedUrls.push(replayVideoUrl);
+    }
+  }
+
+  if (traceUrl?.startsWith('data:application/zip')) {
+    const decoded = decodeDataUrlBytes(traceUrl);
+    if (decoded) {
+      const key = `runs/${params.run.id}/trace.zip`;
+      traceUrl = await uploadBytesToR2({
+        config: params.config,
+        objectKey: key,
+        body: decoded.bytes,
+        contentType: 'application/zip',
+        fetchFn: params.fetchFn,
+      });
+      uploadedUrls.push(traceUrl);
     }
   }
 
@@ -318,6 +334,7 @@ export async function uploadRunArtifactsToR2(params: {
     run: {
       ...params.run,
       replayVideoUrl,
+      traceUrl,
       defects: nextDefects,
       artifactUrls: uploadedUrls,
     },

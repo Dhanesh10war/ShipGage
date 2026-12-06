@@ -44,6 +44,10 @@ export function ProjectConfigModal({
   const [githubRepo, setGithubRepo] = useState(editingProject?.githubRepo ?? '');
   const [slackWebhookUrl, setSlackWebhookUrl] = useState(editingProject?.slackWebhookUrl ?? '');
   const [remoteWorkerUrl, setRemoteWorkerUrl] = useState(editingProject?.remoteWorkerUrl ?? '');
+  const [loginUrl, setLoginUrl] = useState(editingProject?.autoLogin?.loginUrl ?? '');
+  const [loginUsername, setLoginUsername] = useState(editingProject?.autoLogin?.username ?? '');
+  const [loginPassword, setLoginPassword] = useState(editingProject?.autoLogin?.password ?? '');
+  const [totpSecret, setTotpSecret] = useState(editingProject?.autoLogin?.totpSecret ?? '');
   const [formError, setFormError] = useState<string | null>(null);
   const dialogRef = useModalAccessibility(isOpen, onClose);
 
@@ -133,6 +137,15 @@ export function ProjectConfigModal({
       githubRepo: githubRepo.trim() || undefined,
       slackWebhookUrl: slackWebhookUrl.trim() || undefined,
       remoteWorkerUrl: remoteWorkerUrl.trim() || undefined,
+      autoLogin:
+        loginUrl.trim() && loginUsername.trim() && loginPassword
+          ? {
+              loginUrl: loginUrl.trim(),
+              username: loginUsername.trim(),
+              password: loginPassword,
+              totpSecret: totpSecret.trim() || undefined,
+            }
+          : undefined,
       mockTargetId: mode === 'edit' ? initialProject?.mockTargetId : undefined,
       createdAt:
         mode === 'edit' && initialProject ? initialProject.createdAt : new Date().toISOString(),
@@ -389,6 +402,66 @@ export function ProjectConfigModal({
               className="h-9 w-full rounded-md border border-forge-border bg-forge-bg px-3 font-mono text-forge-ink outline-none focus:border-forge-accent"
             />
           </div>
+
+          <details className="rounded-md border border-forge-border bg-forge-bg/60 p-3">
+            <summary className="cursor-pointer font-medium text-forge-ink">
+              Managed Auto-Login + 2FA TOTP Credentials (optional)
+            </summary>
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="cfg-login-url" className="mb-1 block font-medium text-forge-ink">
+                  Login Page URL
+                </label>
+                <input
+                  id="cfg-login-url"
+                  type="url"
+                  value={loginUrl}
+                  onChange={(e) => setLoginUrl(e.target.value)}
+                  placeholder="https://staging.app.com/login"
+                  className="h-8 w-full rounded-md border border-forge-border bg-forge-bg px-2.5 text-xs text-forge-ink outline-none focus:border-forge-accent"
+                />
+              </div>
+              <div>
+                <label htmlFor="cfg-login-user" className="mb-1 block font-medium text-forge-ink">
+                  Test Account Email / Username
+                </label>
+                <input
+                  id="cfg-login-user"
+                  type="text"
+                  value={loginUsername}
+                  onChange={(e) => setLoginUsername(e.target.value)}
+                  placeholder="qa-bot@acme.com"
+                  className="h-8 w-full rounded-md border border-forge-border bg-forge-bg px-2.5 text-xs text-forge-ink outline-none focus:border-forge-accent"
+                />
+              </div>
+              <div>
+                <label htmlFor="cfg-login-pass" className="mb-1 block font-medium text-forge-ink">
+                  Test Account Password
+                </label>
+                <input
+                  id="cfg-login-pass"
+                  type="password"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="h-8 w-full rounded-md border border-forge-border bg-forge-bg px-2.5 text-xs text-forge-ink outline-none focus:border-forge-accent"
+                />
+              </div>
+              <div>
+                <label htmlFor="cfg-login-totp" className="mb-1 block font-medium text-forge-ink">
+                  Base32 TOTP 2FA Seed (optional)
+                </label>
+                <input
+                  id="cfg-login-totp"
+                  type="password"
+                  value={totpSecret}
+                  onChange={(e) => setTotpSecret(e.target.value)}
+                  placeholder="JBSWY3DPEHPK3PXP"
+                  className="h-8 w-full rounded-md border border-forge-border bg-forge-bg px-2.5 font-mono text-xs text-forge-ink outline-none focus:border-forge-accent"
+                />
+              </div>
+            </div>
+          </details>
 
           <div className="flex items-center justify-end gap-2.5 border-t border-forge-border pt-4">
             <button

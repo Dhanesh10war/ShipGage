@@ -517,6 +517,68 @@ export async function resolveWorkerStorageState(
   return decryptStorageState(enc, deviceSecret);
 }
 
+const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+function decodeBase32Secret(secret: string): Uint8Array {
+  const clean = secret.toUpperCase().replace(/[^A-Z2-7]/g, '');
+  let bits = 0;
+  let value = 0;
+  const output: number[] = [];
+  for (let i = 0; i < clean.length; i += 1) {
+    const idx = BASE32_ALPHABET.indexOf(clean[i]);
+    if (idx === -1) continue;
+    value = (value << 5) | idx;
+    bits += 5;
+    if (bits >= 8) {
+      output.push((value >>> (bits - 8)) & 0xff);
+      bits -= 8;
+    }
+  }
+  return new Uint8Array(output);
+}
+
+/**
+ * Generates an RFC 6238 TOTP verification code using Web Crypto HMAC-SHA1
+ * so automated worker logins can complete MFA/2FA challenges unattended.
+ */
+export async function generateTotpCode(
+  base32Secret: string,
+  timestampMs = Date.now(),
+  digits = 6,
+  stepSec = 30
+): Promise<string> {
+  const keyBytes = decodeBase32Secret(base32Secret);
+  if (keyBytes.length === 0) {
+    throw new Error('Invalid Base32 TOTP secret.');
+  }
+  let counter = Math.floor(timestampMs / 1000 / stepSec);
+  const counterBytes = new Uint8Array(8);
+  for (let i = 7; i >= 0; i -= 1) {
+    counterBytes[i] = counter & 0xff;
+    counter = Math.floor(counter / 256);
+  }
+
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) {
+    throw new Error('Web Crypto SubtleCrypto is required for TOTP code generation.');
+  }
+  const keyCopy = new Uint8Array(keyBytes.byteLength);
+  keyCopy.set(keyBytes);
+  const hmacKey = await subtle.importKey('raw', keyCopy, { name: 'HMAC', hash: 'SHA-1' }, false, [
+    'sign',
+  ]);
+  const sigBuf = new Uint8Array(await subtle.sign('HMAC', hmacKey, counterBytes));
+  const offset = sigBuf[sigBuf.length - 1] & 0x0f;
+  const binCode =
+    ((sigBuf[offset] & 0x7f) << 24) |
+    ((sigBuf[offset + 1] & 0xff) << 16) |
+    ((sigBuf[offset + 2] & 0xff) << 8) |
+    (sigBuf[offset + 3] & 0xff);
+
+  const mod = 10 ** digits;
+  return String(binCode % mod).padStart(digits, '0');
+}
+
 export const SAMPLE_STORAGE_STATE_JSON = JSON.stringify(
   {
     cookies: [

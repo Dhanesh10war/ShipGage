@@ -334,6 +334,7 @@ describe('QAForge Verification Bench UI (Phases 3 & 4)', () => {
       durationMs: 900,
       crawlNodes: [],
       steps: [],
+      traceUrl: 'https://cdn.qaforge.dev/runs/trace.zip',
       defects: [
         {
           id: 'def-healed-1',
@@ -419,12 +420,19 @@ describe('QAForge Verification Bench UI (Phases 3 & 4)', () => {
       saveTestRuns([failedWithHealing, passingBaseline]);
       render(<App />);
 
-      // Visual Diff slider mode against pinned passing baseline
+      // Visual Diff slider & Pixel Heatmap mode + Playwright trace.zip link
       const diffBtn = screen.getByRole('button', { name: /^diff$/i });
       fireEvent.click(diffBtn);
       const slider = screen.getByLabelText('Visual comparison slider');
       fireEvent.change(slider, { target: { value: '75' } });
       expect(screen.getByText(/Split 75%/i)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /^heatmap$/i }));
+      expect(screen.getByText(/Pixelmatch Visual Regression Heatmap/i)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /Trace \.zip/i })).toHaveAttribute(
+        'href',
+        'https://cdn.qaforge.dev/runs/trace.zip'
+      );
 
       // Self-healed badge & backup locators shown in DefectEvidencePane
       expect(screen.getByText(/Selector Self-Healed:/i)).toBeInTheDocument();

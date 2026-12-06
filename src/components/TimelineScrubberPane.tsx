@@ -19,6 +19,7 @@ interface TimelineScrubberPaneProps {
   runStatus?: TestRunStatus;
   logs: string[];
   replayVideoUrl?: string;
+  traceUrl?: string;
   baselineScreenshotUrl?: string;
   onSelectStep: (idx: number) => void;
   onPrevStep: () => void;
@@ -193,15 +194,16 @@ export function TimelineScrubberPane({
   runStatus,
   logs,
   replayVideoUrl,
+  traceUrl,
   baselineScreenshotUrl,
   onSelectStep,
   onPrevStep,
   onNextStep,
   onTogglePlay,
 }: TimelineScrubberPaneProps) {
-  const [viewMode, setViewMode] = useState<'split' | 'after' | 'before' | 'diff' | 'video'>(
-    'split'
-  );
+  const [viewMode, setViewMode] = useState<
+    'split' | 'after' | 'before' | 'diff' | 'heatmap' | 'video'
+  >('split');
   const [diffPct, setDiffPct] = useState(50);
   const currentStep = timelineSteps[effectiveCursor] ?? null;
 
@@ -212,12 +214,14 @@ export function TimelineScrubberPane({
   const compareAfterUrl =
     currentStep?.snapshotAfter?.screenshotDataUrl || currentStep?.snapshotBefore?.screenshotDataUrl;
   const hasVisualDiff = Boolean(compareBeforeUrl && compareAfterUrl);
+  const hasHeatmap = Boolean(currentStep?.snapshotAfter?.heatmapDataUrl || hasVisualDiff);
 
   const availableModes = [
     'split',
     'after',
     'before',
     ...(hasVisualDiff ? (['diff'] as const) : []),
+    ...(hasHeatmap ? (['heatmap'] as const) : []),
     ...(replayVideoUrl ? (['video'] as const) : []),
   ] as const;
 
@@ -249,6 +253,18 @@ export function TimelineScrubberPane({
               </button>
             ))}
           </div>
+
+          {traceUrl && (
+            <a
+              href={traceUrl}
+              download="qaforge-trace.zip"
+              className="inline-flex h-7 items-center gap-1 rounded-md border border-forge-border bg-forge-elevated px-2 text-[11px] font-medium text-forge-ink transition hover:border-forge-accent"
+              title="Download Playwright trace.zip for trace.playwright.dev inspection"
+            >
+              <Download className="h-3 w-3" />
+              <span>Trace .zip</span>
+            </a>
+          )}
 
           <button
             type="button"
@@ -400,6 +416,28 @@ export function TimelineScrubberPane({
                       aria-hidden="true"
                       className="pointer-events-none absolute bottom-0 top-0 w-0.5 bg-white shadow"
                       style={{ left: `${diffPct}%` }}
+                    />
+                  </div>
+                </div>
+              ) : effectiveViewMode === 'heatmap' && hasHeatmap ? (
+                <div className="rounded-md border border-forge-border bg-forge-bg p-3">
+                  <div className="mb-2 flex items-center justify-between text-[11px] text-forge-muted">
+                    <span>Pixelmatch Visual Regression Heatmap</span>
+                    <span className="tabular-metrics rounded bg-rose-500/15 px-1.5 py-0.5 font-mono font-semibold text-rose-700 dark:text-rose-300">
+                      {currentStep.snapshotAfter?.pixelMismatchPct !== undefined
+                        ? `${currentStep.snapshotAfter.pixelMismatchPct}% pixel delta`
+                        : 'Baseline Comparison'}
+                    </span>
+                  </div>
+                  <div className="relative overflow-hidden rounded border border-forge-border bg-black">
+                    <img
+                      src={
+                        currentStep.snapshotAfter?.heatmapDataUrl ||
+                        compareAfterUrl ||
+                        compareBeforeUrl
+                      }
+                      alt="Pixel regression heatmap"
+                      className="block w-full object-cover object-top"
                     />
                   </div>
                 </div>
