@@ -13,6 +13,52 @@ export interface VerifySpecResult {
   output: string;
 }
 
+const FORBIDDEN_SPEC_PATTERNS: Array<{ pattern: RegExp; reason: string }> = [
+  {
+    pattern: /\bnode:/i,
+    reason: 'Direct node:* module imports are forbidden in Playwright verification specs.',
+  },
+  {
+    pattern:
+      /['"`](child_process|fs|os|net|http|https|vm|worker_threads|cluster|dgram|dns|tls)['"`]/,
+    reason: 'Arbitrary Node built-in module imports are forbidden.',
+  },
+  { pattern: /\brequire\s*\(/, reason: 'Dynamic require() calls are forbidden.' },
+  {
+    pattern: /\b(?:eval|Function)\s*\(/,
+    reason: 'Dynamic code evaluation (eval/Function) is forbidden.',
+  },
+  {
+    pattern: /\bprocess\s*\.\s*(?:env|exit|kill|mainModule|binding|dlopen)/,
+    reason: 'Node process introspection/control is forbidden.',
+  },
+];
+
+/**
+ * Validates that user-edited Playwright `.spec.ts` code contains only Playwright browser test constructs
+ * before running `@playwright/test` in a subprocess.
+ */
+export function validatePlaywrightSpecSafety(
+  codeContent: string
+): { valid: true } | { valid: false; reason: string } {
+  const trimmed = codeContent.trim();
+  if (!trimmed) {
+    return { valid: false, reason: 'Script content is empty.' };
+  }
+  if (trimmed.length > 100_000) {
+    return { valid: false, reason: 'Script exceeds 100KB safety limit.' };
+  }
+  if (!trimmed.includes('@playwright/test')) {
+    return { valid: false, reason: "Spec must import from '@playwright/test'." };
+  }
+  for (const rule of FORBIDDEN_SPEC_PATTERNS) {
+    if (rule.pattern.test(trimmed)) {
+      return { valid: false, reason: rule.reason };
+    }
+  }
+  return { valid: true };
+}
+
 /**
  * Executes a standalone Playwright `.spec.ts` file inside an isolated temporary workspace
  * directory using the local `@playwright/test` runner and headless Chromium.
@@ -23,6 +69,16 @@ export async function verifyPlaywrightSpecCode(params: {
   projectRoot?: string;
   timeoutMs?: number;
 }): Promise<VerifySpecResult> {
+  const safety = validatePlaywrightSpecSafety(params.codeContent);
+  if (!safety.valid) {
+    return {
+      passed: false,
+      durationMs: 0,
+      summary: `Blocked unsafe verification script: ${safety.reason}`,
+      output: safety.reason,
+    };
+  }
+
   const root = params.projectRoot ?? process.cwd();
   const playwrightBin = path.join(root, 'node_modules', '.bin', 'playwright');
   if (!fs.existsSync(playwrightBin)) {

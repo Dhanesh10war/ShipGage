@@ -129,15 +129,17 @@ export default function App() {
         .catch(() => {});
     }
 
-    loadTestRunsWithArtifacts()
-      .then((hydratedRuns) => {
-        if (active && hydratedRuns.length > 0) {
-          setRuns((prev) => (prev.length === hydratedRuns.length ? hydratedRuns : prev));
-        }
-      })
-      .catch(() => {});
+    if (runs.length > 0 && typeof indexedDB !== 'undefined') {
+      loadTestRunsWithArtifacts(runs)
+        .then((hydratedRuns) => {
+          if (active && hydratedRuns !== runs) {
+            setRuns(hydratedRuns);
+          }
+        })
+        .catch(() => {});
+    }
 
-    if (import.meta.env.DEV) {
+    if (import.meta.env.DEV && import.meta.env.MODE !== 'test') {
       fetch('/api/health')
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
@@ -495,6 +497,13 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-forge-bg text-forge-ink">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-forge-accent focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+      >
+        Skip to verification workbench
+      </a>
+
       <div className="sr-only" aria-live="polite">
         {liveStatusAnnouncement}
       </div>
@@ -519,7 +528,11 @@ export default function App() {
         remoteWorkerConfigured={Boolean(effectiveRemoteWorkerUrl)}
       />
 
-      <main className="mx-auto max-w-[1440px] space-y-5 px-4 py-6 sm:px-5">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto max-w-[1440px] space-y-5 px-4 py-6 outline-none sm:px-5"
+      >
         {selectedProject?.storageStateLocked && (
           <form
             onSubmit={handleUnlockVault}

@@ -102,7 +102,7 @@ export function CodeModal({
 
   if (!script) return null;
 
-  const activeCode = draftCode || script.codeContent;
+  const activeCode = draftCode;
   const lines = activeCode.split('\n');
   const canVerifyRemotely = Boolean(playwrightBridgeAvailable || project?.remoteWorkerUrl?.trim());
 

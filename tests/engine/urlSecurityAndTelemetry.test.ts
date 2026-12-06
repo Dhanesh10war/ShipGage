@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { validatePlaywrightSpecSafety } from '../../src/engine/specVerifier';
 import {
   clearProductEvents,
   loadProductEvents,
@@ -54,5 +55,18 @@ describe('Security Hardening & Product Telemetry (Phase 4)', () => {
     expect(loadProductEvents()).toHaveLength(2);
     clearProductEvents();
     expect(loadProductEvents()).toHaveLength(0);
+  });
+
+  it('blocks unsafe Node RCE imports in user-edited verification specs', () => {
+    expect(
+      validatePlaywrightSpecSafety(
+        "import { test, expect } from '@playwright/test';\nimport { execSync } from 'child_process';"
+      ).valid
+    ).toBe(false);
+    expect(
+      validatePlaywrightSpecSafety(
+        "import { test, expect } from '@playwright/test';\ntest('safe', async ({ page }) => { await page.goto('https://example.com'); });"
+      ).valid
+    ).toBe(true);
   });
 });
