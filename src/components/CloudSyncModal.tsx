@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react';
-import { Cloud, CloudOff, Database, LogOut, RefreshCw, X } from 'lucide-react';
+import { Cloud, CloudOff, Database, LogOut, RefreshCw, Shield, Trash2, X } from 'lucide-react';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { clearAllWorkspaceData } from '../storage/persistence';
 import {
+  clearSupabaseStorage,
   fetchProjectsFromSupabase,
   getSupabaseConfig,
   saveSupabaseConfig,
@@ -20,6 +22,7 @@ interface CloudSyncModalProps {
   runs: TestRun[];
   onSessionChange: (session: SupabaseSession | null) => void;
   onMergeRemoteProjects: (remoteProjects: Project[]) => void;
+  onClearRuns?: () => void;
   onClose: () => void;
 }
 
@@ -30,6 +33,7 @@ export function CloudSyncModal({
   runs,
   onSessionChange,
   onMergeRemoteProjects,
+  onClearRuns,
   onClose,
 }: CloudSyncModalProps) {
   const existingConfig = getSupabaseConfig();
@@ -38,6 +42,8 @@ export function CloudSyncModal({
   const [email, setEmail] = useState(session?.email ?? '');
   const [password, setPassword] = useState('');
   const [orgName, setOrgName] = useState(session?.orgName ?? 'QAForge Team');
+  const [rememberSession, setRememberSession] = useState(false);
+  const [showSelfHostFields, setShowSelfHostFields] = useState(!existingConfig);
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [busy, setBusy] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -67,6 +73,7 @@ export function CloudSyncModal({
         mode,
         orgName: orgName.trim() || 'QAForge Team',
       });
+      saveSupabaseSession(nextSession, { rememberAcrossRestarts: rememberSession });
       onSessionChange(nextSession);
       setPassword('');
       setStatusMessage({
@@ -94,7 +101,6 @@ export function CloudSyncModal({
         await syncProjectToSupabase({ config: cfg, session, project: proj });
       }
       for (const run of runs.slice(0, 10)) {
-        if (run.id.startsWith('run-seed-')) continue;
         await syncTestRunToSupabase({ config: cfg, session, run });
       }
       const remoteProjects = await fetchProjectsFromSupabase({ config: cfg, session });
@@ -119,11 +125,28 @@ export function CloudSyncModal({
     setStatusMessage({ ok: true, text: 'Signed out of cloud sync session.' });
   };
 
+  const handleClearData = async () => {
+    await clearAllWorkspaceData({ keepProjects: true });
+    onClearRuns?.();
+    setStatusMessage({
+      ok: true,
+      text: 'Cleared local run history, IndexedDB screenshots/WebM replays, and analytics.',
+    });
+  };
+
+  const handleResetCloudConfig = () => {
+    clearSupabaseStorage();
+    onSessionChange(null);
+    setSupabaseUrl('');
+    setAnonKey('');
+    setStatusMessage({ ok: true, text: 'Removed saved Supabase credentials & tokens.' });
+  };
+
   return (
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="cloud-sync-title"
@@ -131,28 +154,28 @@ export function CloudSyncModal({
       <div className="panel-surface w-full max-w-lg overflow-hidden">
         <div className="flex items-center justify-between border-b border-forge-border px-5 py-4">
           <div className="flex items-center gap-2">
-            <Database className="h-4 w-4 text-violet-400" />
-            <h2 id="cloud-sync-title" className="text-base font-semibold text-white">
-              Supabase Multi-Tenant Cloud Sync
+            <Database className="h-4 w-4 text-forge-accent" />
+            <h2 id="cloud-sync-title" className="text-base font-semibold text-forge-ink">
+              Workspace Sync, Privacy &amp; Data Retention
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close cloud sync modal"
-            className="rounded-lg p-1 text-slate-400 transition hover:bg-forge-elevated hover:text-white"
+            className="rounded-md p-1 text-forge-muted transition hover:bg-forge-elevated hover:text-forge-ink"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="space-y-4 p-5 text-xs">
+        <div className="max-h-[82vh] space-y-4 overflow-y-auto p-5 text-xs">
           {statusMessage && (
             <div
-              className={`rounded-lg border px-3 py-2 ${
+              className={`rounded-md border px-3 py-2 ${
                 statusMessage.ok
-                  ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
-                  : 'border-rose-500/35 bg-rose-500/10 text-rose-300'
+                  ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                  : 'border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-300'
               }`}
             >
               {statusMessage.text}
@@ -162,24 +185,24 @@ export function CloudSyncModal({
           {session ? (
             <div className="space-y-3 rounded-lg border border-forge-border bg-forge-bg/70 p-4">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-emerald-300">
+                <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300">
                   <Cloud className="h-4 w-4" />
                   <span className="font-semibold">Connected to Supabase RLS Tenant</span>
                 </div>
-                <span className="rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
+                <span className="rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] text-emerald-700 dark:text-emerald-300">
                   {session.orgName}
                 </span>
               </div>
-              <p className="text-slate-300">
-                Account: <strong className="text-white">{session.email}</strong>
+              <p className="text-forge-muted">
+                Account: <strong className="text-forge-ink">{session.email}</strong>
               </p>
-              <p className="font-mono text-[11px] text-slate-400">Org ID: {session.orgId}</p>
+              <p className="font-mono text-[11px] text-forge-muted">Org ID: {session.orgId}</p>
               <div className="flex flex-wrap gap-2 pt-1">
                 <button
                   type="button"
                   onClick={handleSyncAll}
                   disabled={busy}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-violet-600 px-3 font-semibold text-white transition hover:bg-violet-500 disabled:opacity-60"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-forge-accent px-3 font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} />
                   <span>{busy ? 'Syncing...' : 'Sync Projects & Runs Now'}</span>
@@ -187,7 +210,7 @@ export function CloudSyncModal({
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-forge-border bg-forge-elevated px-3 font-medium text-slate-200 transition hover:text-white"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-forge-border bg-forge-elevated px-3 font-medium text-forge-ink transition hover:border-forge-accent"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   <span>Sign Out</span>
@@ -196,45 +219,57 @@ export function CloudSyncModal({
             </div>
           ) : (
             <form onSubmit={handleAuthenticate} className="space-y-3">
-              <div className="flex items-center gap-2 text-slate-400">
-                <CloudOff className="h-3.5 w-3.5" />
-                <span>
-                  Running in local persistence mode (`localStorage` + `IndexedDB`). Connect a
-                  Supabase project (`supabase/schema.sql`) to enable multi-tenant PostgreSQL sync:
+              <div className="flex items-center justify-between gap-2 text-forge-muted">
+                <span className="inline-flex items-center gap-1.5">
+                  <CloudOff className="h-3.5 w-3.5" />
+                  Local mode (`localStorage` + `IndexedDB`). Optional Supabase sync:
                 </span>
+                {existingConfig && (
+                  <button
+                    type="button"
+                    onClick={() => setShowSelfHostFields((v) => !v)}
+                    className="text-forge-accent underline"
+                  >
+                    {showSelfHostFields ? 'Hide endpoint' : 'Edit endpoint'}
+                  </button>
+                )}
               </div>
 
-              <div>
-                <label className="mb-1 block font-medium text-slate-200" htmlFor="sb-url">
-                  Supabase Project URL
-                </label>
-                <input
-                  id="sb-url"
-                  type="url"
-                  value={supabaseUrl}
-                  onChange={(e) => setSupabaseUrl(e.target.value)}
-                  placeholder="https://xyzcompany.supabase.co"
-                  className="w-full rounded-lg border border-forge-border bg-forge-bg px-3 py-2 text-sm text-white outline-none focus:border-violet-500"
-                />
-              </div>
+              {showSelfHostFields && (
+                <>
+                  <div>
+                    <label className="mb-1 block font-medium text-forge-ink" htmlFor="sb-url">
+                      Supabase Project URL
+                    </label>
+                    <input
+                      id="sb-url"
+                      type="url"
+                      value={supabaseUrl}
+                      onChange={(e) => setSupabaseUrl(e.target.value)}
+                      placeholder="https://xyzcompany.supabase.co"
+                      className="w-full rounded-md border border-forge-border bg-forge-bg px-3 py-2 text-sm text-forge-ink outline-none focus:border-forge-accent"
+                    />
+                  </div>
 
-              <div>
-                <label className="mb-1 block font-medium text-slate-200" htmlFor="sb-key">
-                  Supabase Anon Key
-                </label>
-                <input
-                  id="sb-key"
-                  type="password"
-                  value={anonKey}
-                  onChange={(e) => setAnonKey(e.target.value)}
-                  placeholder="eyJ..."
-                  className="w-full rounded-lg border border-forge-border bg-forge-bg px-3 py-2 text-sm text-white outline-none focus:border-violet-500"
-                />
-              </div>
+                  <div>
+                    <label className="mb-1 block font-medium text-forge-ink" htmlFor="sb-key">
+                      Supabase Anon Key
+                    </label>
+                    <input
+                      id="sb-key"
+                      type="password"
+                      value={anonKey}
+                      onChange={(e) => setAnonKey(e.target.value)}
+                      placeholder="eyJ..."
+                      className="w-full rounded-md border border-forge-border bg-forge-bg px-3 py-2 text-sm text-forge-ink outline-none focus:border-forge-accent"
+                    />
+                  </div>
+                </>
+              )}
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block font-medium text-slate-200" htmlFor="sb-email">
+                  <label className="mb-1 block font-medium text-forge-ink" htmlFor="sb-email">
                     Email
                   </label>
                   <input
@@ -243,11 +278,11 @@ export function CloudSyncModal({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="founder@company.com"
-                    className="w-full rounded-lg border border-forge-border bg-forge-bg px-3 py-2 text-sm text-white outline-none focus:border-violet-500"
+                    className="w-full rounded-md border border-forge-border bg-forge-bg px-3 py-2 text-sm text-forge-ink outline-none focus:border-forge-accent"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-medium text-slate-200" htmlFor="sb-pass">
+                  <label className="mb-1 block font-medium text-forge-ink" htmlFor="sb-pass">
                     Password
                   </label>
                   <input
@@ -256,14 +291,14 @@ export function CloudSyncModal({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full rounded-lg border border-forge-border bg-forge-bg px-3 py-2 text-sm text-white outline-none focus:border-violet-500"
+                    className="w-full rounded-md border border-forge-border bg-forge-bg px-3 py-2 text-sm text-forge-ink outline-none focus:border-forge-accent"
                   />
                 </div>
               </div>
 
               {mode === 'signup' && (
                 <div>
-                  <label className="mb-1 block font-medium text-slate-200" htmlFor="sb-org">
+                  <label className="mb-1 block font-medium text-forge-ink" htmlFor="sb-org">
                     Organization Name
                   </label>
                   <input
@@ -271,16 +306,28 @@ export function CloudSyncModal({
                     type="text"
                     value={orgName}
                     onChange={(e) => setOrgName(e.target.value)}
-                    className="w-full rounded-lg border border-forge-border bg-forge-bg px-3 py-2 text-sm text-white outline-none focus:border-violet-500"
+                    className="w-full rounded-md border border-forge-border bg-forge-bg px-3 py-2 text-sm text-forge-ink outline-none focus:border-forge-accent"
                   />
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+              <label className="flex items-center gap-2 text-forge-muted">
+                <input
+                  type="checkbox"
+                  checked={rememberSession}
+                  onChange={(e) => setRememberSession(e.target.checked)}
+                  className="rounded border-forge-border accent-sky-600"
+                />
+                <span>
+                  Remember session token across tab restarts (unchecked = sessionStorage only)
+                </span>
+              </label>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => setMode((m) => (m === 'signin' ? 'signup' : 'signin'))}
-                  className="text-violet-300 underline hover:text-violet-200"
+                  className="text-forge-accent underline"
                 >
                   {mode === 'signin'
                     ? 'Need an account? Create workspace user'
@@ -289,7 +336,7 @@ export function CloudSyncModal({
                 <button
                   type="submit"
                   disabled={busy}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-violet-600 px-4 text-xs font-semibold text-white transition hover:bg-violet-500 disabled:opacity-60"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md bg-forge-accent px-4 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
                 >
                   <span>
                     {busy
@@ -302,6 +349,34 @@ export function CloudSyncModal({
               </div>
             </form>
           )}
+
+          <div className="border-t border-forge-border pt-4">
+            <div className="mb-2 flex items-center gap-1.5 font-semibold text-forge-ink">
+              <Shield className="h-3.5 w-3.5 text-forge-accent" />
+              <span>Privacy &amp; Data Retention Controls</span>
+            </div>
+            <p className="mb-3 text-forge-muted">
+              Storage states are AES-GCM-256 encrypted before saving. You can purge cached runs,
+              screenshots, and WebM recordings from this browser at any time.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handleClearData}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-rose-500/35 bg-rose-500/10 px-3 font-medium text-rose-700 transition hover:bg-rose-500/20 dark:text-rose-300"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Clear Local Runs &amp; Artifacts</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleResetCloudConfig}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-forge-border bg-forge-elevated px-3 font-medium text-forge-ink transition hover:border-forge-accent"
+              >
+                <span>Forget Cloud Credentials</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>

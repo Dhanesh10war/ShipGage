@@ -1,5 +1,13 @@
 import type { ActionStep, DetectedDefect, PlaywrightScript, Project } from '../types';
 
+export interface SynthesizeOptions {
+  includeInputSteps?: boolean;
+  includeConsoleAssertion?: boolean;
+  includeNetworkAssertion?: boolean;
+  includeLayoutAssertion?: boolean;
+  includeLocatorComments?: boolean;
+}
+
 function slugify(value: string): string {
   return (
     value
@@ -14,20 +22,24 @@ function escapeDoubleQuotes(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n');
 }
 
-function formatStepLine(step: ActionStep): string {
+function formatStepLine(step: ActionStep, includeComment = false): string {
   const locator = step.targetLocator.startsWith('page.')
     ? step.targetLocator
     : `page.getByRole('button', { name: '${step.targetLabel.replace(/'/g, "\\'")}' })`;
+  const comment =
+    includeComment && step.targetLabel
+      ? ` // Semantic target: "${step.targetLabel.replace(/\n/g, ' ')}"`
+      : '';
 
   switch (step.actionType) {
     case 'goto':
       return `  await page.goto("${escapeDoubleQuotes(step.urlAfter || step.targetLabel)}");`;
     case 'fill':
-      return `  await ${locator}.fill("${escapeDoubleQuotes(step.inputValue ?? '')}");`;
+      return `  await ${locator}.fill("${escapeDoubleQuotes(step.inputValue ?? '')}");${comment}`;
     case 'select':
-      return `  await ${locator}.selectOption("${escapeDoubleQuotes(step.inputValue ?? '')}");`;
+      return `  await ${locator}.selectOption("${escapeDoubleQuotes(step.inputValue ?? '')}");${comment}`;
     case 'click':
-      return `  await ${locator}.click();`;
+      return `  await ${locator}.click();${comment}`;
     case 'wait':
       return `  await page.waitForTimeout(${Math.max(250, step.durationMs || 500)});`;
     case 'assert':
@@ -38,14 +50,21 @@ function formatStepLine(step: ActionStep): string {
 }
 
 /**
- * Self-Healing Playwright Code Synthesizer:
- * Compiles verified reproduction breadcrumbs into a standalone, type-safe
- * Playwright test script (.spec.ts) using resilient semantic locators.
+ * Deterministic Semantic Playwright Code Synthesizer:
+ * Compiles verified reproduction breadcrumbs into a standalone, editable
+ * TypeScript Playwright test script (.spec.ts) using resilient A11y locators.
  */
 export function synthesizePlaywrightScript(
   defect: DetectedDefect,
-  project: Pick<Project, 'name' | 'baseUrl' | 'storageStateJson'>
+  project: Pick<Project, 'name' | 'baseUrl' | 'storageStateJson'>,
+  options: SynthesizeOptions = {}
 ): PlaywrightScript {
+  const includeInputSteps = options.includeInputSteps ?? true;
+  const includeConsole = options.includeConsoleAssertion ?? defect.type === 'Console';
+  const includeNetwork = options.includeNetworkAssertion ?? defect.type === 'Network500';
+  const includeLayout = options.includeLayoutAssertion ?? defect.type === 'VisualOverlap';
+  const includeLocatorComments = options.includeLocatorComments ?? false;
+
   const slug = slugify(`${project.name}-${defect.type}-${defect.failingLocator}`);
   const fileName = `regression-${slug}.spec.ts`;
   const scriptTitle = `Regression (${defect.type}): ${defect.errorMessage.slice(0, 84)}`;
@@ -61,7 +80,10 @@ export function synthesizePlaywrightScript(
 
   for (const step of defect.reproductionSteps) {
     if (step.blockedReason) continue;
-    stepLines.push(formatStepLine(step));
+    if (!includeInputSteps && (step.actionType === 'fill' || step.actionType === 'select')) {
+      continue;
+    }
+    stepLines.push(formatStepLine(step, includeLocatorComments));
   }
 
   const preamble: string[] = [
@@ -80,7 +102,7 @@ export function synthesizePlaywrightScript(
   const listeners: string[] = [];
   const assertions: string[] = [];
 
-  if (defect.type === 'Console') {
+  if (includeConsole) {
     listeners.push(`  const runtimeErrors: string[] = [];`);
     listeners.push(`  page.on('pageerror', (err) => runtimeErrors.push(err.message));`);
     listeners.push(
@@ -90,7 +112,9 @@ export function synthesizePlaywrightScript(
     assertions.push(
       `  expect(runtimeErrors, 'Expected zero unhandled console/page errors').toEqual([]);`
     );
-  } else if (defect.type === 'Network500') {
+  }
+
+  if (includeNetwork) {
     listeners.push(`  const failingResponses: Array<{ url: string; status: number }> = [];`);
     listeners.push(
       `  page.on('response', (res) => { if (res.status() >= 400) failingResponses.push({ url: res.url(), status: res.status() }); });`
@@ -99,13 +123,17 @@ export function synthesizePlaywrightScript(
     assertions.push(
       `  expect(failingResponses, 'Expected zero HTTP 4xx/5xx network responses').toEqual([]);`
     );
-  } else if (defect.type === 'DeadEnd') {
+  }
+
+  if (defect.type === 'DeadEnd') {
     assertions.push(`  await page.waitForTimeout(1000);`);
     assertions.push(`  await expect(page).not.toHaveURL(/\\/404(\\b|$)/);`);
     assertions.push(
       `  const bodyText = await page.locator('body').innerText();\n  expect(bodyText.trim().length).toBeGreaterThan(0);`
     );
-  } else {
+  }
+
+  if (includeLayout) {
     assertions.push(`  const hasHorizontalOverflow = await page.evaluate(() => {`);
     assertions.push(`    return document.documentElement.scrollWidth > window.innerWidth;`);
     assertions.push(`  });`);

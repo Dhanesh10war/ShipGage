@@ -11,6 +11,41 @@ function qaforgeLocalBridgePlugin(): Plugin {
         res.end(JSON.stringify({ ok: true, playwright: true }));
       });
 
+      server.middlewares.use('/api/audit/stream', async (req, res, next) => {
+        if (req.method !== 'POST') return next();
+        let body = '';
+        req.on('data', (chunk) => {
+          body += String(chunk);
+        });
+        req.on('end', async () => {
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-cache');
+          try {
+            const payload = JSON.parse(body || '{}');
+            const mod = await server.ssrLoadModule('/src/engine/playwrightRunner.ts');
+            const run = await mod.runPlaywrightAudit(payload.project, {
+              onLog: (line: string) => {
+                if (!res.writableEnded) {
+                  res.write(`${JSON.stringify({ type: 'log', line })}\n`);
+                }
+              },
+            });
+            if (!res.writableEnded) {
+              res.write(`${JSON.stringify({ type: 'result', run })}\n`);
+              res.end();
+            }
+          } catch (err) {
+            if (!res.writableEnded) {
+              res.write(
+                `${JSON.stringify({ type: 'error', error: err instanceof Error ? err.message : String(err) })}\n`
+              );
+              res.end();
+            }
+          }
+        });
+      });
+
       server.middlewares.use('/api/audit', async (req, res, next) => {
         if (req.method !== 'POST') return next();
         let body = '';
@@ -32,6 +67,39 @@ function qaforgeLocalBridgePlugin(): Plugin {
         });
       });
 
+      server.middlewares.use('/api/verify-spec', async (req, res, next) => {
+        if (req.method !== 'POST') return next();
+        let body = '';
+        req.on('data', (chunk) => {
+          body += String(chunk);
+        });
+        req.on('end', async () => {
+          try {
+            const payload = JSON.parse(body || '{}') as {
+              fileName?: string;
+              codeContent?: string;
+            };
+            if (!payload.codeContent) {
+              res.statusCode = 400;
+              res.end('Missing codeContent');
+              return;
+            }
+            const verifier = await server.ssrLoadModule('/src/engine/specVerifier.ts');
+            const result = await verifier.verifyPlaywrightSpecCode({
+              fileName: payload.fileName || 'qaforge-verify.spec.ts',
+              codeContent: payload.codeContent,
+              projectRoot: process.cwd(),
+            });
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify(result));
+          } catch (err) {
+            res.statusCode = 500;
+            res.setHeader('Content-Type', 'text/plain');
+            res.end(err instanceof Error ? err.message : String(err));
+          }
+        });
+      });
+
       server.middlewares.use('/api/slack-notify', async (req, res, next) => {
         if (req.method !== 'POST') return next();
         let body = '';
@@ -44,18 +112,14 @@ function qaforgeLocalBridgePlugin(): Plugin {
               webhookUrl?: string;
               payload?: unknown;
             };
-            if (!webhookUrl) {
+            const sec = await server.ssrLoadModule('/src/engine/urlSecurity.ts');
+            const check = sec.validateExternalWebhookUrl(webhookUrl ?? '');
+            if (!check.valid) {
               res.statusCode = 400;
-              res.end('Missing webhookUrl');
+              res.end(check.reason);
               return;
             }
-            const parsed = new URL(webhookUrl);
-            if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-              res.statusCode = 400;
-              res.end('Webhook URL must be http(s)');
-              return;
-            }
-            const upstream = await fetch(parsed.toString(), {
+            const upstream = await fetch(check.url.toString(), {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(payload ?? {}),

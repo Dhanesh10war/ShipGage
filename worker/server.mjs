@@ -3,7 +3,11 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { extractPullRequestAuditTarget, verifyGitHubWebhookSignature } from './githubWebhook.mjs';
-import { isAuthorizedWorkerRequest, resolveWorkerSecretFromEnv } from './kmsVault.mjs';
+import {
+  checkRateLimitBucket,
+  isAuthorizedWorkerRequest,
+  resolveWorkerSecretFromEnv,
+} from './kmsVault.mjs';
 import { runScheduledAudits } from './scheduler.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -107,6 +111,11 @@ export async function createWorkerServer(options = {}) {
     env.QAFORGE_ARTIFACT_DIR ??
     path.join(projectRoot, 'test-results', 'worker-artifacts');
 
+  const allowedCorsOrigin = env.QAFORGE_ALLOWED_ORIGIN?.trim() || '*';
+  const maxConcurrentAudits = Math.max(1, Number(env.QAFORGE_MAX_CONCURRENCY || 2));
+  const rateBuckets = new Map();
+  let activeAudits = 0;
+
   /**
    * @param {any} run
    * @param {string} hostOrigin
@@ -121,7 +130,7 @@ export async function createWorkerServer(options = {}) {
   };
 
   const server = http.createServer(async (req, res) => {
-    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Origin', allowedCorsOrigin);
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader(
       'Access-Control-Allow-Headers',
@@ -136,6 +145,7 @@ export async function createWorkerServer(options = {}) {
 
     const reqUrl = new URL(req.url || '/', `http://${req.headers.host || '127.0.0.1'}`);
     const origin = `${reqUrl.protocol}//${reqUrl.host}`;
+    const clientIp = String(req.socket?.remoteAddress || 'unknown');
 
     try {
       if (req.method === 'GET' && reqUrl.pathname === '/health') {
@@ -143,6 +153,8 @@ export async function createWorkerServer(options = {}) {
           ok: true,
           service: 'qaforge-worker',
           version: '1.0.0',
+          activeAudits,
+          maxConcurrentAudits,
           r2Configured: Boolean(engine.buildR2ConfigFromEnv(env)),
           geminiVisionConfigured: Boolean(env.GEMINI_API_KEY),
         });
@@ -166,6 +178,7 @@ export async function createWorkerServer(options = {}) {
           return;
         }
         res.statusCode = 200;
+        res.setHeader('Cache-Control', 'private, no-store');
         res.setHeader(
           'Content-Type',
           safeFile.endsWith('.webm')
@@ -175,6 +188,18 @@ export async function createWorkerServer(options = {}) {
               : 'application/octet-stream'
         );
         fs.createReadStream(filePath).pipe(res);
+        return;
+      }
+
+      const rateStatus = checkRateLimitBucket(rateBuckets, clientIp, {
+        limit: Number(env.QAFORGE_RATE_LIMIT_PER_MIN || 30),
+        windowMs: 60_000,
+      });
+      if (!rateStatus.allowed) {
+        res.setHeader('Retry-After', String(rateStatus.retryAfterSec));
+        sendJson(res, 429, {
+          error: `Rate limit exceeded. Retry in ${rateStatus.retryAfterSec}s.`,
+        });
         return;
       }
 
@@ -192,15 +217,24 @@ export async function createWorkerServer(options = {}) {
           sendJson(res, 202, { accepted: false, reason: 'No preview URL or actionable PR event' });
           return;
         }
+        if (activeAudits >= maxConcurrentAudits) {
+          sendJson(res, 429, { error: 'Worker concurrency capacity reached; retry shortly.' });
+          return;
+        }
 
-        const workerSecret = resolveWorkerSecretFromEnv(env);
-        let run = await engine.runPlaywrightAudit(target.project, {
-          triggerType: target.triggerType,
-          workerSecret,
-          geminiApiKey: env.GEMINI_API_KEY,
-        });
-        run = await persistArtifacts(run, origin);
-        sendJson(res, 200, run);
+        activeAudits += 1;
+        try {
+          const workerSecret = resolveWorkerSecretFromEnv(env);
+          let run = await engine.runPlaywrightAudit(target.project, {
+            triggerType: target.triggerType,
+            workerSecret,
+            geminiApiKey: env.GEMINI_API_KEY,
+          });
+          run = await persistArtifacts(run, origin);
+          sendJson(res, 200, run);
+        } finally {
+          activeAudits = Math.max(0, activeAudits - 1);
+        }
         return;
       }
 
@@ -216,30 +250,99 @@ export async function createWorkerServer(options = {}) {
           sendJson(res, 400, { error: 'Missing project.baseUrl' });
           return;
         }
-        const workerSecret = resolveWorkerSecretFromEnv(env, payload.workerSecret);
-        let run = await engine.runPlaywrightAudit(payload.project, {
-          ...(payload.options || {}),
-          workerSecret,
-          geminiApiKey: env.GEMINI_API_KEY,
+        if (activeAudits >= maxConcurrentAudits) {
+          sendJson(res, 429, { error: 'Worker concurrency capacity reached; retry shortly.' });
+          return;
+        }
+
+        activeAudits += 1;
+        try {
+          const workerSecret = resolveWorkerSecretFromEnv(env, payload.workerSecret);
+          let run = await engine.runPlaywrightAudit(payload.project, {
+            ...(payload.options || {}),
+            workerSecret,
+            geminiApiKey: env.GEMINI_API_KEY,
+          });
+          run = await persistArtifacts(run, origin);
+          sendJson(res, 200, run);
+        } finally {
+          activeAudits = Math.max(0, activeAudits - 1);
+        }
+        return;
+      }
+
+      if (req.method === 'POST' && reqUrl.pathname === '/audit/stream') {
+        const rawBody = await readRawBody(req);
+        const payload = JSON.parse(rawBody.toString('utf8') || '{}');
+        if (!payload.project || !payload.project.baseUrl) {
+          sendJson(res, 400, { error: 'Missing project.baseUrl' });
+          return;
+        }
+        if (activeAudits >= maxConcurrentAudits) {
+          sendJson(res, 429, { error: 'Worker concurrency capacity reached; retry shortly.' });
+          return;
+        }
+
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache');
+
+        activeAudits += 1;
+        try {
+          const workerSecret = resolveWorkerSecretFromEnv(env, payload.workerSecret);
+          let run = await engine.runPlaywrightAudit(payload.project, {
+            ...(payload.options || {}),
+            workerSecret,
+            geminiApiKey: env.GEMINI_API_KEY,
+            onLog: (/** @type {string} */ line) => {
+              if (!res.writableEnded) {
+                res.write(`${JSON.stringify({ type: 'log', line })}\n`);
+              }
+            },
+          });
+          run = await persistArtifacts(run, origin);
+          if (!res.writableEnded) {
+            res.write(`${JSON.stringify({ type: 'result', run })}\n`);
+            res.end();
+          }
+        } catch (streamErr) {
+          if (!res.writableEnded) {
+            res.write(
+              `${JSON.stringify({ type: 'error', error: streamErr instanceof Error ? streamErr.message : String(streamErr) })}\n`
+            );
+            res.end();
+          }
+        } finally {
+          activeAudits = Math.max(0, activeAudits - 1);
+        }
+        return;
+      }
+
+      if (req.method === 'POST' && reqUrl.pathname === '/verify-spec') {
+        const rawBody = await readRawBody(req);
+        const { fileName, codeContent } = JSON.parse(rawBody.toString('utf8') || '{}');
+        if (!codeContent || typeof codeContent !== 'string') {
+          sendJson(res, 400, { error: 'Missing codeContent' });
+          return;
+        }
+        const verification = await engine.verifyPlaywrightSpecCode({
+          fileName: fileName || 'qaforge-verify.spec.ts',
+          codeContent,
+          projectRoot,
         });
-        run = await persistArtifacts(run, origin);
-        sendJson(res, 200, run);
+        sendJson(res, 200, verification);
         return;
       }
 
       if (req.method === 'POST' && reqUrl.pathname === '/slack-notify') {
         const rawBody = await readRawBody(req);
         const { webhookUrl, payload } = JSON.parse(rawBody.toString('utf8') || '{}');
-        if (!webhookUrl) {
-          sendJson(res, 400, { error: 'Missing webhookUrl' });
+        const check = engine.validateExternalWebhookUrl(String(webhookUrl || ''));
+        if (!check.valid) {
+          sendJson(res, 400, { error: check.reason });
           return;
         }
-        const parsedUrl = new URL(webhookUrl);
-        if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
-          sendJson(res, 400, { error: 'Webhook URL must use http or https' });
-          return;
-        }
-        const upstream = await fetch(parsedUrl.toString(), {
+        const upstream = await fetch(check.url.toString(), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload ?? {}),

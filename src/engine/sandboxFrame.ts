@@ -41,7 +41,9 @@ export function summarizeDom(doc: Document): string {
 
 export function buildInjectedHtml(rawHtml: string, storageState: StorageState): string {
   const storageScript = buildStorageInjectionScript(storageState);
+  const cspMeta = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self';" />`;
   const hookScript = `
+    ${cspMeta}
     <script>
       (function () {
         ${storageScript}

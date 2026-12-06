@@ -45,11 +45,11 @@ async function main() {
 
     await page.goto('http://127.0.0.1:4175', { waitUntil: 'networkidle' });
 
-    // Check zero horizontal overflow on QAForge dashboard
-    const hasOverflow = await page.evaluate(
+    // Check zero horizontal overflow at desktop 1366x900
+    const desktopOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth
     );
-    if (hasOverflow) {
+    if (desktopOverflow) {
       throw new Error('QAForge dashboard has horizontal overflow at 1366x900');
     }
 
@@ -57,9 +57,12 @@ async function main() {
       throw new Error(`Unexpected console errors on QAForge boot: ${consoleErrors.join('; ')}`);
     }
 
-    // Select Console Crash App and run live in-browser sandbox audit
-    await page.selectOption('#project-switcher', 'proj-mock-console-crash');
-    await page.getByRole('button', { name: /Run Audit/i }).click();
+    // Verify theme switch + Command Palette work smoothly
+    await page.getByRole('button', { name: /Switch to light theme/i }).click();
+    await page.getByRole('button', { name: /Switch to dark theme/i }).click();
+
+    // Launch live scenario from OnboardingHero (<60s Aha Moment)
+    await page.getByRole('button', { name: /Unhandled Crash/i }).click();
 
     // Wait for live run to finish and appear as selected in Defect Inspector
     await page
@@ -71,15 +74,24 @@ async function main() {
       .first()
       .waitFor({ timeout: 5_000 });
 
-    // Open Code Exporter modal and verify Playwright script generated
-    await page.getByRole('button', { name: /Export \.spec\.ts/i }).click();
+    // Open editable CodeModal, verify Playwright script generated, test Edit & Close
+    await page.getByRole('button', { name: /Edit & Export \.spec\.ts/i }).click();
     await page
       .getByText(/import \{ test, expect \} from '@playwright\/test'/i)
       .waitFor({ timeout: 3_000 });
-    await page.getByRole('button', { name: /Close code exporter/i }).click();
+    await page.getByRole('button', { name: /Close code modal/i }).click();
+
+    // Verify responsive mobile layout (390x844) has zero horizontal overflow
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobileOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth
+    );
+    if (mobileOverflow) {
+      throw new Error('QAForge dashboard has horizontal overflow on mobile 390x844');
+    }
 
     console.log(
-      '[PASS] QAForge live UI E2E verified in headless Chromium (0 boot console errors, 0 overflow, live Browser Sandbox audit + 2/2 Replay Gate + .spec.ts export passed)'
+      '[PASS] QAForge live UI E2E verified in headless Chromium (0 boot errors, 0 desktop/mobile overflow, Light/Dark theme, OnboardingHero -> 2/2 Replay Gate -> Editable .spec.ts)'
     );
   } finally {
     await browser.close();

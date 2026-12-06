@@ -7,7 +7,7 @@ interface DefectInspectorProps {
   run: TestRun | null;
   project?: Project;
   playwrightBridgeAvailable?: boolean;
-  onOpenCodeModal: (script: PlaywrightScript) => void;
+  onOpenCodeModal: (script: PlaywrightScript, defect: DetectedDefect | null) => void;
   onOpenGitHubModal: (defect: DetectedDefect, script?: PlaywrightScript) => void;
 }
 
@@ -22,7 +22,7 @@ export function DefectInspector({
   const [stepCursor, setStepCursor] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
 
-  const defects = run?.defects ?? [];
+  const defects = useMemo(() => run?.defects ?? [], [run]);
   const activeDefect = defects[selectedDefectIdx] ?? defects[0] ?? null;
 
   const timelineSteps = useMemo(() => {
@@ -52,10 +52,41 @@ export function DefectInspector({
     return () => clearInterval(timer);
   }, [isPlaying, timelineSteps.length]);
 
+  useEffect(() => {
+    const handleShortcuts = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === '[' && timelineSteps.length > 0) {
+        setIsPlaying(false);
+        setStepCursor(Math.max(0, effectiveCursor - 1));
+      } else if (e.key === ']' && timelineSteps.length > 0) {
+        setIsPlaying(false);
+        setStepCursor(Math.min(timelineSteps.length - 1, effectiveCursor + 1));
+      } else if ((e.key === 'j' || e.key === 'J') && defects.length > 1) {
+        setSelectedDefectIdx((idx) => (idx + 1) % defects.length);
+        setStepCursor(null);
+      } else if ((e.key === 'k' || e.key === 'K') && defects.length > 1) {
+        setSelectedDefectIdx((idx) => (idx - 1 + defects.length) % defects.length);
+        setStepCursor(null);
+      }
+    };
+    window.addEventListener('keydown', handleShortcuts);
+    return () => window.removeEventListener('keydown', handleShortcuts);
+  }, [defects.length, effectiveCursor, timelineSteps.length]);
+
   if (!run) {
     return (
-      <section className="panel-surface p-8 text-center text-sm text-slate-400">
-        Select a test run above to inspect action breadcrumbs and defects.
+      <section className="panel-surface p-8 text-center text-xs text-forge-muted">
+        Select a completed or active audit above to scrub timeline frames, replay WebM clips, and
+        edit synthesized Playwright tests.
       </section>
     );
   }
@@ -68,11 +99,11 @@ export function DefectInspector({
     <section aria-label="Split-Screen Defect Inspector" className="panel-surface overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-forge-border px-5 py-3.5">
         <div>
-          <h2 className="text-sm font-semibold text-white">
+          <h2 className="text-sm font-semibold text-forge-ink">
             Split-Screen Defect Inspector —{' '}
-            <span className="font-mono text-violet-300">{run.id}</span>
+            <span className="font-mono text-forge-accent">{run.id}</span>
           </h2>
-          <p className="text-xs text-slate-400">
+          <p className="tabular-metrics text-xs text-forge-muted">
             {run.projectName} · {run.pagesCrawledCount} state(s) mapped · {run.actionsExecutedCount}{' '}
             step(s) executed
           </p>
@@ -89,10 +120,10 @@ export function DefectInspector({
                   setStepCursor(null);
                   setIsPlaying(false);
                 }}
-                className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                className={`rounded-md border px-2.5 py-1 text-xs font-medium transition ${
                   idx === selectedDefectIdx
-                    ? 'border-violet-500 bg-violet-600/20 text-white'
-                    : 'border-forge-border bg-forge-bg text-slate-400 hover:text-slate-200'
+                    ? 'border-forge-accent bg-sky-500/10 text-forge-ink'
+                    : 'border-forge-border bg-forge-bg text-forge-muted hover:text-forge-ink'
                 }`}
               >
                 {def.type} ({def.verificationStatus === 'VERIFIED_DEFECT' ? 'Verified' : 'Flaky'})
@@ -107,6 +138,7 @@ export function DefectInspector({
           timelineSteps={timelineSteps}
           effectiveCursor={effectiveCursor}
           isPlaying={isPlaying}
+          runStatus={run.status}
           logs={run.logs}
           replayVideoUrl={run.replayVideoUrl}
           onSelectStep={(idx) => {
@@ -119,7 +151,7 @@ export function DefectInspector({
             if (!isPlaying && effectiveCursor >= timelineSteps.length - 1) {
               setStepCursor(0);
             }
-            setIsPlaying((p) => !p);
+            setIsPlaying((prev) => !prev);
           }}
         />
 
@@ -129,7 +161,7 @@ export function DefectInspector({
           activeScript={activeScript}
           project={project}
           playwrightBridgeAvailable={playwrightBridgeAvailable}
-          onOpenCodeModal={onOpenCodeModal}
+          onOpenCodeModal={(script) => onOpenCodeModal(script, activeDefect)}
           onOpenGitHubModal={onOpenGitHubModal}
         />
       </div>

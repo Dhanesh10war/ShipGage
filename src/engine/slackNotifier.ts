@@ -1,4 +1,5 @@
 import type { DetectedDefect, Project } from '../types';
+import { validateExternalWebhookUrl } from './urlSecurity';
 
 export interface SlackAlertPayload {
   text: string;
@@ -66,15 +67,11 @@ export async function dispatchSlackAlert(params: {
     };
   }
 
-  let parsedWebhook: URL;
-  try {
-    parsedWebhook = new URL(webhookUrl);
-  } catch {
-    throw new Error(`Invalid Slack webhook URL: ${webhookUrl}`);
+  const validation = validateExternalWebhookUrl(webhookUrl);
+  if (!validation.valid) {
+    throw new Error(validation.reason);
   }
-  if (parsedWebhook.protocol !== 'https:' && parsedWebhook.protocol !== 'http:') {
-    throw new Error('Webhook URL must use http(s).');
-  }
+  const safeWebhookUrl = validation.url.toString();
 
   const payload = buildSlackWebhookPayload(
     params.defect,
@@ -86,7 +83,7 @@ export async function dispatchSlackAlert(params: {
     const res = await fetchImpl('/api/slack-notify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ webhookUrl, payload }),
+      body: JSON.stringify({ webhookUrl: safeWebhookUrl, payload }),
     });
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
@@ -104,7 +101,7 @@ export async function dispatchSlackAlert(params: {
     const res = await fetchImpl(`${base}/slack-notify`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ webhookUrl, payload }),
+      body: JSON.stringify({ webhookUrl: safeWebhookUrl, payload }),
     });
     if (!res.ok) {
       const errText = await res.text().catch(() => '');

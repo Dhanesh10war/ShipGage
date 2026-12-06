@@ -56,24 +56,49 @@ export function saveSupabaseConfig(config: SupabaseConfig | null): void {
 }
 
 export function loadSupabaseSession(): SupabaseSession | null {
-  if (!hasWindowStorage()) return null;
+  if (typeof window === 'undefined') return null;
   try {
-    const raw = window.localStorage.getItem(SUPABASE_SESSION_KEY);
+    const raw =
+      window.sessionStorage?.getItem(SUPABASE_SESSION_KEY) ??
+      window.localStorage?.getItem(SUPABASE_SESSION_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as SupabaseSession;
-    return parsed?.accessToken && parsed?.userId ? parsed : null;
+    if (!parsed?.accessToken || !parsed?.userId) return null;
+    if (parsed.expiresAt && parsed.expiresAt * 1000 <= Date.now()) {
+      saveSupabaseSession(null);
+      return null;
+    }
+    return parsed;
   } catch {
     return null;
   }
 }
 
-export function saveSupabaseSession(session: SupabaseSession | null): void {
-  if (!hasWindowStorage()) return;
-  if (!session) {
-    window.localStorage.removeItem(SUPABASE_SESSION_KEY);
-    return;
+export function saveSupabaseSession(
+  session: SupabaseSession | null,
+  options: { rememberAcrossRestarts?: boolean } = {}
+): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage?.removeItem(SUPABASE_SESSION_KEY);
+    window.localStorage?.removeItem(SUPABASE_SESSION_KEY);
+    if (!session) return;
+    const serialized = JSON.stringify(session);
+    if (options.rememberAcrossRestarts) {
+      window.localStorage?.setItem(SUPABASE_SESSION_KEY, serialized);
+    } else if (window.sessionStorage) {
+      window.sessionStorage.setItem(SUPABASE_SESSION_KEY, serialized);
+    } else {
+      window.localStorage?.setItem(SUPABASE_SESSION_KEY, serialized);
+    }
+  } catch {
+    // Ignore storage failures
   }
-  window.localStorage.setItem(SUPABASE_SESSION_KEY, JSON.stringify(session));
+}
+
+export function clearSupabaseStorage(): void {
+  saveSupabaseSession(null);
+  saveSupabaseConfig(null);
 }
 
 function buildRestHeaders(

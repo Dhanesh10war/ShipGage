@@ -1,52 +1,120 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Lock, Unlock } from 'lucide-react';
 import { CloudSyncModal } from './components/CloudSyncModal';
 import { CodeModal } from './components/CodeModal';
+import { CommandPalette, type CommandPaletteAction } from './components/CommandPalette';
 import { DefectInspector } from './components/DefectInspector';
 import { GitHubIssueModal } from './components/GitHubIssueModal';
 import { Header } from './components/Header';
 import { MetricsBar } from './components/MetricsBar';
+import { OnboardingHero } from './components/OnboardingHero';
 import { ProjectConfigModal } from './components/ProjectConfigModal';
 import { TestRunsQueue } from './components/TestRunsQueue';
 import { setSessionVaultPassphrase } from './engine/authInjector';
 import { runBrowserSandboxAudit } from './engine/browserRunner';
 import { runRemoteWorkerAudit } from './engine/remoteWorkerClient';
+import { trackProductEvent } from './engine/telemetryEvents';
+import { useTheme } from './hooks/useTheme';
 import {
+  clearAllWorkspaceData,
   hydrateProjects,
   loadProjects,
   loadTestRuns,
+  loadTestRunsWithArtifacts,
   saveProjects,
   saveTestRuns,
 } from './storage/persistence';
 import { loadSupabaseSession, type SupabaseSession } from './storage/supabaseClient';
-import type { DetectedDefect, PlaywrightScript, Project, TestRun } from './types';
+import type { DetectedDefect, PlaywrightScript, Project, TestRun, TestRunStatus } from './types';
+
+async function streamLocalDevAudit(
+  project: Project,
+  options: { signal?: AbortSignal; onLog: (line: string) => void }
+): Promise<TestRun> {
+  const res = await fetch('/api/audit/stream', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ project }),
+    signal: options.signal,
+  });
+
+  if (res.ok && res.body) {
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let finalRun: TestRun | null = null;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+      for (const rawLine of lines) {
+        if (!rawLine.trim()) continue;
+        const evt = JSON.parse(rawLine) as {
+          type: 'log' | 'result' | 'error';
+          line?: string;
+          run?: TestRun;
+          error?: string;
+        };
+        if (evt.type === 'log' && evt.line) options.onLog(evt.line);
+        if (evt.type === 'error') throw new Error(evt.error || 'Playwright bridge error');
+        if (evt.type === 'result' && evt.run) finalRun = evt.run;
+      }
+    }
+    if (finalRun) return finalRun;
+  }
+
+  const fallbackRes = await fetch('/api/audit', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ project }),
+    signal: options.signal,
+  });
+  if (!fallbackRes.ok) {
+    const errText = await fallbackRes.text();
+    throw new Error(errText || `Playwright bridge returned HTTP ${fallbackRes.status}`);
+  }
+  return (await fallbackRes.json()) as TestRun;
+}
 
 export default function App() {
+  const { theme, toggleTheme } = useTheme();
   const [projects, setProjects] = useState<Project[]>(() => loadProjects());
-  const [runs, setRuns] = useState<TestRun[]>(() => loadTestRuns(loadProjects()));
+  const [runs, setRuns] = useState<TestRun[]>(() => loadTestRuns());
   const [selectedProjectId, setSelectedProjectId] = useState<string>(
     () => loadProjects()[0]?.id ?? ''
   );
   const [selectedRunId, setSelectedRunId] = useState<string | null>(
-    () => loadTestRuns(loadProjects())[0]?.id ?? null
+    () => loadTestRuns()[0]?.id ?? null
   );
+  const [statusFilterOverride, setStatusFilterOverride] = useState<'ALL' | TestRunStatus>('ALL');
+  const [verifiedScriptIds, setVerifiedScriptIds] = useState<string[]>([]);
 
   const [configModalState, setConfigModalState] = useState<{
     open: boolean;
     mode: 'create' | 'edit';
   }>({ open: false, mode: 'edit' });
-  const [activeCodeScript, setActiveCodeScript] = useState<PlaywrightScript | null>(null);
+  const [activeCodePayload, setActiveCodePayload] = useState<{
+    script: PlaywrightScript;
+    defect: DetectedDefect | null;
+  } | null>(null);
   const [activeGitHubPayload, setActiveGitHubPayload] = useState<{
     defect: DetectedDefect;
     script?: PlaywrightScript;
   } | null>(null);
   const [auditError, setAuditError] = useState<string | null>(null);
+  const [liveStatusAnnouncement, setLiveStatusAnnouncement] = useState('');
   const [vaultUnlockInput, setVaultUnlockInput] = useState('');
   const [playwrightBridgeAvailable, setPlaywrightBridgeAvailable] = useState(false);
   const [cloudModalOpen, setCloudModalOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [supabaseSession, setSupabaseSession] = useState<SupabaseSession | null>(() =>
     loadSupabaseSession()
   );
+
+  const activeAbortRef = useRef<AbortController | null>(null);
+  const activeRunIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -60,6 +128,14 @@ export default function App() {
         })
         .catch(() => {});
     }
+
+    loadTestRunsWithArtifacts()
+      .then((hydratedRuns) => {
+        if (active && hydratedRuns.length > 0) {
+          setRuns((prev) => (prev.length === hydratedRuns.length ? hydratedRuns : prev));
+        }
+      })
+      .catch(() => {});
 
     if (import.meta.env.DEV) {
       fetch('/api/health')
@@ -76,6 +152,17 @@ export default function App() {
     };
     // Hydrate once on initial mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const handleGlobalKeys = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKeys);
+    return () => window.removeEventListener('keydown', handleGlobalKeys);
   }, []);
 
   const selectedProject = useMemo(
@@ -122,100 +209,309 @@ export default function App() {
     (import.meta.env.VITE_QAFORGE_WORKER_URL as string | undefined)?.trim() ||
     '';
 
-  const handleRunAudit = async () => {
-    if (!selectedProject || runningCount > 0) return;
-    if (selectedProject.storageStateLocked) {
-      setAuditError(
-        `Storage state for "${selectedProject.name}" is encrypted. Unlock the vault passphrase before running an audit.`
-      );
-      return;
+  const handleAbortAudit = useCallback(() => {
+    if (activeAbortRef.current) {
+      activeAbortRef.current.abort();
+      activeAbortRef.current = null;
     }
-    setAuditError(null);
+    const abortedId = activeRunIdRef.current;
+    activeRunIdRef.current = null;
+    if (abortedId) {
+      setRuns((prev) => {
+        const next = prev.filter((r) => r.id !== abortedId);
+        saveTestRuns(next);
+        return next;
+      });
+    }
+    setLiveStatusAnnouncement('Audit aborted.');
+    trackProductEvent('audit_aborted');
+  }, []);
 
-    const usePlaywrightRemote =
-      !selectedProject.mockTargetId &&
-      (playwrightBridgeAvailable || Boolean(effectiveRemoteWorkerUrl));
-
-    const placeholderRunId = `run-live-${Date.now()}`;
-    const placeholderRun: TestRun = {
-      id: placeholderRunId,
-      projectId: selectedProject.id,
-      projectName: selectedProject.name,
-      targetUrl: selectedProject.baseUrl,
-      triggerType: 'MANUAL',
-      status: 'RUNNING',
-      executionMode: usePlaywrightRemote ? 'playwright-chromium' : 'browser-sandbox',
-      pagesCrawledCount: 0,
-      actionsExecutedCount: 0,
-      defectsCount: 0,
-      intermittentWarningsCount: 0,
-      durationMs: 0,
-      crawlNodes: [],
-      steps: [],
-      defects: [],
-      scripts: [],
-      logs: [`Initializing autonomous audit for ${selectedProject.baseUrl}...`],
-      startedAt: new Date().toISOString(),
-    };
-
-    setRuns((prev) => [placeholderRun, ...prev]);
-    setSelectedRunId(placeholderRunId);
-
-    try {
-      let completedRun: TestRun;
-
-      if (playwrightBridgeAvailable && !selectedProject.mockTargetId) {
-        const res = await fetch('/api/audit', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ project: selectedProject }),
-        });
-        if (!res.ok) {
-          const errText = await res.text();
-          throw new Error(errText || `Playwright bridge returned HTTP ${res.status}`);
-        }
-        completedRun = (await res.json()) as TestRun;
-      } else if (!selectedProject.mockTargetId && effectiveRemoteWorkerUrl) {
-        completedRun = await runRemoteWorkerAudit(effectiveRemoteWorkerUrl, selectedProject);
-      } else {
-        completedRun = await runBrowserSandboxAudit(selectedProject, {
-          triggerType: 'MANUAL',
-          callbacks: {
-            onLog: (line) => {
-              setRuns((prev) =>
-                prev.map((r) => (r.id === placeholderRunId ? { ...r, logs: [...r.logs, line] } : r))
-              );
-            },
-          },
-        });
+  const executeAuditForProject = useCallback(
+    async (targetProject: Project) => {
+      if (!targetProject || runningCount > 0) return;
+      if (targetProject.storageStateLocked) {
+        setAuditError(
+          `Storage state for "${targetProject.name}" is encrypted. Unlock the vault passphrase before running an audit.`
+        );
+        return;
       }
 
-      setRuns((prev) => {
-        const next = prev.map((r) => (r.id === placeholderRunId ? completedRun : r));
-        saveTestRuns(next);
-        return next;
+      const projectWorkerUrl =
+        targetProject.remoteWorkerUrl?.trim() ||
+        (import.meta.env.VITE_QAFORGE_WORKER_URL as string | undefined)?.trim() ||
+        '';
+
+      setAuditError(null);
+      const usePlaywrightRemote =
+        !targetProject.mockTargetId && (playwrightBridgeAvailable || Boolean(projectWorkerUrl));
+
+      const controller = new AbortController();
+      activeAbortRef.current = controller;
+
+      const placeholderRunId = `run-live-${Date.now()}`;
+      activeRunIdRef.current = placeholderRunId;
+
+      const placeholderRun: TestRun = {
+        id: placeholderRunId,
+        projectId: targetProject.id,
+        projectName: targetProject.name,
+        targetUrl: targetProject.baseUrl,
+        triggerType: 'MANUAL',
+        status: 'RUNNING',
+        executionMode: usePlaywrightRemote ? 'playwright-chromium' : 'browser-sandbox',
+        pagesCrawledCount: 0,
+        actionsExecutedCount: 0,
+        defectsCount: 0,
+        intermittentWarningsCount: 0,
+        durationMs: 0,
+        crawlNodes: [],
+        steps: [],
+        defects: [],
+        scripts: [],
+        logs: [`Initializing autonomous audit for ${targetProject.baseUrl}...`],
+        startedAt: new Date().toISOString(),
+      };
+
+      setRuns((prev) => [placeholderRun, ...prev]);
+      setSelectedRunId(placeholderRunId);
+      setLiveStatusAnnouncement(`Audit started for ${targetProject.name}.`);
+      trackProductEvent('audit_started', {
+        projectName: targetProject.name,
+        mode: usePlaywrightRemote ? 'playwright-chromium' : 'browser-sandbox',
       });
-      setSelectedRunId(completedRun.id);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setAuditError(msg);
-      setRuns((prev) => {
-        const next = prev.filter((r) => r.id !== placeholderRunId);
-        saveTestRuns(next);
-        return next;
-      });
+
+      const appendLog = (line: string) => {
+        setRuns((prev) =>
+          prev.map((r) => (r.id === placeholderRunId ? { ...r, logs: [...r.logs, line] } : r))
+        );
+      };
+
+      try {
+        let completedRun: TestRun;
+
+        if (playwrightBridgeAvailable && !targetProject.mockTargetId) {
+          completedRun = await streamLocalDevAudit(targetProject, {
+            signal: controller.signal,
+            onLog: appendLog,
+          });
+        } else if (!targetProject.mockTargetId && projectWorkerUrl) {
+          completedRun = await runRemoteWorkerAudit(projectWorkerUrl, targetProject, {
+            signal: controller.signal,
+            onLog: appendLog,
+          });
+        } else {
+          completedRun = await runBrowserSandboxAudit(targetProject, {
+            triggerType: 'MANUAL',
+            callbacks: {
+              onLog: appendLog,
+              onStep: (step) => {
+                setRuns((prev) =>
+                  prev.map((r) =>
+                    r.id === placeholderRunId
+                      ? {
+                          ...r,
+                          steps: [...r.steps, step],
+                          actionsExecutedCount: r.steps.length + 1,
+                        }
+                      : r
+                  )
+                );
+              },
+            },
+          });
+        }
+
+        if (controller.signal.aborted) return;
+
+        setRuns((prev) => {
+          const next = prev.map((r) => (r.id === placeholderRunId ? completedRun : r));
+          saveTestRuns(next);
+          return next;
+        });
+        setSelectedRunId(completedRun.id);
+        setLiveStatusAnnouncement(
+          `Audit finished for ${targetProject.name}: ${completedRun.status}, ${completedRun.defectsCount} verified defects.`
+        );
+        trackProductEvent('audit_completed', {
+          status: completedRun.status,
+          defects: completedRun.defectsCount,
+          flakyBlocked: completedRun.intermittentWarningsCount,
+          durationMs: completedRun.durationMs,
+        });
+        if (completedRun.defectsCount > 0) {
+          trackProductEvent('defect_verified', { count: completedRun.defectsCount });
+        }
+        if (completedRun.intermittentWarningsCount > 0) {
+          trackProductEvent('flaky_blocked', { count: completedRun.intermittentWarningsCount });
+        }
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        const msg = err instanceof Error ? err.message : String(err);
+        setAuditError(msg);
+        setLiveStatusAnnouncement(`Audit failed: ${msg}`);
+        setRuns((prev) => {
+          const next = prev.filter((r) => r.id !== placeholderRunId);
+          saveTestRuns(next);
+          return next;
+        });
+      } finally {
+        if (activeAbortRef.current === controller) {
+          activeAbortRef.current = null;
+          activeRunIdRef.current = null;
+        }
+      }
+    },
+    [playwrightBridgeAvailable, runningCount]
+  );
+
+  const handleRunUrlAudit = (url: string) => {
+    const parsed = new URL(url);
+    const existing = projects.find(
+      (p) => p.baseUrl.replace(/\/+$/, '') === url.replace(/\/+$/, '')
+    );
+    if (existing) {
+      setSelectedProjectId(existing.id);
+      void executeAuditForProject(existing);
+      return;
+    }
+
+    const created: Project = {
+      id: `proj-url-${Date.now()}`,
+      name: parsed.hostname,
+      baseUrl: url.replace(/\/$/, ''),
+      allowedDomains: [parsed.hostname],
+      destructiveActionsBlocked: true,
+      remoteWorkerUrl: effectiveRemoteWorkerUrl || undefined,
+      createdAt: new Date().toISOString(),
+    };
+    handleSaveProject(created);
+    void executeAuditForProject(created);
+  };
+
+  const handleRunScenarioProject = (projectId: string) => {
+    const proj = projects.find((p) => p.id === projectId);
+    if (!proj) return;
+    setSelectedProjectId(proj.id);
+    void executeAuditForProject(proj);
+  };
+
+  const handleJumpToNextBlocker = () => {
+    const firstFailed = runs.find((r) => r.defectsCount > 0);
+    if (firstFailed) {
+      setStatusFilterOverride('FAILED');
+      setSelectedRunId(firstFailed.id);
     }
   };
 
+  const handleSaveEditedScript = (updatedScript: PlaywrightScript) => {
+    setActiveCodePayload((prev) => (prev ? { ...prev, script: updatedScript } : null));
+    setRuns((prev) => {
+      const next = prev.map((run) => {
+        if (!run.scripts.some((s) => s.id === updatedScript.id)) return run;
+        return {
+          ...run,
+          scripts: run.scripts.map((s) => (s.id === updatedScript.id ? updatedScript : s)),
+        };
+      });
+      saveTestRuns(next);
+      return next;
+    });
+  };
+
+  const commandActions: CommandPaletteAction[] = [
+    ...(selectedRun?.scripts[0]
+      ? [
+          {
+            id: 'cmd-export-spec',
+            label: `Edit & Export ${selectedRun.scripts[0].fileName}`,
+            section: 'Active Defect',
+            onSelect: () =>
+              setActiveCodePayload({
+                script: selectedRun.scripts[0],
+                defect: selectedRun.defects[0] ?? null,
+              }),
+          },
+        ]
+      : []),
+    {
+      id: 'cmd-run-audit',
+      label: `Run Audit on ${selectedProject?.name ?? 'Active Target'}`,
+      section: 'Audit Actions',
+      hint: 'Run',
+      onSelect: () => {
+        if (selectedProject) void executeAuditForProject(selectedProject);
+      },
+    },
+    {
+      id: 'cmd-demo-net500',
+      label: 'Run Interactive Scenario: Broken Checkout (HTTP 500)',
+      section: 'Instant Demos',
+      keywords: 'demo checkout network 500',
+      onSelect: () => handleRunScenarioProject('proj-mock-network-500'),
+    },
+    {
+      id: 'cmd-new-target',
+      label: 'Add New Target Project',
+      section: 'Targets',
+      onSelect: () => setConfigModalState({ open: true, mode: 'create' }),
+    },
+    {
+      id: 'cmd-config-target',
+      label: 'Configure Selected Project',
+      section: 'Targets',
+      onSelect: () => setConfigModalState({ open: true, mode: 'edit' }),
+    },
+    {
+      id: 'cmd-filter-failed',
+      label: 'Jump to Next Verified Blocker',
+      section: 'Triage',
+      onSelect: handleJumpToNextBlocker,
+    },
+    {
+      id: 'cmd-theme',
+      label: `Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Theme`,
+      section: 'Appearance',
+      onSelect: toggleTheme,
+    },
+    {
+      id: 'cmd-settings',
+      label: 'Open Workspace Sync & Privacy Retention',
+      section: 'Workspace',
+      onSelect: () => setCloudModalOpen(true),
+    },
+    {
+      id: 'cmd-clear-runs',
+      label: 'Clear Local Runs & Artifacts',
+      section: 'Data Retention',
+      onSelect: () => {
+        void clearAllWorkspaceData({ keepProjects: true }).then(() => {
+          setRuns([]);
+          setSelectedRunId(null);
+        });
+      },
+    },
+  ];
+
   return (
-    <div className="min-h-screen bg-forge-bg text-slate-100">
+    <div className="min-h-screen bg-forge-bg text-forge-ink">
+      <div className="sr-only" aria-live="polite">
+        {liveStatusAnnouncement}
+      </div>
+
       <Header
         projects={projects}
         selectedProjectId={selectedProject?.id ?? ''}
         onSelectProject={setSelectedProjectId}
-        onRunAudit={handleRunAudit}
+        onRunAudit={() => {
+          if (selectedProject) void executeAuditForProject(selectedProject);
+        }}
+        onAbortAudit={handleAbortAudit}
         onOpenConfig={(mode) => setConfigModalState({ open: true, mode })}
         onOpenCloudSync={() => setCloudModalOpen(true)}
+        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+        theme={theme}
+        onToggleTheme={toggleTheme}
         cloudConnected={Boolean(supabaseSession)}
         isRunning={runningCount > 0}
         runningCount={runningCount}
@@ -223,14 +519,14 @@ export default function App() {
         remoteWorkerConfigured={Boolean(effectiveRemoteWorkerUrl)}
       />
 
-      <main className="mx-auto max-w-[1440px] space-y-5 px-5 py-6">
+      <main className="mx-auto max-w-[1440px] space-y-5 px-4 py-6 sm:px-5">
         {selectedProject?.storageStateLocked && (
           <form
             onSubmit={handleUnlockVault}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-200"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200"
           >
             <div className="flex items-center gap-2">
-              <Lock className="h-4 w-4 shrink-0 text-amber-400" />
+              <Lock className="h-4 w-4 shrink-0 text-amber-500" />
               <span>
                 Auth storage state for <strong>{selectedProject.name}</strong> is encrypted with a
                 passphrase. Unlock to inject session cookies into audits:
@@ -243,11 +539,11 @@ export default function App() {
                 onChange={(e) => setVaultUnlockInput(e.target.value)}
                 placeholder="Vault passphrase..."
                 aria-label="Dashboard vault passphrase"
-                className="h-8 rounded-lg border border-forge-border bg-forge-bg px-3 text-xs text-slate-100 outline-none focus:border-violet-500"
+                className="h-8 rounded-md border border-forge-border bg-forge-bg px-3 text-xs text-forge-ink outline-none focus:border-forge-accent"
               />
               <button
                 type="submit"
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-amber-500 px-3 font-semibold text-slate-950 transition hover:bg-amber-400"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-amber-500 px-3 font-semibold text-slate-950 transition hover:bg-amber-400"
               >
                 <Unlock className="h-3.5 w-3.5" />
                 <span>Unlock Vault</span>
@@ -259,18 +555,35 @@ export default function App() {
         {auditError && (
           <div
             role="alert"
-            className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200"
+            className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-700 dark:text-rose-200"
           >
             <strong>Audit Execution Notice:</strong> {auditError}
           </div>
         )}
 
-        <MetricsBar runs={runs} />
+        <OnboardingHero
+          projects={projects}
+          hasRuns={runs.length > 0}
+          playwrightBridgeAvailable={playwrightBridgeAvailable}
+          remoteWorkerConfigured={Boolean(effectiveRemoteWorkerUrl)}
+          isRunning={runningCount > 0}
+          onRunUrlAudit={handleRunUrlAudit}
+          onRunScenarioProject={handleRunScenarioProject}
+          onOpenWorkerConfig={() => setConfigModalState({ open: true, mode: 'edit' })}
+        />
+
+        <MetricsBar
+          runs={runs}
+          verifiedSpecCount={verifiedScriptIds.length}
+          onJumpToNextBlocker={handleJumpToNextBlocker}
+        />
 
         <TestRunsQueue
           runs={runs}
           selectedRunId={selectedRun?.id ?? null}
           onSelectRun={setSelectedRunId}
+          statusFilterOverride={statusFilterOverride}
+          onStatusFilterChange={setStatusFilterOverride}
         />
 
         <DefectInspector
@@ -278,7 +591,7 @@ export default function App() {
           run={selectedRun}
           project={projects.find((p) => p.id === selectedRun?.projectId) ?? selectedProject}
           playwrightBridgeAvailable={playwrightBridgeAvailable}
-          onOpenCodeModal={(script) => setActiveCodeScript(script)}
+          onOpenCodeModal={(script, defect) => setActiveCodePayload({ script, defect })}
           onOpenGitHubModal={(defect, script) => setActiveGitHubPayload({ defect, script })}
         />
       </main>
@@ -294,7 +607,20 @@ export default function App() {
         />
       )}
 
-      <CodeModal script={activeCodeScript} onClose={() => setActiveCodeScript(null)} />
+      <CodeModal
+        key={activeCodePayload?.script.id ?? 'code-closed'}
+        script={activeCodePayload?.script ?? null}
+        defect={activeCodePayload?.defect ?? null}
+        project={projects.find((p) => p.id === selectedRun?.projectId) ?? selectedProject}
+        playwrightBridgeAvailable={playwrightBridgeAvailable}
+        onSaveEditedScript={handleSaveEditedScript}
+        onVerifiedSpec={(scriptId, passed) => {
+          if (passed) {
+            setVerifiedScriptIds((prev) => (prev.includes(scriptId) ? prev : [...prev, scriptId]));
+          }
+        }}
+        onClose={() => setActiveCodePayload(null)}
+      />
 
       <GitHubIssueModal
         defect={activeGitHubPayload?.defect ?? null}
@@ -322,7 +648,18 @@ export default function App() {
             return merged;
           });
         }}
+        onClearRuns={() => {
+          setRuns([]);
+          setSelectedRunId(null);
+        }}
         onClose={() => setCloudModalOpen(false)}
+      />
+
+      <CommandPalette
+        isOpen={commandPaletteOpen}
+        theme={theme}
+        actions={commandActions}
+        onClose={() => setCommandPaletteOpen(false)}
       />
     </div>
   );

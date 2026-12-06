@@ -1,66 +1,103 @@
-import { Bug, Clock, Layers, ShieldAlert } from 'lucide-react';
+import { AlertOctagon, CheckCircle2, FileCode2, ShieldCheck } from 'lucide-react';
 import type { TestRun } from '../types';
 
 interface MetricsBarProps {
   runs: TestRun[];
+  verifiedSpecCount?: number;
+  onJumpToNextBlocker?: () => void;
 }
 
-export function MetricsBar({ runs }: MetricsBarProps) {
+export function MetricsBar({ runs, verifiedSpecCount = 0, onJumpToNextBlocker }: MetricsBarProps) {
   const totalRuns = runs.length;
-  const totalVerifiedDefects = runs.reduce((acc, run) => acc + run.defectsCount, 0);
-  const totalFlakyBlocked = runs.reduce((acc, run) => acc + run.intermittentWarningsCount, 0);
-  // Estimate 18 minutes of manual QA regression testing saved per autonomous run + 4 min per action batch
-  const totalActions = runs.reduce((acc, run) => acc + run.actionsExecutedCount, 0);
-  const hoursSaved = ((totalRuns * 18 + totalActions * 2) / 60).toFixed(1);
+  const passedRuns = runs.filter((r) => r.status === 'PASSED').length;
+  const failedRuns = runs.filter((r) => r.status === 'FAILED');
+  const openVerifiedBlockers = runs.reduce((acc, run) => acc + run.defectsCount, 0);
+  const flakesBlocked = runs.reduce((acc, run) => acc + run.intermittentWarningsCount, 0);
+  const totalScriptsReady = runs.reduce((acc, run) => acc + run.scripts.length, 0);
 
   const cards = [
     {
-      label: 'Total Runs',
+      label: 'Open Verified Blockers',
+      value: String(openVerifiedBlockers),
+      subtext:
+        openVerifiedBlockers > 0
+          ? `${failedRuns.length} failed run(s) need inspection — click to jump`
+          : 'Zero confirmed regressions in current queue',
+      icon: AlertOctagon,
+      accent:
+        openVerifiedBlockers > 0
+          ? 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/25'
+          : 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/25',
+      onClick: openVerifiedBlockers > 0 ? onJumpToNextBlocker : undefined,
+    },
+    {
+      label: 'Flakes Quarantined',
+      value: String(flakesBlocked),
+      subtext:
+        flakesBlocked > 0
+          ? 'Blocked by 2/2 Replay Gate (no false alerts)'
+          : '100% signal discipline enforced',
+      icon: ShieldCheck,
+      accent: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/25',
+    },
+    {
+      label: 'Executed Audits',
       value: String(totalRuns),
-      subtext: `${runs.filter((r) => r.status === 'PASSED').length} passed · ${runs.filter((r) => r.status === 'FAILED').length} failed`,
-      icon: Layers,
-      accent: 'text-sky-400 bg-sky-500/10 border-sky-500/20',
+      subtext:
+        totalRuns > 0
+          ? `${passedRuns} healthy · ${failedRuns.length} with verified bugs`
+          : 'Launch a staging URL or demo scenario below',
+      icon: CheckCircle2,
+      accent: 'text-sky-600 dark:text-sky-400 bg-sky-500/10 border-sky-500/25',
     },
     {
-      label: 'Total Defects Caught',
-      value: String(totalVerifiedDefects),
-      subtext: '100% replay-verified (2/2 passes)',
-      icon: Bug,
-      accent: 'text-rose-400 bg-rose-500/10 border-rose-500/20',
-    },
-    {
-      label: 'Flaky False Alarms Blocked',
-      value: String(totalFlakyBlocked),
-      subtext: 'Quarantined by Replay Gate',
-      icon: ShieldAlert,
-      accent: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
-    },
-    {
-      label: 'Hours of Manual QA Saved',
-      value: `${hoursSaved}h`,
-      subtext: `${totalActions} autonomous UI steps executed`,
-      icon: Clock,
-      accent: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
+      label: 'Regression Specs Ready',
+      value: String(totalScriptsReady),
+      subtext:
+        verifiedSpecCount > 0
+          ? `${verifiedSpecCount} verified live via @playwright/test`
+          : 'Standalone editable .spec.ts outputs',
+      icon: FileCode2,
+      accent: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/25',
     },
   ];
 
   return (
     <section
-      aria-label="Summary Metrics"
-      className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+      aria-label="Triage Summary"
+      className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4"
     >
       {cards.map((card) => {
         const Icon = card.icon;
+        const interactive = Boolean(card.onClick);
         return (
-          <div key={card.label} className="panel-surface flex items-start justify-between p-4">
+          <div
+            key={card.label}
+            role={interactive ? 'button' : undefined}
+            tabIndex={interactive ? 0 : undefined}
+            onClick={card.onClick}
+            onKeyDown={(e) => {
+              if (interactive && (e.key === 'Enter' || e.key === ' ')) {
+                e.preventDefault();
+                card.onClick?.();
+              }
+            }}
+            className={`panel-surface flex items-start justify-between p-4 text-left ${
+              interactive
+                ? 'cursor-pointer transition hover:border-forge-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-accent'
+                : ''
+            }`}
+          >
             <div>
-              <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-forge-muted">
                 {card.label}
               </p>
-              <p className="mt-1.5 text-2xl font-bold tracking-tight text-white">{card.value}</p>
-              <p className="mt-1 text-xs text-slate-400">{card.subtext}</p>
+              <p className="tabular-metrics mt-1.5 text-2xl font-bold tracking-tight text-forge-ink">
+                {card.value}
+              </p>
+              <p className="mt-1 text-xs text-forge-muted">{card.subtext}</p>
             </div>
-            <div className={`rounded-lg border p-2.5 ${card.accent}`}>
+            <div className={`rounded-md border p-2 ${card.accent}`}>
               <Icon className="h-4 w-4" />
             </div>
           </div>

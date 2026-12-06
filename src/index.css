@@ -4,59 +4,93 @@
 
 @layer base {
   :root {
+    color-scheme: light;
+    --forge-bg: 246 247 249;
+    --forge-surface: 255 255 255;
+    --forge-elevated: 238 241 246;
+    --forge-border: 214 220 230;
+    --forge-ink: 17 24 39;
+    --forge-muted: 75 85 99;
+    --forge-accent: 2 132 199;
+    --forge-code-bg: 15 20 27;
+  }
+
+  html.dark {
     color-scheme: dark;
+    --forge-bg: 11 13 16;
+    --forge-surface: 18 21 27;
+    --forge-elevated: 26 30 38;
+    --forge-border: 38 44 55;
+    --forge-ink: 243 244 246;
+    --forge-muted: 156 163 175;
+    --forge-accent: 14 165 233;
+    --forge-code-bg: 9 11 15;
   }
 
   body {
-    background-color: #080b12;
-    color: #e2e8f0;
-    font-family:
-      'Inter',
-      system-ui,
-      -apple-system,
-      BlinkMacSystemFont,
-      sans-serif;
+    background-color: rgb(var(--forge-bg));
+    color: rgb(var(--forge-ink));
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   }
 }
 
-/* Custom QAForge Scrollbars */
+/* Precision Workbench Scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0b0f19;
+  background: rgb(var(--forge-bg));
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #232e45;
+  background: rgb(var(--forge-border));
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #33415c;
+  background: rgb(var(--forge-muted));
 }
 
-/* Status Badge Classes */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 @layer components {
   .badge-passed {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-300;
+    @apply inline-flex items-center gap-1.5 rounded-md border border-emerald-600/30 bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300;
   }
 
   .badge-failed {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-xs font-medium text-rose-300;
+    @apply inline-flex items-center gap-1.5 rounded-md border border-rose-600/30 bg-rose-500/10 px-2 py-0.5 text-xs font-medium text-rose-700 dark:text-rose-300;
   }
 
   .badge-running {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-violet-500/40 bg-violet-500/15 px-2.5 py-0.5 text-xs font-medium text-violet-300;
+    @apply inline-flex items-center gap-1.5 rounded-md border border-sky-600/35 bg-sky-500/10 px-2 py-0.5 text-xs font-medium text-sky-700 dark:text-sky-300;
   }
 
   .badge-warning {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-300;
+    @apply inline-flex items-center gap-1.5 rounded-md border border-amber-600/30 bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300;
   }
 
   .panel-surface {
-    @apply rounded-xl border border-forge-border bg-forge-surface shadow-lg shadow-black/30;
+    @apply rounded-lg border border-forge-border bg-forge-surface shadow-sm;
+  }
+
+  .code-surface {
+    background-color: rgb(var(--forge-code-bg));
+    color: #e2e8f0;
+  }
+
+  .tabular-metrics {
+    font-variant-numeric: tabular-nums;
   }
 }

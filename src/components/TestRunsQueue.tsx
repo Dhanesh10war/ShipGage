@@ -6,6 +6,8 @@ interface TestRunsQueueProps {
   runs: TestRun[];
   selectedRunId: string | null;
   onSelectRun: (runId: string) => void;
+  statusFilterOverride?: 'ALL' | TestRunStatus;
+  onStatusFilterChange?: (next: 'ALL' | TestRunStatus) => void;
 }
 
 function StatusBadge({ status }: { status: TestRunStatus }) {
@@ -41,9 +43,21 @@ function StatusBadge({ status }: { status: TestRunStatus }) {
   );
 }
 
-export function TestRunsQueue({ runs, selectedRunId, onSelectRun }: TestRunsQueueProps) {
-  const [statusFilter, setStatusFilter] = useState<'ALL' | TestRunStatus>('ALL');
+export function TestRunsQueue({
+  runs,
+  selectedRunId,
+  onSelectRun,
+  statusFilterOverride,
+  onStatusFilterChange,
+}: TestRunsQueueProps) {
+  const [internalStatusFilter, setInternalStatusFilter] = useState<'ALL' | TestRunStatus>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+
+  const statusFilter = statusFilterOverride ?? internalStatusFilter;
+  const setStatusFilter = (next: 'ALL' | TestRunStatus) => {
+    setInternalStatusFilter(next);
+    onStatusFilterChange?.(next);
+  };
 
   const filteredRuns = runs.filter((run) => {
     const matchesStatus = statusFilter === 'ALL' || run.status === statusFilter;
@@ -57,38 +71,43 @@ export function TestRunsQueue({ runs, selectedRunId, onSelectRun }: TestRunsQueu
   });
 
   return (
-    <section className="panel-surface overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-forge-border px-5 py-3.5">
+    <section className="panel-surface overflow-hidden" aria-label="Test Runs Overview">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-forge-border px-4 py-3.5 sm:px-5">
         <div>
-          <h2 className="text-sm font-semibold text-white">Test Runs Overview</h2>
-          <p className="text-xs text-slate-400">
-            Select any audit run to inspect timeline snapshots and export Playwright scripts
+          <h2 className="text-sm font-semibold text-forge-ink">Test Runs Overview</h2>
+          <p className="text-xs text-forge-muted">
+            Select any audit run (Enter / click) to inspect verified timeline frames and edit
+            Playwright code
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-forge-muted" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter runs or URL..."
               aria-label="Filter test runs"
-              className="h-8 w-48 rounded-lg border border-forge-border bg-forge-bg pl-8 pr-2.5 text-xs text-slate-200 placeholder:text-slate-500 outline-none focus:border-violet-500"
+              className="h-8 w-44 rounded-md border border-forge-border bg-forge-bg pl-8 pr-2.5 text-xs text-forge-ink placeholder:text-forge-muted outline-none focus:border-forge-accent sm:w-52"
             />
           </div>
 
-          <div className="flex rounded-lg border border-forge-border bg-forge-bg p-0.5 text-xs">
+          <div
+            role="group"
+            aria-label="Filter runs by status"
+            className="flex rounded-md border border-forge-border bg-forge-bg p-0.5 text-xs"
+          >
             {(['ALL', 'PASSED', 'FAILED', 'RUNNING'] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
                 onClick={() => setStatusFilter(tab)}
-                className={`rounded-md px-2.5 py-1 font-medium transition ${
+                className={`rounded px-2.5 py-1 font-medium transition ${
                   statusFilter === tab
-                    ? 'bg-violet-600 text-white'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-forge-accent text-white'
+                    : 'text-forge-muted hover:text-forge-ink'
                 }`}
               >
                 {tab === 'ALL' ? 'All' : tab.charAt(0) + tab.slice(1).toLowerCase()}
@@ -98,24 +117,72 @@ export function TestRunsQueue({ runs, selectedRunId, onSelectRun }: TestRunsQueu
         </div>
       </div>
 
-      <div className="overflow-x-auto">
+      {/* Mobile card list */}
+      <div className="divide-y divide-forge-border md:hidden">
+        {filteredRuns.length === 0 ? (
+          <div className="px-4 py-8 text-center text-xs text-forge-muted">
+            {runs.length === 0
+              ? 'No audit runs yet. Launch a live URL or interactive scenario above.'
+              : 'No test runs match your current filter.'}
+          </div>
+        ) : (
+          filteredRuns.map((run) => {
+            const isSelected = run.id === selectedRunId;
+            return (
+              <button
+                key={run.id}
+                type="button"
+                onClick={() => onSelectRun(run.id)}
+                className={`block w-full px-4 py-3 text-left transition ${
+                  isSelected ? 'bg-sky-500/10' : 'hover:bg-forge-elevated/60'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xs text-forge-ink">{run.id}</span>
+                  <StatusBadge status={run.status} />
+                </div>
+                <p className="mt-1 text-sm font-medium text-forge-ink">{run.projectName}</p>
+                <p className="truncate font-mono text-[11px] text-forge-muted">{run.targetUrl}</p>
+                <div className="mt-2 flex items-center justify-between text-xs">
+                  <span
+                    className={`tabular-metrics font-mono font-semibold ${
+                      run.defectsCount > 0
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : 'text-emerald-600 dark:text-emerald-400'
+                    }`}
+                  >
+                    {run.defectsCount} defect(s)
+                  </span>
+                  <span className="tabular-metrics font-mono text-forge-muted">
+                    {(run.durationMs / 1000).toFixed(2)}s · {run.triggerType}
+                  </span>
+                </div>
+              </button>
+            );
+          })
+        )}
+      </div>
+
+      {/* Desktop accessible table */}
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-forge-border bg-forge-bg/60 text-[11px] uppercase tracking-wider text-slate-400">
+          <thead className="border-b border-forge-border bg-forge-bg/70 text-[11px] uppercase tracking-wider text-forge-muted">
             <tr>
               <th className="px-5 py-2.5 font-medium">Run ID</th>
               <th className="px-4 py-2.5 font-medium">Target Application</th>
               <th className="px-4 py-2.5 font-medium">Status</th>
-              <th className="px-4 py-2.5 font-medium">Defects</th>
+              <th className="px-4 py-2.5 font-medium">Verified Defects</th>
               <th className="px-4 py-2.5 font-medium">Duration</th>
               <th className="px-5 py-2.5 font-medium">Trigger</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-forge-border/60">
+          <tbody className="divide-y divide-forge-border/70">
             {filteredRuns.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-5 py-8 text-center text-slate-400">
-                  No test runs match the current filter. Click <strong>Run Audit</strong> to start
-                  an autonomous crawl.
+                <td colSpan={6} className="px-5 py-8 text-center text-forge-muted">
+                  {runs.length === 0
+                    ? 'No audit runs yet. Launch a live URL or interactive scenario above to verify your first flow in under 60 seconds.'
+                    : 'No test runs match the current filter.'}
                 </td>
               </tr>
             ) : (
@@ -124,16 +191,24 @@ export function TestRunsQueue({ runs, selectedRunId, onSelectRun }: TestRunsQueu
                 return (
                   <tr
                     key={run.id}
+                    tabIndex={0}
+                    aria-selected={isSelected}
                     onClick={() => onSelectRun(run.id)}
-                    className={`cursor-pointer transition ${
-                      isSelected ? 'bg-violet-500/10' : 'hover:bg-forge-elevated/60'
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onSelectRun(run.id);
+                      }
+                    }}
+                    className={`cursor-pointer transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-forge-accent ${
+                      isSelected ? 'bg-sky-500/10' : 'hover:bg-forge-elevated/60'
                     }`}
                   >
-                    <td className="px-5 py-3 font-mono text-slate-300">{run.id}</td>
+                    <td className="px-5 py-3 font-mono text-forge-ink">{run.id}</td>
                     <td className="px-4 py-3">
-                      <div className="font-medium text-white">{run.projectName}</div>
-                      <div className="flex items-center gap-1 text-[11px] text-slate-400">
-                        <span className="truncate max-w-[260px]">{run.targetUrl}</span>
+                      <div className="font-medium text-forge-ink">{run.projectName}</div>
+                      <div className="flex items-center gap-1 text-[11px] text-forge-muted">
+                        <span className="max-w-[280px] truncate font-mono">{run.targetUrl}</span>
                         <ExternalLink className="h-3 w-3 shrink-0 opacity-60" />
                       </div>
                     </td>
@@ -143,8 +218,10 @@ export function TestRunsQueue({ runs, selectedRunId, onSelectRun }: TestRunsQueu
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         <span
-                          className={`font-mono font-semibold ${
-                            run.defectsCount > 0 ? 'text-rose-400' : 'text-emerald-400'
+                          className={`tabular-metrics font-mono font-semibold ${
+                            run.defectsCount > 0
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : 'text-emerald-600 dark:text-emerald-400'
                           }`}
                         >
                           {run.defectsCount}
@@ -156,11 +233,11 @@ export function TestRunsQueue({ runs, selectedRunId, onSelectRun }: TestRunsQueu
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3 font-mono text-slate-300">
+                    <td className="tabular-metrics px-4 py-3 font-mono text-forge-muted">
                       {(run.durationMs / 1000).toFixed(2)}s
                     </td>
                     <td className="px-5 py-3">
-                      <span className="rounded border border-forge-border bg-forge-bg px-2 py-0.5 font-mono text-[10px] text-slate-300">
+                      <span className="rounded border border-forge-border bg-forge-bg px-2 py-0.5 font-mono text-[10px] text-forge-muted">
                         {run.triggerType}
                       </span>
                     </td>

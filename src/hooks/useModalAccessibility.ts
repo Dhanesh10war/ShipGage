@@ -1,7 +1,11 @@
 import { useEffect, useRef } from 'react';
 
+const FOCUSABLE_SELECTOR =
+  'a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 /**
- * Provides Escape-to-close keyboard handling and focus restoration for modal dialogs.
+ * Provides Escape-to-close keyboard handling, Tab/Shift+Tab focus trapping,
+ * and automatic focus restoration for modal dialogs (WCAG 2.2 AA).
  */
 export function useModalAccessibility(isOpen: boolean, onClose: () => void) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -17,6 +21,35 @@ export function useModalAccessibility(isOpen: boolean, onClose: () => void) {
       if (event.key === 'Escape') {
         event.preventDefault();
         onClose();
+        return;
+      }
+
+      if (event.key === 'Tab') {
+        const container = dialogRef.current;
+        if (!container) return;
+        const focusables = Array.from(
+          container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+        ).filter((el) => el.offsetParent !== null || container.contains(el));
+
+        if (focusables.length === 0) {
+          event.preventDefault();
+          container.focus();
+          return;
+        }
+
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+
+        if (event.shiftKey) {
+          if (!active || active === first || !container.contains(active)) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (!active || active === last || !container.contains(active)) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
 
@@ -24,9 +57,7 @@ export function useModalAccessibility(isOpen: boolean, onClose: () => void) {
     const focusTimer = window.setTimeout(() => {
       const container = dialogRef.current;
       if (!container) return;
-      const firstFocusable = container.querySelector<HTMLElement>(
-        'input:not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'
-      );
+      const firstFocusable = container.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
       if (firstFocusable) {
         firstFocusable.focus();
       } else {

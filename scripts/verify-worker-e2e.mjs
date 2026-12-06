@@ -117,8 +117,49 @@ async function main() {
       );
     }
 
+    // 4. Streaming /audit/stream NDJSON logs & SSRF webhook guard
+    const streamRes = await fetch(`${workerBase}/audit/stream`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer worker-e2e-secret',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        project: {
+          id: 'proj-stream-e2e',
+          name: 'Stream Checkout',
+          baseUrl: `http://127.0.0.1:${targetPort}/`,
+          allowedDomains: ['127.0.0.1'],
+          destructiveActionsBlocked: true,
+          createdAt: new Date().toISOString(),
+        },
+        options: { maxPages: 1, maxActionsPerPage: 2, recordVideo: false },
+      }),
+    });
+    const ndjsonText = await streamRes.text();
+    if (!ndjsonText.includes('"type":"log"') || !ndjsonText.includes('"type":"result"')) {
+      throw new Error(`Expected NDJSON stream events from /audit/stream, got: ${ndjsonText}`);
+    }
+
+    const ssrfRes = await fetch(`${workerBase}/slack-notify`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer worker-e2e-secret',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        webhookUrl: 'http://169.254.169.254/latest/meta-data',
+        payload: { text: 'test' },
+      }),
+    });
+    if (ssrfRes.status !== 400) {
+      throw new Error(
+        `Expected /slack-notify SSRF guard to return HTTP 400, got ${ssrfRes.status}`
+      );
+    }
+
     console.log(
-      `[PASS] Standalone Worker E2E verified (/health, /audit -> ${run.defectsCount} defect(s) + ${(videoBuf.byteLength / 1024).toFixed(1)}KB WebM artifact, /webhooks/github CI_PULL_REQUEST trigger)`
+      `[PASS] Standalone Worker E2E verified (/health, /audit -> ${run.defectsCount} defect(s) + ${(videoBuf.byteLength / 1024).toFixed(1)}KB WebM artifact, /audit/stream NDJSON, SSRF guard, /webhooks/github CI_PULL_REQUEST trigger)`
     );
   } finally {
     workerServer.close();

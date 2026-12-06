@@ -317,3 +317,26 @@
 - `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed` via Playwright Test runner).
 - `node scripts/verify-mock-targets.mjs`: **7/7 checks passed** in headless Chromium.
 - `node scripts/verify-ui-e2e.mjs`: **Passed** in headless Chromium.
+
+---
+
+## Verification Bench Overhaul — Experience, Accessibility, Security & Reliability (2026-12-06)
+
+### 1. What's Done
+
+- [x] **Eliminated Generic AI Design & Fake Seed Telemetry:** Replaced violet/indigo gradient branding and fabricated `"Hours of Manual QA Saved"` ROI counters with the **Precision Verification Bench** identity across [`tailwind.config.js`](tailwind.config.js), [`src/index.css`](src/index.css), [`index.html`](index.html), [`useTheme.ts`](src/hooks/useTheme.ts) (Paper Light + Obsidian Graphite themes + `prefers-reduced-motion`), and [`MetricsBar.tsx`](src/components/MetricsBar.tsx) (actionable **Open Verified Blockers** triage jump card).
+- [x] **Zero-Blank-State Onboarding & Live Triage Flow:** Replaced pre-seeded synthetic runs in [`persistence.ts`](src/storage/persistence.ts) with an honest empty initial run list + [`OnboardingHero.tsx`](src/components/OnboardingHero.tsx) (paste any staging URL with worker preflight check, or trigger 1-click live interactive scenarios) + bidirectional IndexedDB artifact hydration (`loadTestRunsWithArtifacts`).
+- [x] **Editable & Verifiable Synthesizer Output:** Upgraded [`scriptSynthesizer.ts`](src/engine/scriptSynthesizer.ts), [`specVerifier.ts`](src/engine/specVerifier.ts), [`CodeModal.tsx`](src/components/CodeModal.tsx), and [`DefectEvidencePane.tsx`](src/components/DefectEvidencePane.tsx) with Edit mode, Undo stack, interactive Regenerate controls, verification/locator rationale, advisory Vision attribution, and **Verify Live** `@playwright/test` execution (`/api/verify-spec` & `/verify-spec`).
+- [x] **Streaming Progress, Command Palette & WCAG 2.2 AA:** Added NDJSON streaming (`POST /audit/stream` & `/api/audit/stream` + AbortController cancellation), [`CommandPalette.tsx`](src/components/CommandPalette.tsx) (`Cmd+K`/`Ctrl+K`), keyboard shortcuts (`J`/`K`, `[`/`]`), responsive mobile cards + keyboard-navigable rows in [`TestRunsQueue.tsx`](src/components/TestRunsQueue.tsx), full `Tab`/`Shift+Tab` modal focus trapping in [`useModalAccessibility.ts`](src/hooks/useModalAccessibility.ts), `aria-live="polite"` announcements in [`App.tsx`](src/App.tsx), and [`ErrorBoundary.tsx`](src/components/ErrorBoundary.tsx).
+- [x] **Security, Privacy & Observability Hardening:** Added [`urlSecurity.ts`](src/engine/urlSecurity.ts) (SSRF IP/hostname blocking on `/api/slack-notify` & `/slack-notify`, LLM prompt sanitization in [`visualDiff.ts`](src/engine/visualDiff.ts)), CSP lockdown in [`sandboxFrame.ts`](src/engine/sandboxFrame.ts), fail-closed production auth + sliding-window rate limits + concurrency bounds in [`worker/kmsVault.mjs`](worker/kmsVault.mjs) & [`worker/server.mjs`](worker/server.mjs), session-only default auth storage + data purge in [`supabaseClient.ts`](src/storage/supabaseClient.ts) & [`CloudSyncModal.tsx`](src/components/CloudSyncModal.tsx), and privacy-safe product telemetry in [`telemetryEvents.ts`](src/engine/telemetryEvents.ts).
+
+### 2. Verification Gate (Latest Run)
+
+- `npm run format:check`: **Passed** (`All matched files use Prettier code style!`).
+- `npm run lint`: **Passed** (`eslint .`, 0 errors/warnings).
+- `npm run build` & `npm run build:worker`: **Passed**.
+- `npm test`: **14 test files, 45 tests passed** (`vitest run`).
+- `node scripts/verify-worker-e2e.mjs`: **Passed** (`/health`, `/audit` + WebM artifact, `/audit/stream` NDJSON, SSRF HTTP 400 guard, HMAC `/webhooks/github`).
+- `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed` via `@playwright/test`).
+- `node scripts/verify-mock-targets.mjs`: **7/7 checks passed**.
+- `node scripts/verify-ui-e2e.mjs`: **Passed** (`0` boot console errors, `0` desktop `1366x900` & mobile `390x844` overflow, Light/Dark toggle, OnboardingHero -> 2/2 Replay Gate -> Editable `.spec.ts`).
