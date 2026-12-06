@@ -140,6 +140,60 @@ export function attachPageListeners(
   });
 }
 
+export async function resolvePlaywrightLocatorFromExpression(page: Page, expr: string) {
+  const testIdMatch = expr.match(/page\.getByTestId\('([^']+)'\)/);
+  if (testIdMatch) return page.getByTestId(testIdMatch[1]).first();
+
+  const labelMatch = expr.match(/page\.getByLabel\('([^']+)'\)/);
+  if (labelMatch) return page.getByLabel(labelMatch[1]).first();
+
+  const placeholderMatch = expr.match(/page\.getByPlaceholder\('([^']+)'\)/);
+  if (placeholderMatch) return page.getByPlaceholder(placeholderMatch[1]).first();
+
+  const textMatch = expr.match(/page\.getByText\('([^']+)'\)/);
+  if (textMatch) return page.getByText(textMatch[1]).first();
+
+  const idMatch = expr.match(/page\.locator\('#([^']+)'\)/);
+  if (idMatch) return page.locator(`#${idMatch[1]}`).first();
+
+  const roleMatch = expr.match(/page\.getByRole\('([^']+)'(?:,\s*\{\s*name:\s*'([^']+)'\s*\})?\)/);
+  if (roleMatch) {
+    const role = roleMatch[1] as Parameters<Page['getByRole']>[0];
+    return roleMatch[2]
+      ? page.getByRole(role, { name: roleMatch[2] }).first()
+      : page.getByRole(role).first();
+  }
+  return null;
+}
+
+export async function resolvePlaywrightLocatorWithHealing(page: Page, node: A11yNode) {
+  const candidates = [node.semanticLocator, ...(node.fallbackLocators ?? [])];
+  for (let i = 0; i < candidates.length; i += 1) {
+    const expr = candidates[i];
+    const loc = await resolvePlaywrightLocatorFromExpression(page, expr);
+    if (!loc) continue;
+    try {
+      const count = await loc.count();
+      if (count > 0) {
+        return {
+          locator: loc,
+          resolvedExpression: expr,
+          healedFromLocator: i > 0 ? node.semanticLocator : undefined,
+          healedToLocator: i > 0 ? expr : undefined,
+        };
+      }
+    } catch {
+      // Try next fallback candidate
+    }
+  }
+  return {
+    locator: await resolvePlaywrightLocator(page, node),
+    resolvedExpression: node.semanticLocator,
+    healedFromLocator: undefined,
+    healedToLocator: undefined,
+  };
+}
+
 export async function resolvePlaywrightLocator(page: Page, node: A11yNode) {
   if (
     (node.role === 'textbox' || node.role === 'searchbox' || node.role === 'combobox') &&

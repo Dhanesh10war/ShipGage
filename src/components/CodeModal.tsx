@@ -10,6 +10,7 @@ import {
   Play,
   RotateCcw,
   Sliders,
+  Sparkles,
   Undo2,
   X,
   XCircle,
@@ -211,7 +212,15 @@ export function CodeModal({
               <h2 id="code-modal-title" className="text-sm font-semibold text-forge-ink">
                 {script.fileName}
               </h2>
-              <p className="text-xs text-forge-muted">{script.scriptTitle}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-xs text-forge-muted">{script.scriptTitle}</p>
+                {(script.healedToLocator || defect?.healedToLocator) && (
+                  <span className="inline-flex items-center gap-1 rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                    <Sparkles className="h-3 w-3" />
+                    Selector Healed
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 

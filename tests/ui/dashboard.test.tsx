@@ -1,8 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from '../../src/App';
-import { saveTestRuns } from '../../src/storage/persistence';
-import type { TestRun } from '../../src/types';
+import { saveProjects, saveTestRuns } from '../../src/storage/persistence';
+import type { Project, TestRun } from '../../src/types';
 
 function seedWorkspaceWithRuns() {
   const now = new Date().toISOString();
@@ -252,5 +252,190 @@ describe('QAForge Verification Bench UI (Phases 3 & 4)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /Create Target Project/i }));
     expect(screen.getByDisplayValue(/Staging Portal/i)).toBeInTheDocument();
+  });
+
+  it('supports visual Diff slider, Fast Re-Verify Defect (<5s), and Selector Healed badge in CodeModal', async () => {
+    const now = new Date().toISOString();
+    const remoteProj: Project = {
+      id: 'proj-remote-healed',
+      name: 'Remote Checkout App',
+      baseUrl: 'https://checkout.qaforge.dev',
+      allowedDomains: ['checkout.qaforge.dev'],
+      destructiveActionsBlocked: true,
+      remoteWorkerUrl: 'https://worker.qaforge.dev',
+      createdAt: now,
+    };
+    const passingBaseline: TestRun = {
+      id: 'run-baseline-pass',
+      projectId: remoteProj.id,
+      projectName: remoteProj.name,
+      targetUrl: remoteProj.baseUrl,
+      triggerType: 'MANUAL',
+      status: 'PASSED',
+      executionMode: 'playwright-chromium',
+      pagesCrawledCount: 1,
+      actionsExecutedCount: 1,
+      defectsCount: 0,
+      intermittentWarningsCount: 0,
+      durationMs: 400,
+      crawlNodes: [],
+      steps: [
+        {
+          stepIndex: 1,
+          actionType: 'goto',
+          targetLocator: 'page.goto',
+          targetLabel: 'Checkout',
+          urlBefore: 'about:blank',
+          urlAfter: remoteProj.baseUrl,
+          domSummaryBefore: 'Blank',
+          domSummaryAfter: 'Checkout healthy',
+          snapshotAfter: {
+            stepIndex: 1,
+            title: 'Checkout Baseline',
+            url: remoteProj.baseUrl,
+            viewport: { width: 390, height: 844 },
+            domSignature: 'baseline',
+            domSummary: 'Checkout healthy',
+            htmlPreview: '<button>Complete Checkout</button>',
+            screenshotDataUrl: 'https://cdn.qaforge.dev/runs/baseline.png',
+            consoleEvents: [],
+            networkEvents: [],
+            capturedAt: now,
+          },
+          durationMs: 50,
+          timestamp: now,
+        },
+      ],
+      defects: [],
+      scripts: [],
+      logs: [],
+      startedAt: now,
+      completedAt: now,
+    };
+
+    const failedWithHealing: TestRun = {
+      id: 'run-healed-fail',
+      projectId: remoteProj.id,
+      projectName: remoteProj.name,
+      targetUrl: remoteProj.baseUrl,
+      triggerType: 'MANUAL',
+      status: 'FAILED',
+      executionMode: 'playwright-chromium',
+      pagesCrawledCount: 1,
+      actionsExecutedCount: 1,
+      defectsCount: 1,
+      intermittentWarningsCount: 0,
+      durationMs: 900,
+      crawlNodes: [],
+      steps: [],
+      defects: [
+        {
+          id: 'def-healed-1',
+          testRunId: 'run-healed-fail',
+          type: 'Network500',
+          prdType: 'NETWORK_FAILURE',
+          severity: 'CRITICAL',
+          verificationStatus: 'VERIFIED_DEFECT',
+          reproductionCount: 2,
+          reproducedSuccessfully: true,
+          errorMessage: 'HTTP 500 on POST /api/pay',
+          pageUrl: remoteProj.baseUrl,
+          failingLocator: "page.getByRole('button', { name: 'Complete Checkout' })",
+          fallbackLocators: ["page.getByTestId('pay-btn')"],
+          healedFromLocator: "page.getByRole('button', { name: 'Pay Now' })",
+          healedToLocator: "page.getByRole('button', { name: 'Complete Checkout' })",
+          reproductionSteps: [
+            {
+              stepIndex: 1,
+              actionType: 'click',
+              targetLocator: "page.getByRole('button', { name: 'Complete Checkout' })",
+              targetLabel: 'Complete Checkout',
+              urlBefore: remoteProj.baseUrl,
+              urlAfter: remoteProj.baseUrl,
+              domSummaryBefore: 'Ready',
+              domSummaryAfter: 'Failed',
+              snapshotAfter: {
+                stepIndex: 1,
+                title: 'Checkout After',
+                url: remoteProj.baseUrl,
+                viewport: { width: 390, height: 844 },
+                domSignature: 'after',
+                domSummary: 'Failed',
+                htmlPreview: '<button>Complete Checkout</button>',
+                screenshotDataUrl: 'https://cdn.qaforge.dev/runs/after.png',
+                consoleEvents: [],
+                networkEvents: [],
+                capturedAt: now,
+              },
+              durationMs: 120,
+              timestamp: now,
+            },
+          ],
+          snapshots: [],
+          createdAt: now,
+          scriptId: 'script-healed-1',
+        },
+      ],
+      scripts: [
+        {
+          id: 'script-healed-1',
+          defectId: 'def-healed-1',
+          scriptTitle: 'Regression: Checkout',
+          fileName: 'regression-healed.spec.ts',
+          codeContent: "import { test } from '@playwright/test';",
+          healedFromLocator: "page.getByRole('button', { name: 'Pay Now' })",
+          healedToLocator: "page.getByRole('button', { name: 'Complete Checkout' })",
+          createdAt: now,
+        },
+      ],
+      logs: [],
+      startedAt: now,
+      completedAt: now,
+    };
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input).includes('/replay-defect')) {
+        return new Response(
+          JSON.stringify({
+            reproduced: true,
+            durationMs: 142,
+            healedToLocator: "page.getByRole('button', { name: 'Complete Checkout' })",
+            message: 'Defect reproduced via remote fast replay.',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response(JSON.stringify({ ok: false }), { status: 404 });
+    });
+
+    try {
+      saveProjects([remoteProj]);
+      saveTestRuns([failedWithHealing, passingBaseline]);
+      render(<App />);
+
+      // Visual Diff slider mode against pinned passing baseline
+      const diffBtn = screen.getByRole('button', { name: /^diff$/i });
+      fireEvent.click(diffBtn);
+      const slider = screen.getByLabelText('Visual comparison slider');
+      fireEvent.change(slider, { target: { value: '75' } });
+      expect(screen.getByText(/Split 75%/i)).toBeInTheDocument();
+
+      // Self-healed badge & backup locators shown in DefectEvidencePane
+      expect(screen.getByText(/Selector Self-Healed:/i)).toBeInTheDocument();
+      expect(screen.getByText(/Backup Locators:/i)).toBeInTheDocument();
+
+      // Fast Re-Verify Defect (<5s) via remote worker /replay-defect
+      fireEvent.click(screen.getByRole('button', { name: /Re-Verify Defect/i }));
+      await waitFor(() => {
+        expect(screen.getByText(/Still Reproducing/i)).toBeInTheDocument();
+      });
+      expect(screen.getByText(/142ms/i)).toBeInTheDocument();
+
+      // Selector Healed badge inside CodeModal
+      fireEvent.click(screen.getByRole('button', { name: /Edit & Export \.spec\.ts/i }));
+      expect(screen.getByText('Selector Healed')).toBeInTheDocument();
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 });

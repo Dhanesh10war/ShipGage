@@ -177,6 +177,22 @@ export default function App() {
     [runs, selectedRunId]
   );
 
+  const baselineScreenshotUrl = useMemo(() => {
+    if (!selectedRun) return undefined;
+    const passingRuns = runs.filter(
+      (r) =>
+        r.projectId === selectedRun.projectId && r.status === 'PASSED' && r.id !== selectedRun.id
+    );
+    for (const r of passingRuns) {
+      for (const st of r.steps) {
+        if (st.snapshotAfter?.screenshotDataUrl) {
+          return st.snapshotAfter.screenshotDataUrl;
+        }
+      }
+    }
+    return undefined;
+  }, [runs, selectedRun]);
+
   const runningCount = runs.filter((r) => r.status === 'RUNNING').length;
 
   const handleSaveProject = (updated: Project) => {
@@ -604,6 +620,7 @@ export default function App() {
           run={selectedRun}
           project={projects.find((p) => p.id === selectedRun?.projectId) ?? selectedProject}
           playwrightBridgeAvailable={playwrightBridgeAvailable}
+          baselineScreenshotUrl={baselineScreenshotUrl}
           onOpenCodeModal={(script, defect) => setActiveCodePayload({ script, defect })}
           onOpenGitHubModal={(defect, script) => setActiveGitHubPayload({ defect, script })}
         />

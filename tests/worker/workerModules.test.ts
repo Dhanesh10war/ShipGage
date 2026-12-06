@@ -5,8 +5,11 @@ import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
   extractPullRequestAuditTarget,
+  formatPullRequestCommentMarkdown,
+  postPullRequestVerdictComment,
   verifyGitHubWebhookSignature,
 } from '../../worker/githubWebhook.mjs';
+import { createWorkerJobQueue } from '../../worker/jobQueue.mjs';
 import { isAuthorizedWorkerRequest, resolveWorkerSecretFromEnv } from '../../worker/kmsVault.mjs';
 import { runScheduledAudits } from '../../worker/scheduler.mjs';
 import { createWorkerServer } from '../../worker/server.mjs';
@@ -146,5 +149,83 @@ describe('QAForge Production Worker Modules', () => {
       server.close();
       fs.rmSync(tmpArtifacts, { recursive: true, force: true });
     }
+  });
+
+  it('queues bounded async jobs, streams live logs, and enforces monthly quotas', async () => {
+    const events: Array<{ type: string; line?: string; run?: unknown }> = [];
+    const queue = createWorkerJobQueue({
+      maxConcurrent: 1,
+      maxRetainedJobs: 20,
+      monthlyRunLimit: 1,
+      executeJobFn: async ({ onLog }) => {
+        onLog('Scanning page...');
+        return { id: 'run-q-1', status: 'PASSED', defectsCount: 0 };
+      },
+    });
+
+    const first = queue.enqueue({ project: { name: 'App' } });
+    expect(first.accepted).toBe(true);
+    if (!first.accepted) return;
+
+    queue.subscribe(first.jobId, (evt) => events.push(evt));
+    await new Promise((r) => setTimeout(r, 25));
+
+    const job = queue.getJob(first.jobId);
+    expect(job?.status).toBe('COMPLETED');
+    expect(job?.logs).toContain('Scanning page...');
+    expect(events.some((e) => e.type === 'result')).toBe(true);
+
+    const quotaExceeded = queue.enqueue({ project: { name: 'App 2' } });
+    expect(quotaExceeded.accepted).toBe(false);
+    expect(queue.getStats().totalRunsMetered).toBe(1);
+  });
+
+  it('formats PR markdown verdicts and posts comments via GitHub REST API', async () => {
+    const md = formatPullRequestCommentMarkdown({
+      targetUrl: 'https://preview.app.dev',
+      run: {
+        status: 'FAILED',
+        targetUrl: 'https://preview.app.dev',
+        pagesCrawledCount: 3,
+        actionsExecutedCount: 8,
+        durationMs: 2450,
+        intermittentWarningsCount: 1,
+        replayVideoUrl: 'https://cdn.qaforge.dev/replay.webm',
+        defects: [
+          {
+            type: 'Network500',
+            severity: 'CRITICAL',
+            verificationStatus: 'VERIFIED_DEFECT',
+            reproductionCount: 2,
+            errorMessage: 'HTTP 500 on POST /api/pay',
+            failingLocator: "page.getByRole('button', { name: 'Pay' })",
+          },
+        ],
+        scripts: [
+          {
+            fileName: 'regression-pay.spec.ts',
+            codeContent: "test('pay', async () => {});",
+          },
+        ],
+      },
+    });
+
+    expect(md).toContain('FAIL');
+    expect(md).toContain('https://preview.app.dev');
+    expect(md).toContain('regression-pay.spec.ts');
+
+    let capturedUrl = '';
+    const postRes = await postPullRequestVerdictComment({
+      repo: 'acme/checkout',
+      prNumber: 42,
+      token: 'ghp_test_token',
+      body: md,
+      fetchFn: async (url) => {
+        capturedUrl = String(url);
+        return new Response(JSON.stringify({ id: 9001 }), { status: 201 });
+      },
+    });
+    expect(postRes.posted).toBe(true);
+    expect(capturedUrl).toBe('https://api.github.com/repos/acme/checkout/issues/42/comments');
   });
 });

@@ -32,10 +32,12 @@ export interface RawDomA11yItem {
   id: string;
   role: A11yRole;
   name: string;
+  hasAccessibleName: boolean;
   tagName: string;
   inputType?: string;
   label?: string;
   placeholder?: string;
+  testId?: string;
   href?: string;
   value?: string;
   options?: string[];
@@ -131,8 +133,9 @@ export function buildSemanticLocator(params: {
   label?: string;
   placeholder?: string;
   id?: string;
+  testId?: string;
 }): string {
-  const { role, name, label, placeholder, id } = params;
+  const { role, name, label, placeholder, id, testId } = params;
   if ((role === 'textbox' || role === 'searchbox' || role === 'combobox') && label) {
     return `page.getByLabel('${escapeSingleQuotes(label)}')`;
   }
@@ -142,10 +145,51 @@ export function buildSemanticLocator(params: {
   if (name) {
     return `page.getByRole('${role}', { name: '${escapeSingleQuotes(name)}' })`;
   }
+  if (testId) {
+    return `page.getByTestId('${escapeSingleQuotes(testId)}')`;
+  }
   if (id) {
     return `page.locator('#${escapeSingleQuotes(id)}')`;
   }
   return `page.getByRole('${role}')`;
+}
+
+/**
+ * Generates ordered multi-candidate fallback locators for selector self-healing
+ * when the primary semantic locator shifts or breaks across builds.
+ */
+export function buildFallbackLocators(params: {
+  primaryLocator: string;
+  role: A11yRole;
+  name: string;
+  label?: string;
+  placeholder?: string;
+  id?: string;
+  testId?: string;
+  tagName: string;
+}): string[] {
+  const candidates: string[] = [];
+  if (params.testId) {
+    candidates.push(`page.getByTestId('${escapeSingleQuotes(params.testId)}')`);
+  }
+  if (params.label) {
+    candidates.push(`page.getByLabel('${escapeSingleQuotes(params.label)}')`);
+  }
+  if (params.placeholder) {
+    candidates.push(`page.getByPlaceholder('${escapeSingleQuotes(params.placeholder)}')`);
+  }
+  if (params.name) {
+    candidates.push(
+      `page.getByRole('${params.role}', { name: '${escapeSingleQuotes(params.name)}' })`
+    );
+    if (params.role === 'button' || params.role === 'link' || params.role === 'tab') {
+      candidates.push(`page.getByText('${escapeSingleQuotes(params.name)}')`);
+    }
+  }
+  if (params.id && !params.id.startsWith('a11y-') && !params.id.startsWith('pw-')) {
+    candidates.push(`page.locator('#${escapeSingleQuotes(params.id)}')`);
+  }
+  return Array.from(new Set(candidates)).filter((c) => c !== params.primaryLocator);
 }
 
 /**
@@ -250,10 +294,12 @@ export function collectDomA11ySnapshot(params: {
       id: el.getAttribute('id') || `a11y-${role}-${idx}`,
       role,
       name: name || el.getAttribute('id') || `${role}-${idx}`,
+      hasAccessibleName: Boolean(name),
       tagName: tag,
       inputType,
       label: ariaLabel || labelText,
       placeholder,
+      testId: el.getAttribute('data-testid')?.trim() || undefined,
       href: el.getAttribute('href') || undefined,
       value: (el as HTMLInputElement).value ?? el.getAttribute('value') ?? undefined,
       options,
@@ -325,21 +371,37 @@ export function normalizeRawA11yItems(
 
   return items.map((item) => {
     const isSyntheticId = item.id.startsWith('a11y-') || item.id.startsWith('pw-');
+    const cleanId = isSyntheticId ? undefined : item.id;
+    const semanticLocator = buildSemanticLocator({
+      role: item.role,
+      name: item.name,
+      label: item.label,
+      placeholder: item.placeholder,
+      id: cleanId,
+      testId: item.testId,
+    });
+    const fallbackLocators = buildFallbackLocators({
+      primaryLocator: semanticLocator,
+      role: item.role,
+      name: item.name,
+      label: item.label,
+      placeholder: item.placeholder,
+      id: cleanId,
+      testId: item.testId,
+      tagName: item.tagName,
+    });
     return {
       id: item.id,
       role: item.role,
       name: item.name,
-      semanticLocator: buildSemanticLocator({
-        role: item.role,
-        name: item.name,
-        label: item.label,
-        placeholder: item.placeholder,
-        id: isSyntheticId ? undefined : item.id,
-      }),
+      semanticLocator,
+      fallbackLocators,
+      hasAccessibleName: item.hasAccessibleName,
       tagName: item.tagName,
       inputType: item.inputType,
       label: item.label,
       placeholder: item.placeholder,
+      testId: item.testId,
       href: item.href,
       value: item.value,
       options: item.options,

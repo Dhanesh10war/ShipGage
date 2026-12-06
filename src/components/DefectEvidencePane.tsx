@@ -7,9 +7,14 @@ import {
   Eye,
   Github,
   MessageSquare,
+  RotateCw,
   Send,
   ShieldAlert,
+  Sparkles,
 } from 'lucide-react';
+import { replaySingleDefectInSandbox } from '../engine/browserRunner';
+import type { FastDefectReplayResult } from '../engine/playwrightRunner';
+import { replaySingleDefectRemotely } from '../engine/remoteWorkerClient';
 import { dispatchSlackAlert, formatSlackAlertText } from '../engine/slackNotifier';
 import { trackProductEvent } from '../engine/telemetryEvents';
 import type { DetectedDefect, PlaywrightScript, Project, TestRun } from '../types';
@@ -36,6 +41,58 @@ export function DefectEvidencePane({
   const [copiedSlack, setCopiedSlack] = useState(false);
   const [slackStatus, setSlackStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [sendingSlack, setSendingSlack] = useState(false);
+  const [replayingDefect, setReplayingDefect] = useState(false);
+  const [fastReplayState, setFastReplayState] = useState<{
+    defectId: string;
+    result: FastDefectReplayResult;
+  } | null>(null);
+
+  const visibleFastReplay =
+    activeDefect && fastReplayState?.defectId === activeDefect.id ? fastReplayState.result : null;
+
+  const handleFastReVerify = async () => {
+    if (!activeDefect) return;
+    setReplayingDefect(true);
+    setFastReplayState(null);
+    const targetProject: Project = project ?? {
+      id: run.projectId,
+      name: run.projectName,
+      baseUrl: run.targetUrl,
+      allowedDomains: [],
+      destructiveActionsBlocked: true,
+      createdAt: run.startedAt,
+    };
+    try {
+      const canRemote = playwrightBridgeAvailable || Boolean(targetProject.remoteWorkerUrl?.trim());
+      const res = canRemote
+        ? await replaySingleDefectRemotely({
+            project: targetProject,
+            defect: activeDefect,
+            playwrightBridgeAvailable,
+            remoteWorkerUrl: targetProject.remoteWorkerUrl,
+          })
+        : targetProject.mockTargetId
+          ? await replaySingleDefectInSandbox(targetProject, activeDefect)
+          : {
+              reproduced: activeDefect.verificationStatus === 'VERIFIED_DEFECT',
+              durationMs: 0,
+              message:
+                'Targeted live re-verify requires either a Remote Worker URL, the local Playwright bridge, or a sandbox mock target.',
+            };
+      setFastReplayState({ defectId: activeDefect.id, result: res });
+    } catch (err) {
+      setFastReplayState({
+        defectId: activeDefect.id,
+        result: {
+          reproduced: true,
+          durationMs: 0,
+          message: err instanceof Error ? err.message : 'Single-defect re-verify failed.',
+        },
+      });
+    } finally {
+      setReplayingDefect(false);
+    }
+  };
 
   const handleCopySlackAlert = async () => {
     if (!activeDefect) return;
@@ -150,6 +207,27 @@ export function DefectEvidencePane({
                 ? `Reproduced identically across ${activeDefect.reproductionCount} isolated browser contexts. Synthesized test targets semantic ARIA roles rather than CSS classes.`
                 : 'Occurred once during exploration and did not reproduce across isolated replays — suppressed from regression failures.'}
             </p>
+            {activeDefect.healedToLocator && activeDefect.healedFromLocator && (
+              <div className="mt-2 flex items-start gap-1.5 rounded border border-amber-500/30 bg-amber-500/10 p-2 text-amber-800 dark:text-amber-300">
+                <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>
+                  <strong>Selector Self-Healed:</strong> Switched from{' '}
+                  <code className="font-mono">{activeDefect.healedFromLocator}</code> to{' '}
+                  <code className="font-mono">{activeDefect.healedToLocator}</code>.
+                </span>
+              </div>
+            )}
+            {activeDefect.fallbackLocators && activeDefect.fallbackLocators.length > 0 && (
+              <p className="mt-1.5 text-[11px] text-forge-muted">
+                <strong>Backup Locators:</strong>{' '}
+                {activeDefect.fallbackLocators.slice(0, 3).map((loc, i) => (
+                  <code key={loc} className="mr-1.5 font-mono text-forge-ink">
+                    {loc}
+                    {i < Math.min(2, activeDefect.fallbackLocators!.length - 1) ? ',' : ''}
+                  </code>
+                ))}
+              </p>
+            )}
             {activeDefect.geminiVisionReport && (
               <div className="mt-2 flex items-start gap-1.5 rounded border border-sky-500/30 bg-sky-500/10 p-2 text-sky-700 dark:text-sky-300">
                 <Eye className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -195,6 +273,26 @@ export function DefectEvidencePane({
             </ol>
           </div>
 
+          {visibleFastReplay && (
+            <div
+              className={`rounded-md border px-3 py-2 text-xs ${
+                visibleFastReplay.reproduced
+                  ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                  : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+              }`}
+            >
+              <span className="font-semibold">
+                {visibleFastReplay.reproduced ? 'Still Reproducing' : 'Resolved'}
+              </span>{' '}
+              ({visibleFastReplay.durationMs}ms): {visibleFastReplay.message}
+              {visibleFastReplay.healedToLocator && (
+                <span className="ml-1 font-mono text-[11px]">
+                  (Healed locator: {visibleFastReplay.healedToLocator})
+                </span>
+              )}
+            </div>
+          )}
+
           {slackStatus && (
             <div
               className={`rounded-md border px-3 py-2 text-xs ${
@@ -208,6 +306,16 @@ export function DefectEvidencePane({
           )}
 
           <div className="flex flex-wrap gap-2 pt-1">
+            <button
+              type="button"
+              onClick={handleFastReVerify}
+              disabled={replayingDefect}
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-sky-500/40 bg-sky-500/15 px-3.5 text-xs font-semibold text-sky-700 transition hover:bg-sky-500/25 disabled:opacity-60 dark:text-sky-200"
+            >
+              <RotateCw className={`h-3.5 w-3.5 ${replayingDefect ? 'animate-spin' : ''}`} />
+              <span>{replayingDefect ? 'Re-Verifying...' : 'Re-Verify Defect (<5s)'}</span>
+            </button>
+
             {activeScript && (
               <button
                 type="button"

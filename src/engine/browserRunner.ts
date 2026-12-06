@@ -8,14 +8,16 @@ import type {
   TriggerType,
 } from '../types';
 import { getMockTargetById, getMockTargetByUrl } from '../data/mockTargets';
-import {
-  detectActiveSpinnerInDocument,
-  isUrlWithinDomainBounds,
-  parseA11yTree,
-} from './a11yParser';
+import { detectActiveSpinnerInDocument, parseA11yTree } from './a11yParser';
 import { parseStorageState } from './authInjector';
 import {
+  evaluateClickableActionCandidate,
+  selectClickableNodesForPage,
+  selectInputNodesForPage,
+} from './crawlPolicy';
+import {
   DEFAULT_DEAD_END_TIMEOUT_MS,
+  detectA11yViolations,
   detectConsoleDefects,
   detectDeadEndDefect,
   detectNetworkDefects,
@@ -117,6 +119,18 @@ async function runSandboxReplayGate(params: {
               snapshots: [],
             });
             return { reproduced: visualCheck.length > 0 };
+          }
+          if (targetCandidate.type === 'A11yViolation') {
+            const nodesAfter = parseA11yTree(replayFrame.doc);
+            return {
+              reproduced:
+                detectA11yViolations({
+                  nodes: nodesAfter,
+                  pageUrl: params.project.baseUrl,
+                  reproductionSteps: reproSteps,
+                  snapshots: [],
+                }).length > 0,
+            };
           }
 
           if (targetCandidate.signature.startsWith('DeadEnd:Spinner:')) {
@@ -239,13 +253,16 @@ export async function runBrowserSandboxAudit(
         documentScrollWidth: docScrollWidth,
         reproductionSteps: steps,
         snapshots: gotoStep.snapshotAfter ? [gotoStep.snapshotAfter] : [],
+      }),
+      ...detectA11yViolations({
+        nodes: initialNodes,
+        pageUrl: project.baseUrl,
+        reproductionSteps: steps,
+        snapshots: gotoStep.snapshotAfter ? [gotoStep.snapshotAfter] : [],
       })
     );
 
-    const inputNodes = initialNodes.filter(
-      (n) =>
-        (n.role === 'textbox' || n.role === 'searchbox' || n.role === 'combobox') && !n.disabled
-    );
+    const inputNodes = selectInputNodesForPage(initialNodes, 6);
     for (const inputNode of inputNodes) {
       const el = findElementForNode(frame.doc, inputNode);
       if (!el) continue;
@@ -264,6 +281,7 @@ export async function runBrowserSandboxAudit(
         stepIndex: steps.length + 1,
         actionType: inputNode.role === 'combobox' ? 'select' : 'fill',
         targetLocator: inputNode.semanticLocator,
+        fallbackLocators: inputNode.fallbackLocators,
         targetLabel: inputNode.name,
         inputValue: syntheticVal,
         urlBefore: project.baseUrl,
@@ -280,24 +298,20 @@ export async function runBrowserSandboxAudit(
       log(`Filled "${inputNode.name}" -> "${syntheticVal}"`);
     }
 
-    const actionNodes = initialNodes.filter(
-      (n) => (n.role === 'button' || n.role === 'link' || n.role === 'tab') && !n.disabled
-    );
+    const actionNodes = selectClickableNodesForPage(initialNodes, 12);
 
     for (const actionNode of actionNodes) {
       if (graph.hasExceededBudget()) {
         log('Hard crawl ceiling reached; stopping exploration.');
         break;
       }
-      if (actionNode.destructiveBlocked) {
-        log(`Safe-Action Boundary Gate blocked destructive element: "${actionNode.name}"`);
-        continue;
-      }
-      if (
-        actionNode.href &&
-        !isUrlWithinDomainBounds(actionNode.href, project.baseUrl, project.allowedDomains)
-      ) {
-        log(`Domain Whitelist blocked external link: ${actionNode.href}`);
+      const gate = evaluateClickableActionCandidate({
+        node: actionNode,
+        baseUrl: project.baseUrl,
+        allowedDomains: project.allowedDomains,
+      });
+      if (!gate.execute) {
+        if (gate.logMessage) log(gate.logMessage);
         continue;
       }
 
@@ -326,6 +340,7 @@ export async function runBrowserSandboxAudit(
         stepIndex: steps.length + 1,
         actionType: 'click',
         targetLocator: actionNode.semanticLocator,
+        fallbackLocators: actionNode.fallbackLocators,
         targetLabel: actionNode.name,
         urlBefore,
         urlAfter,
@@ -433,4 +448,82 @@ export async function runBrowserSandboxAudit(
     startedAt,
     completedAt: new Date().toISOString(),
   };
+}
+
+/**
+ * Re-verifies a single defect inside the browser sandbox (<1s) on built-in mock targets.
+ */
+export async function replaySingleDefectInSandbox(
+  project: Project,
+  defect: DetectedDefect
+): Promise<{ reproduced: boolean; durationMs: number; message: string }> {
+  const startedAt = Date.now();
+  const mockTarget = getMockTargetById(project.mockTargetId) || getMockTargetByUrl(project.baseUrl);
+  if (!mockTarget) {
+    throw new Error('Single-defect sandbox replay requires a mock target or live worker.');
+  }
+  const parsedAuth = parseStorageState(project.storageStateJson || '', project.baseUrl);
+  const frame = await mountIsolatedFrame(mockTarget.html, parsedAuth.storageState);
+  try {
+    const domBefore = hashDomText(frame.doc);
+    for (const st of defect.reproductionSteps) {
+      if (st.actionType === 'goto') continue;
+      const nodes = parseA11yTree(frame.doc, {
+        destructiveActionsBlocked: project.destructiveActionsBlocked,
+      });
+      const match = nodes.find((n) => n.semanticLocator === st.targetLocator);
+      if (!match) continue;
+      const el = findElementForNode(frame.doc, match);
+      if (!el) continue;
+      if (st.actionType === 'fill' || st.actionType === 'select') {
+        applySyntheticInputToElement(el, st.inputValue ?? '');
+        await waitMs(10);
+      } else if (st.actionType === 'click') {
+        (el as HTMLElement).click();
+        await waitMs(250);
+      }
+    }
+
+    let reproduced = false;
+    if (defect.type === 'Console') {
+      reproduced = frame.telemetry.consoleEvents.some((e) => e.level === 'error');
+    } else if (defect.type === 'Network500') {
+      reproduced = frame.telemetry.networkEvents.some((e) => e.status >= 400);
+    } else if (defect.type === 'VisualOverlap') {
+      reproduced =
+        detectVisualOverlaps({
+          nodes: parseA11yTree(frame.doc),
+          pageUrl: project.baseUrl,
+          viewport: { width: 390, height: 844 },
+          documentScrollWidth: frame.doc.documentElement?.scrollWidth ?? 390,
+          reproductionSteps: defect.reproductionSteps,
+          snapshots: [],
+        }).length > 0;
+    } else if (defect.type === 'A11yViolation') {
+      reproduced =
+        detectA11yViolations({
+          nodes: parseA11yTree(frame.doc),
+          pageUrl: project.baseUrl,
+          reproductionSteps: defect.reproductionSteps,
+          snapshots: [],
+        }).length > 0;
+    } else {
+      const domAfter = hashDomText(frame.doc);
+      reproduced =
+        detectActiveSpinnerInDocument(frame.doc) ||
+        (domBefore === domAfter &&
+          frame.telemetry.consoleEvents.length === 0 &&
+          frame.telemetry.networkEvents.length === 0);
+    }
+
+    return {
+      reproduced,
+      durationMs: Math.max(10, Date.now() - startedAt),
+      message: reproduced
+        ? `Defect still reproduces (${defect.type}) on isolated sandbox replay.`
+        : 'Resolved! Defect did not reproduce on isolated sandbox replay.',
+    };
+  } finally {
+    frame.cleanup();
+  }
 }

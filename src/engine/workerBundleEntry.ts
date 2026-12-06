@@ -1,4 +1,4 @@
-export { runPlaywrightAudit } from './playwrightRunner';
+export { runPlaywrightAudit, replaySingleDefect } from './playwrightRunner';
 export { decryptStorageStateWithEnvelope, resolveWorkerStorageState } from './authInjector';
 export { uploadRunArtifactsToR2, buildR2ConfigFromEnv } from './r2Storage';
 export {

@@ -2,7 +2,13 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { extractPullRequestAuditTarget, verifyGitHubWebhookSignature } from './githubWebhook.mjs';
+import {
+  extractPullRequestAuditTarget,
+  formatPullRequestCommentMarkdown,
+  postPullRequestVerdictComment,
+  verifyGitHubWebhookSignature,
+} from './githubWebhook.mjs';
+import { createWorkerJobQueue } from './jobQueue.mjs';
 import {
   checkRateLimitBucket,
   isAuthorizedWorkerRequest,
@@ -113,6 +119,7 @@ export async function createWorkerServer(options = {}) {
 
   const allowedCorsOrigin = env.QAFORGE_ALLOWED_ORIGIN?.trim() || '*';
   const maxConcurrentAudits = Math.max(1, Number(env.QAFORGE_MAX_CONCURRENCY || 2));
+  const monthlyRunLimit = Math.max(0, Number(env.QAFORGE_MONTHLY_RUN_LIMIT || 0));
   const rateBuckets = new Map();
   let activeAudits = 0;
 
@@ -128,6 +135,21 @@ export async function createWorkerServer(options = {}) {
     }
     return persistLocalArtifacts(run, artifactDir, hostOrigin);
   };
+
+  const jobQueue = createWorkerJobQueue({
+    maxConcurrent: maxConcurrentAudits,
+    monthlyRunLimit,
+    executeJobFn: async ({ project, options: jobOpts, onLog }) => {
+      const workerSecret = resolveWorkerSecretFromEnv(env, jobOpts.workerSecret);
+      const run = await engine.runPlaywrightAudit(project, {
+        ...jobOpts,
+        workerSecret,
+        geminiApiKey: env.GEMINI_API_KEY,
+        onLog,
+      });
+      return persistArtifacts(run, jobOpts.hostOrigin || 'http://127.0.0.1');
+    },
+  });
 
   const server = http.createServer(async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', allowedCorsOrigin);
@@ -155,6 +177,7 @@ export async function createWorkerServer(options = {}) {
           version: '1.0.0',
           activeAudits,
           maxConcurrentAudits,
+          queueStats: jobQueue.getStats(),
           r2Configured: Boolean(engine.buildR2ConfigFromEnv(env)),
           geminiVisionConfigured: Boolean(env.GEMINI_API_KEY),
         });
@@ -231,7 +254,23 @@ export async function createWorkerServer(options = {}) {
             geminiApiKey: env.GEMINI_API_KEY,
           });
           run = await persistArtifacts(run, origin);
-          sendJson(res, 200, run);
+
+          let prCommentPosted = false;
+          if (target.repoFullName && target.prNumber && env.GITHUB_TOKEN) {
+            const commentBody = formatPullRequestCommentMarkdown({
+              run,
+              targetUrl: target.project.baseUrl,
+            });
+            const commentRes = await postPullRequestVerdictComment({
+              repo: target.repoFullName,
+              prNumber: target.prNumber,
+              token: env.GITHUB_TOKEN,
+              body: commentBody,
+            });
+            prCommentPosted = commentRes.posted;
+          }
+
+          sendJson(res, 200, { ...run, prCommentPosted });
         } finally {
           activeAudits = Math.max(0, activeAudits - 1);
         }
@@ -240,6 +279,70 @@ export async function createWorkerServer(options = {}) {
 
       if (!isAuthorizedWorkerRequest(req.headers, env)) {
         sendJson(res, 401, { error: 'Unauthorized worker request' });
+        return;
+      }
+
+      // Async Durable-Style Job Queue routes (/jobs, /jobs/:id, /jobs/:id/stream)
+      if (req.method === 'POST' && reqUrl.pathname === '/jobs') {
+        const rawBody = await readRawBody(req);
+        const payload = JSON.parse(rawBody.toString('utf8') || '{}');
+        if (!payload.project || !payload.project.baseUrl) {
+          sendJson(res, 400, { error: 'Missing project.baseUrl' });
+          return;
+        }
+        const enqueued = jobQueue.enqueue({
+          project: payload.project,
+          options: {
+            ...(payload.options || {}),
+            workerSecret: payload.workerSecret,
+            hostOrigin: origin,
+          },
+        });
+        if (!enqueued.accepted) {
+          sendJson(res, 429, { error: enqueued.reason });
+          return;
+        }
+        sendJson(res, 202, {
+          jobId: enqueued.jobId,
+          status: enqueued.status,
+          pollUrl: `${origin}/jobs/${enqueued.jobId}`,
+          streamUrl: `${origin}/jobs/${enqueued.jobId}/stream`,
+        });
+        return;
+      }
+
+      if (req.method === 'GET' && reqUrl.pathname.startsWith('/jobs/')) {
+        const subPath = reqUrl.pathname.replace(/^\/jobs\//, '');
+        if (subPath.endsWith('/stream')) {
+          const jobId = decodeURIComponent(subPath.replace(/\/stream$/, ''));
+          const job = jobQueue.getJob(jobId);
+          if (!job) {
+            sendJson(res, 404, { error: 'Job not found' });
+            return;
+          }
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-cache');
+
+          const unsubscribe = jobQueue.subscribe(jobId, (evt) => {
+            if (!res.writableEnded) {
+              res.write(`${JSON.stringify(evt)}\n`);
+            }
+            if ((evt.type === 'result' || evt.type === 'error') && !res.writableEnded) {
+              res.end();
+            }
+          });
+          req.on('close', () => unsubscribe?.());
+          return;
+        }
+
+        const jobId = decodeURIComponent(subPath);
+        const job = jobQueue.getJob(jobId);
+        if (!job) {
+          sendJson(res, 404, { error: 'Job not found' });
+          return;
+        }
+        sendJson(res, 200, job);
         return;
       }
 
@@ -315,6 +418,21 @@ export async function createWorkerServer(options = {}) {
         } finally {
           activeAudits = Math.max(0, activeAudits - 1);
         }
+        return;
+      }
+
+      if (req.method === 'POST' && reqUrl.pathname === '/replay-defect') {
+        const rawBody = await readRawBody(req);
+        const { project, defect, workerSecret } = JSON.parse(rawBody.toString('utf8') || '{}');
+        if (!project?.baseUrl || !defect) {
+          sendJson(res, 400, { error: 'Missing project or defect payload' });
+          return;
+        }
+        const effectiveSecret = resolveWorkerSecretFromEnv(env, workerSecret);
+        const replayRes = await engine.replaySingleDefect(project, defect, {
+          workerSecret: effectiveSecret,
+        });
+        sendJson(res, 200, replayRes);
         return;
       }
 

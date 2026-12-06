@@ -7,6 +7,7 @@ interface DefectInspectorProps {
   run: TestRun | null;
   project?: Project;
   playwrightBridgeAvailable?: boolean;
+  baselineScreenshotUrl?: string;
   onOpenCodeModal: (script: PlaywrightScript, defect: DetectedDefect | null) => void;
   onOpenGitHubModal: (defect: DetectedDefect, script?: PlaywrightScript) => void;
 }
@@ -15,6 +16,7 @@ export function DefectInspector({
   run,
   project,
   playwrightBridgeAvailable = false,
+  baselineScreenshotUrl,
   onOpenCodeModal,
   onOpenGitHubModal,
 }: DefectInspectorProps) {
@@ -141,6 +143,7 @@ export function DefectInspector({
           runStatus={run.status}
           logs={run.logs}
           replayVideoUrl={run.replayVideoUrl}
+          baselineScreenshotUrl={baselineScreenshotUrl}
           onSelectStep={(idx) => {
             setIsPlaying(false);
             setStepCursor(idx);

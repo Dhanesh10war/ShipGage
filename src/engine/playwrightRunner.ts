@@ -17,8 +17,15 @@ import type {
 import { isUrlWithinDomainBounds } from './a11yParser';
 import { parseStorageState, resolveWorkerStorageState } from './authInjector';
 import {
+  evaluateClickableActionCandidate,
+  normalizeCrawlUrl,
+  selectClickableNodesForPage,
+  selectInputNodesForPage,
+} from './crawlPolicy';
+import {
   DEFAULT_DEAD_END_TIMEOUT_MS,
   DEFAULT_NETWORK_IDLE_DEBOUNCE_MS,
+  detectA11yViolations,
   detectConsoleDefects,
   detectDeadEndDefect,
   detectNetworkDefects,
@@ -35,9 +42,12 @@ import {
   extractPageA11yNodes,
   resolveChromiumExecutable,
   resolvePlaywrightLocator,
+  resolvePlaywrightLocatorWithHealing,
   waitForDomMutationStability,
 } from './telemetryCollector';
 import { analyzeScreenshotWithGeminiVision } from './visualDiff';
+
+export { normalizeCrawlUrl };
 
 export const DEFAULT_DESKTOP_VIEWPORT = { width: 1366, height: 900 };
 export const DEFAULT_MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -68,23 +78,6 @@ interface BfsQueueEntry {
   parentStateHash?: string;
   viaLocator?: string;
   viaLabel?: string;
-}
-
-export function normalizeCrawlUrl(rawHref: string, currentUrl: string): string | null {
-  if (!rawHref || rawHref.startsWith('javascript:') || rawHref.startsWith('mailto:')) {
-    return null;
-  }
-  try {
-    const resolved = new URL(rawHref, currentUrl);
-    if (resolved.protocol !== 'http:' && resolved.protocol !== 'https:') {
-      return null;
-    }
-    resolved.hash = '';
-    const str = resolved.toString();
-    return resolved.pathname.length > 1 && str.endsWith('/') ? str.slice(0, -1) : str;
-  } catch {
-    return null;
-  }
 }
 
 async function runResponsiveSweep(params: {
@@ -238,8 +231,25 @@ async function runPlaywrightReplayGate(params: {
               params.project.destructiveActionsBlocked
             );
             const match = stateNow.nodes.find((n) => n.semanticLocator === st.targetLocator);
-            if (!match) continue;
-            const loc = await resolvePlaywrightLocator(replayPage, match);
+            const fallbackNode =
+              match ??
+              ({
+                id: 'replay-fallback',
+                role: 'button',
+                name: st.targetLabel,
+                semanticLocator: st.targetLocator,
+                fallbackLocators: st.fallbackLocators,
+                tagName: 'button',
+                disabled: false,
+                destructiveBlocked: false,
+                boundingBox: { x: 0, y: 0, width: 0, height: 0 },
+              } as const);
+            const resolved = await resolvePlaywrightLocatorWithHealing(replayPage, fallbackNode);
+            const loc = resolved.locator;
+            if (resolved.healedToLocator && !targetCandidate.healedToLocator) {
+              targetCandidate.healedFromLocator = resolved.healedFromLocator;
+              targetCandidate.healedToLocator = resolved.healedToLocator;
+            }
             if (st.actionType === 'fill') {
               await loc.fill(st.inputValue ?? '', { timeout: 2500 }).catch(() => {});
             } else if (st.actionType === 'select') {
@@ -270,6 +280,19 @@ async function runPlaywrightReplayGate(params: {
               snapshots: [],
             });
             return { reproduced: vis.length > 0 };
+          }
+          if (targetCandidate.type === 'A11yViolation') {
+            const after = await extractPageA11yNodes(
+              replayPage,
+              params.project.destructiveActionsBlocked
+            );
+            const a11yIssues = detectA11yViolations({
+              nodes: after.nodes,
+              pageUrl: replayPage.url(),
+              reproductionSteps: reproSteps,
+              snapshots: [],
+            });
+            return { reproduced: a11yIssues.length > 0 };
           }
 
           const afterDeadEnd = await extractPageA11yNodes(
@@ -478,6 +501,12 @@ export async function runPlaywrightAudit(
           documentScrollWidth: pageState.scrollWidth,
           reproductionSteps: [...pageTrailSteps],
           snapshots: [gotoSnap],
+        }),
+        ...detectA11yViolations({
+          nodes: pageState.nodes,
+          pageUrl: landedUrl,
+          reproductionSteps: [...pageTrailSteps],
+          snapshots: [gotoSnap],
         })
       );
 
@@ -501,12 +530,7 @@ export async function runPlaywrightAudit(
         }
       }
 
-      const inputs = pageState.nodes
-        .filter(
-          (n) =>
-            (n.role === 'textbox' || n.role === 'searchbox' || n.role === 'combobox') && !n.disabled
-        )
-        .slice(0, 6);
+      const inputs = selectInputNodesForPage(pageState.nodes, 6);
 
       for (const inputNode of inputs) {
         const locator = await resolvePlaywrightLocator(page, inputNode);
@@ -521,6 +545,7 @@ export async function runPlaywrightAudit(
             stepIndex: steps.length + 1,
             actionType: inputNode.role === 'combobox' ? 'select' : 'fill',
             targetLocator: inputNode.semanticLocator,
+            fallbackLocators: inputNode.fallbackLocators,
             targetLabel: inputNode.name,
             inputValue: val,
             urlBefore: landedUrl,
@@ -538,37 +563,21 @@ export async function runPlaywrightAudit(
         }
       }
 
-      const clickables = pageState.nodes
-        .filter(
-          (n) => (n.role === 'button' || n.role === 'tab' || n.role === 'link') && !n.disabled
-        )
-        .slice(0, maxActions);
+      const clickables = selectClickableNodesForPage(pageState.nodes, maxActions);
 
       for (const actionNode of clickables) {
         if (graph.hasExceededBudget()) break;
-        if (actionNode.destructiveBlocked) {
-          log(`Blocked destructive element: "${actionNode.name}"`);
+        const gate = evaluateClickableActionCandidate({
+          node: actionNode,
+          baseUrl: project.baseUrl,
+          allowedDomains: project.allowedDomains,
+          landedUrl,
+          queuedUrls,
+          clickedGlobalNavLocators,
+        });
+        if (!gate.execute) {
+          if (gate.logMessage) log(gate.logMessage);
           continue;
-        }
-        if (
-          actionNode.href &&
-          !isUrlWithinDomainBounds(actionNode.href, project.baseUrl, project.allowedDomains)
-        ) {
-          log(`Blocked out-of-bounds link: ${actionNode.href}`);
-          continue;
-        }
-        if (actionNode.role === 'link' && actionNode.href && !actionNode.href.startsWith('#')) {
-          const resolvedLink = normalizeCrawlUrl(actionNode.href, landedUrl);
-          if (resolvedLink && resolvedLink !== landedUrl && queuedUrls.has(resolvedLink)) {
-            continue;
-          }
-        }
-        if (actionNode.inGlobalNav && clickedGlobalNavLocators.has(actionNode.semanticLocator)) {
-          log(`Deduplicated shared global nav control: ${actionNode.semanticLocator}`);
-          continue;
-        }
-        if (actionNode.inGlobalNav) {
-          clickedGlobalNavLocators.add(actionNode.semanticLocator);
         }
 
         const activeNormalized = normalizeCrawlUrl(page.url(), landedUrl);
@@ -577,7 +586,8 @@ export async function runPlaywrightAudit(
           await page.waitForTimeout(250);
         }
 
-        const locator = await resolvePlaywrightLocator(page, actionNode);
+        const resolvedClick = await resolvePlaywrightLocatorWithHealing(page, actionNode);
+        const locator = resolvedClick.locator;
         const beforeState = await extractPageA11yNodes(page, project.destructiveActionsBlocked);
         const urlBefore = page.url();
         const consoleBefore = consoleEvents.length;
@@ -625,7 +635,8 @@ export async function runPlaywrightAudit(
         const clickStep: ActionStep = {
           stepIndex: steps.length + 1,
           actionType: 'click',
-          targetLocator: actionNode.semanticLocator,
+          targetLocator: resolvedClick.resolvedExpression,
+          fallbackLocators: actionNode.fallbackLocators,
           targetLabel: actionNode.name,
           urlBefore,
           urlAfter,
@@ -679,7 +690,7 @@ export async function runPlaywrightAudit(
         if (deadEnd) candidateDefects.push(deadEnd);
 
         if (
-          fullDocLoaded &&
+          (fullDocLoaded || normalizedAfter !== landedUrl) &&
           graph.canVisitDepth(entry.depth + 1) &&
           normalizedAfter !== landedUrl &&
           isUrlWithinDomainBounds(normalizedAfter, project.baseUrl, project.allowedDomains) &&
@@ -799,5 +810,145 @@ export async function runPlaywrightAudit(
     if (videoTempDir) {
       fs.rmSync(videoTempDir, { recursive: true, force: true });
     }
+  }
+}
+
+export interface FastDefectReplayResult {
+  reproduced: boolean;
+  durationMs: number;
+  message: string;
+  healedFromLocator?: string;
+  healedToLocator?: string;
+}
+
+/**
+ * Replays ONLY a single verified defect's reproduction steps in an isolated Chromium context (<5s)
+ * so developers can re-verify whether a bug fix resolved the regression without a full BFS crawl.
+ */
+export async function replaySingleDefect(
+  project: Project,
+  defect: DetectedDefect,
+  options: { workerSecret?: string } = {}
+): Promise<FastDefectReplayResult> {
+  const startedAt = Date.now();
+  const resolvedStorageJson = await resolveWorkerStorageState(
+    project,
+    options.workerSecret ?? process.env.QAFORGE_VAULT_SECRET
+  );
+  const parsedAuth = parseStorageState(resolvedStorageJson || '', project.baseUrl);
+  const storageStateOption =
+    parsedAuth.cookieCount > 0 || parsedAuth.localStorageKeyCount > 0
+      ? parsedAuth.storageState
+      : undefined;
+
+  const executablePath = resolveChromiumExecutable();
+  const browser = await chromium.launch({
+    headless: true,
+    ...(executablePath ? { executablePath } : { channel: 'chromium' }),
+  });
+
+  const viewport = defect.visualEvidence?.viewport ?? DEFAULT_DESKTOP_VIEWPORT;
+  const ctx = await browser.newContext({
+    viewport,
+    storageState: storageStateOption,
+  });
+  const page = await ctx.newPage();
+  const rConsole: ConsoleEvent[] = [];
+  const rNetwork: NetworkEvent[] = [];
+  attachPageListeners(page, rConsole, rNetwork);
+
+  let healedFromLocator: string | undefined;
+  let healedToLocator: string | undefined;
+
+  try {
+    const firstGoto = defect.reproductionSteps.find((s) => s.actionType === 'goto');
+    await page.goto(firstGoto?.urlAfter || defect.pageUrl || project.baseUrl, {
+      waitUntil: 'domcontentloaded',
+      timeout: 15_000,
+    });
+    await page.waitForTimeout(250);
+
+    for (const st of defect.reproductionSteps) {
+      if (st.actionType === 'goto') {
+        const curr = normalizeCrawlUrl(page.url(), project.baseUrl);
+        const dest = normalizeCrawlUrl(st.urlAfter, project.baseUrl);
+        if (dest && curr !== dest) {
+          await page.goto(st.urlAfter, { waitUntil: 'domcontentloaded', timeout: 15_000 });
+          await page.waitForTimeout(200);
+        }
+        continue;
+      }
+      const stateNow = await extractPageA11yNodes(page, project.destructiveActionsBlocked);
+      const match = stateNow.nodes.find((n) => n.semanticLocator === st.targetLocator);
+      const targetNode =
+        match ??
+        ({
+          id: 'single-replay',
+          role: 'button',
+          name: st.targetLabel,
+          semanticLocator: st.targetLocator,
+          fallbackLocators: st.fallbackLocators ?? defect.fallbackLocators,
+          tagName: 'button',
+          disabled: false,
+          destructiveBlocked: false,
+          boundingBox: { x: 0, y: 0, width: 0, height: 0 },
+        } as const);
+      const resolved = await resolvePlaywrightLocatorWithHealing(page, targetNode);
+      if (resolved.healedToLocator) {
+        healedFromLocator = resolved.healedFromLocator;
+        healedToLocator = resolved.healedToLocator;
+      }
+      if (st.actionType === 'fill') {
+        await resolved.locator.fill(st.inputValue ?? '', { timeout: 2500 }).catch(() => {});
+      } else if (st.actionType === 'select') {
+        await resolved.locator.selectOption(st.inputValue ?? '', { timeout: 2500 }).catch(() => {});
+      } else if (st.actionType === 'click') {
+        await resolved.locator.click({ timeout: 2500 }).catch(() => {});
+        await waitForDomMutationStability(page, 300, 700);
+      }
+    }
+
+    let reproduced = false;
+    if (defect.type === 'Console') {
+      reproduced = rConsole.some((e) => e.level === 'error');
+    } else if (defect.type === 'Network500') {
+      reproduced = rNetwork.some((e) => e.status >= 400);
+    } else if (defect.type === 'VisualOverlap') {
+      const after = await extractPageA11yNodes(page, project.destructiveActionsBlocked);
+      const vis = detectVisualOverlaps({
+        nodes: after.nodes,
+        pageUrl: page.url(),
+        viewport,
+        documentScrollWidth: after.scrollWidth,
+        reproductionSteps: defect.reproductionSteps,
+        snapshots: [],
+      });
+      reproduced = vis.length > 0;
+    } else if (defect.type === 'A11yViolation') {
+      const after = await extractPageA11yNodes(page, project.destructiveActionsBlocked);
+      reproduced =
+        detectA11yViolations({
+          nodes: after.nodes,
+          pageUrl: page.url(),
+          reproductionSteps: defect.reproductionSteps,
+          snapshots: [],
+        }).length > 0;
+    } else {
+      const after = await extractPageA11yNodes(page, project.destructiveActionsBlocked);
+      reproduced = after.hasActiveSpinner || (rConsole.length === 0 && rNetwork.length === 0);
+    }
+
+    return {
+      reproduced,
+      durationMs: Date.now() - startedAt,
+      message: reproduced
+        ? `Defect still reproduces (${defect.type}) during targeted replay.`
+        : `Resolved! Defect no longer triggers on targeted replay.`,
+      healedFromLocator,
+      healedToLocator,
+    };
+  } finally {
+    await ctx.close().catch(() => {});
+    await browser.close().catch(() => {});
   }
 }

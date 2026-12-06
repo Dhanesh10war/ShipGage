@@ -158,8 +158,75 @@ async function main() {
       );
     }
 
+    // 5. Async queued job lifecycle: POST /jobs -> GET /jobs/:id/stream -> GET /jobs/:id
+    const jobRes = await fetch(`${workerBase}/jobs`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer worker-e2e-secret',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        project: {
+          id: 'proj-job-e2e',
+          name: 'Async Job Checkout',
+          baseUrl: `http://127.0.0.1:${targetPort}/`,
+          allowedDomains: ['127.0.0.1'],
+          destructiveActionsBlocked: true,
+          createdAt: new Date().toISOString(),
+        },
+        options: { maxPages: 1, maxActionsPerPage: 2, recordVideo: false },
+      }),
+    });
+    if (jobRes.status !== 202) {
+      throw new Error(`Expected POST /jobs to return HTTP 202, got ${jobRes.status}`);
+    }
+    const { jobId } = await jobRes.json();
+    const jobStreamRes = await fetch(`${workerBase}/jobs/${encodeURIComponent(jobId)}/stream`, {
+      headers: { Authorization: 'Bearer worker-e2e-secret' },
+    });
+    const jobStreamNdjson = await jobStreamRes.text();
+    if (!jobStreamNdjson.includes('"type":"result"')) {
+      throw new Error(`Expected job stream result event, got: ${jobStreamNdjson}`);
+    }
+    const jobStatusRes = await fetch(`${workerBase}/jobs/${encodeURIComponent(jobId)}`, {
+      headers: { Authorization: 'Bearer worker-e2e-secret' },
+    });
+    const jobSnapshot = await jobStatusRes.json();
+    if (jobSnapshot.status !== 'COMPLETED' || !jobSnapshot.run) {
+      throw new Error(`Expected completed job snapshot, got status=${jobSnapshot.status}`);
+    }
+
+    // 6. Fast targeted single-defect re-verify: POST /replay-defect
+    const replayRes = await fetch(`${workerBase}/replay-defect`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer worker-e2e-secret',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        project: {
+          id: 'proj-worker-e2e',
+          name: 'E2E Broken Checkout',
+          baseUrl: `http://127.0.0.1:${targetPort}/`,
+          allowedDomains: ['127.0.0.1'],
+          destructiveActionsBlocked: true,
+          createdAt: new Date().toISOString(),
+        },
+        defect: run.defects[0],
+      }),
+    });
+    if (replayRes.status !== 200) {
+      throw new Error(`Expected POST /replay-defect 200, got ${replayRes.status}`);
+    }
+    const replayJson = await replayRes.json();
+    if (!replayJson.reproduced) {
+      throw new Error(
+        `Expected /replay-defect to reproduce broken checkout defect, got ${JSON.stringify(replayJson)}`
+      );
+    }
+
     console.log(
-      `[PASS] Standalone Worker E2E verified (/health, /audit -> ${run.defectsCount} defect(s) + ${(videoBuf.byteLength / 1024).toFixed(1)}KB WebM artifact, /audit/stream NDJSON, SSRF guard, /webhooks/github CI_PULL_REQUEST trigger)`
+      `[PASS] Standalone Worker E2E verified (/health, /audit -> ${run.defectsCount} defect(s) + ${(videoBuf.byteLength / 1024).toFixed(1)}KB WebM artifact, /audit/stream NDJSON, POST /jobs -> stream, POST /replay-defect, SSRF guard, /webhooks/github CI_PULL_REQUEST trigger)`
     );
   } finally {
     workerServer.close();

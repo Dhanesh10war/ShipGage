@@ -100,6 +100,32 @@ function qaforgeLocalBridgePlugin(): Plugin {
         });
       });
 
+      server.middlewares.use('/api/replay-defect', async (req, res, next) => {
+        if (req.method !== 'POST') return next();
+        let body = '';
+        req.on('data', (chunk) => {
+          body += String(chunk);
+        });
+        req.on('end', async () => {
+          try {
+            const payload = JSON.parse(body || '{}');
+            if (!payload.project?.baseUrl || !payload.defect) {
+              res.statusCode = 400;
+              res.end('Missing project or defect payload');
+              return;
+            }
+            const mod = await server.ssrLoadModule('/src/engine/playwrightRunner.ts');
+            const result = await mod.replaySingleDefect(payload.project, payload.defect);
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify(result));
+          } catch (err) {
+            res.statusCode = 500;
+            res.setHeader('Content-Type', 'text/plain');
+            res.end(err instanceof Error ? err.message : String(err));
+          }
+        });
+      });
+
       server.middlewares.use('/api/slack-notify', async (req, res, next) => {
         if (req.method !== 'POST') return next();
         let body = '';

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { detectActiveSpinnerInDocument } from '../../src/engine/a11yParser';
+import { buildFallbackLocators, detectActiveSpinnerInDocument } from '../../src/engine/a11yParser';
+import { evaluateClickableActionCandidate, normalizeCrawlUrl } from '../../src/engine/crawlPolicy';
 import {
+  detectA11yViolations,
   detectConsoleDefects,
   detectDeadEndDefect,
   detectNetworkDefects,
@@ -215,5 +217,87 @@ describe('Multi-Vector Defect Detector & Replay Gate (Days 4 & 5)', () => {
     });
     expect(flaky.verificationStatus).toBe('INTERMITTENT_WARNING');
     expect(flaky.reproducedSuccessfully).toBe(false);
+  });
+
+  it('Vector 5: detects unlabeled interactive controls via detectA11yViolations', () => {
+    const unlabeledInput: A11yNode = {
+      id: 'search-input',
+      role: 'textbox',
+      name: 'textbox',
+      hasAccessibleName: false,
+      semanticLocator: "page.locator('input')",
+      tagName: 'input',
+      disabled: false,
+      destructiveBlocked: false,
+      boundingBox: { x: 10, y: 10, width: 180, height: 32 },
+    };
+
+    const defects = detectA11yViolations({
+      nodes: [unlabeledInput],
+      pageUrl: 'https://staging.app.com',
+      reproductionSteps: sampleSteps,
+      snapshots: [],
+    });
+    expect(defects).toHaveLength(1);
+    expect(defects[0].type).toBe('A11yViolation');
+    expect(defects[0].severity).toBe('MEDIUM');
+
+    const labeledInput: A11yNode = { ...unlabeledInput, hasAccessibleName: true, name: 'Email' };
+    expect(
+      detectA11yViolations({
+        nodes: [labeledInput],
+        pageUrl: 'https://staging.app.com',
+        reproductionSteps: sampleSteps,
+        snapshots: [],
+      })
+    ).toEqual([]);
+  });
+
+  it('generates prioritized fallback locators and enforces shared crawlPolicy guards', () => {
+    const fallbacks = buildFallbackLocators({
+      primaryLocator: "page.getByRole('button', { name: 'Pay Now' })",
+      role: 'button',
+      name: 'Pay Now',
+      testId: 'checkout-submit',
+      id: 'pay-btn',
+      tagName: 'button',
+    });
+    expect(fallbacks).toContain("page.getByTestId('checkout-submit')");
+    expect(fallbacks).toContain("page.locator('#pay-btn')");
+    expect(fallbacks).not.toContain("page.getByRole('button', { name: 'Pay Now' })");
+
+    expect(normalizeCrawlUrl('/pricing/#plans', 'https://app.test/home')).toBe(
+      'https://app.test/pricing'
+    );
+
+    const clickedNav = new Set<string>();
+    const navNode: A11yNode = {
+      id: 'nav-pricing',
+      role: 'link',
+      name: 'Pricing',
+      semanticLocator: "page.getByRole('link', { name: 'Pricing' })",
+      href: '/pricing',
+      tagName: 'a',
+      disabled: false,
+      inGlobalNav: true,
+      destructiveBlocked: false,
+      boundingBox: { x: 10, y: 10, width: 80, height: 24 },
+    };
+    expect(
+      evaluateClickableActionCandidate({
+        node: navNode,
+        baseUrl: 'https://app.test',
+        allowedDomains: ['app.test'],
+        clickedGlobalNavLocators: clickedNav,
+      })
+    ).toEqual({ execute: true });
+    expect(
+      evaluateClickableActionCandidate({
+        node: navNode,
+        baseUrl: 'https://app.test',
+        allowedDomains: ['app.test'],
+        clickedGlobalNavLocators: clickedNav,
+      }).execute
+    ).toBe(false);
   });
 });

@@ -340,3 +340,29 @@
 - `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed` via `@playwright/test`).
 - `node scripts/verify-mock-targets.mjs`: **7/7 checks passed**.
 - `node scripts/verify-ui-e2e.mjs`: **Passed** (`0` boot console errors, `0` desktop `1366x900` & mobile `390x844` overflow, Light/Dark toggle, OnboardingHero -> 2/2 Replay Gate -> Editable `.spec.ts`).
+
+---
+
+## Iterative Waves 1–4 — Queue Scale, Self-Healing Locators, Fast Re-Verify, A11y Vector & Visual Diff (2026-12-06)
+
+### 1. What's Done
+
+- [x] **Wave 1 (Scalable Async Jobs & Tenant Quotas):** Added [`worker/jobQueue.mjs`](worker/jobQueue.mjs) (`createWorkerJobQueue` with bounded concurrency, live log streaming, and monthly quota enforcement), wired `POST /jobs`, `GET /jobs/:id`, and `GET /jobs/:id/stream` into [`worker/server.mjs`](worker/server.mjs) and [`src/engine/remoteWorkerClient.ts`](src/engine/remoteWorkerClient.ts), and added `audit_jobs` (`SKIP LOCKED` index) and `org_usage_quotas` with multi-tenant RLS to [`supabase/schema.sql`](supabase/schema.sql).
+- [x] **Wave 2 (GitHub PR Verdict Comments, Self-Healing Locators & Fast `<5s` Re-Verify):**
+  - Added `formatPullRequestCommentMarkdown` & `postPullRequestVerdictComment` in [`worker/githubWebhook.mjs`](worker/githubWebhook.mjs) invoked automatically on webhook runs when `GITHUB_TOKEN` is present.
+  - Added `buildFallbackLocators` in [`src/engine/a11yParser.ts`](src/engine/a11yParser.ts) and `resolvePlaywrightLocatorWithHealing` in [`src/engine/telemetryCollector.ts`](src/engine/telemetryCollector.ts), surfaced via **Selector Healed** badges & backup locators in [`src/components/DefectEvidencePane.tsx`](src/components/DefectEvidencePane.tsx) and [`src/components/CodeModal.tsx`](src/components/CodeModal.tsx).
+  - Added targeted single-defect fast replay (`replaySingleDefect` in [`src/engine/playwrightRunner.ts`](src/engine/playwrightRunner.ts), `replaySingleDefectInSandbox` in [`src/engine/browserRunner.ts`](src/engine/browserRunner.ts), `POST /replay-defect` in [`worker/server.mjs`](worker/server.mjs), `/api/replay-defect` in [`vite.config.ts`](vite.config.ts), and **Re-Verify Defect (<5s)** in [`src/components/DefectEvidencePane.tsx`](src/components/DefectEvidencePane.tsx)).
+- [x] **Wave 3 (SPA Routing, WCAG Vector 5 & Cross-Run Visual Diff Slider):** Added SPA `history.pushState` route tracking in [`src/engine/playwrightRunner.ts`](src/engine/playwrightRunner.ts), 5th defect detector `detectA11yViolations` (`A11yViolation`) in [`src/engine/defectDetector.ts`](src/engine/defectDetector.ts) + [`src/engine/scriptSynthesizer.ts`](src/engine/scriptSynthesizer.ts), preserved non-base64 screenshot URLs in [`src/storage/persistence.ts`](src/storage/persistence.ts), and wired cross-run baseline screenshot diffing (`Diff` comparison slider) across [`src/App.tsx`](src/App.tsx), [`src/components/DefectInspector.tsx`](src/components/DefectInspector.tsx), and [`src/components/TimelineScrubberPane.tsx`](src/components/TimelineScrubberPane.tsx).
+- [x] **Wave 4 (Unified Crawl Policy Module):** Extracted shared element-selection and safety-gate rules into [`src/engine/crawlPolicy.ts`](src/engine/crawlPolicy.ts) (`normalizeCrawlUrl`, `selectInputNodesForPage`, `evaluateClickableActionCandidate`, `selectClickableNodesForPage`) consumed by both `browserRunner.ts` and `playwrightRunner.ts`.
+
+### 2. Verification Gate (Latest Run)
+
+- `npm run format:check`: **Passed** (`prettier --check .`).
+- `npm run lint`: **Passed** (`eslint .`).
+- `npm run typecheck`: **Passed** (`tsc -b && tsc -p tsconfig.worker.json --noEmit`).
+- `npm run build` & `npm run build:worker`: **Passed**.
+- `npm test`: **14 test files, 51 tests passed** (`vitest run`).
+- `node scripts/verify-worker-e2e.mjs`: **Passed** (`/health`, `/audit` -> `2` defects + `4.1KB` WebM artifact, `/audit/stream`, `POST /jobs -> stream`, `POST /replay-defect`, SSRF guard, `/webhooks/github`).
+- `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed`).
+- `node scripts/verify-mock-targets.mjs`: **7/7 checks passed**.
+- `node scripts/verify-ui-e2e.mjs`: **Passed**.

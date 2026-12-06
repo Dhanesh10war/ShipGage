@@ -1,13 +1,14 @@
-export type DefectType = 'Console' | 'Network500' | 'DeadEnd' | 'VisualOverlap';
+export type DefectType = 'Console' | 'Network500' | 'DeadEnd' | 'VisualOverlap' | 'A11yViolation';
 
 export type PrdDefectType =
-  'CONSOLE_ERROR' | 'NETWORK_FAILURE' | 'DEAD_END_CTA' | 'VISUAL_REGRESSION';
+  'CONSOLE_ERROR' | 'NETWORK_FAILURE' | 'DEAD_END_CTA' | 'VISUAL_REGRESSION' | 'A11Y_VIOLATION';
 
 export const DEFECT_TYPE_TO_PRD: Record<DefectType, PrdDefectType> = {
   Console: 'CONSOLE_ERROR',
   Network500: 'NETWORK_FAILURE',
   DeadEnd: 'DEAD_END_CTA',
   VisualOverlap: 'VISUAL_REGRESSION',
+  A11yViolation: 'A11Y_VIOLATION',
 };
 
 export type DefectSeverity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
@@ -95,10 +96,13 @@ export interface A11yNode {
   role: A11yRole;
   name: string;
   semanticLocator: string;
+  fallbackLocators?: string[];
   tagName: string;
   inputType?: string;
   label?: string;
   placeholder?: string;
+  testId?: string;
+  hasAccessibleName?: boolean;
   href?: string;
   value?: string;
   options?: string[];
@@ -147,6 +151,7 @@ export interface SnapshotFrame {
   domSummary: string;
   htmlPreview: string;
   screenshotDataUrl?: string;
+  baselineScreenshotUrl?: string;
   highlightedBox?: BoundingBox;
   secondaryBox?: BoundingBox;
   consoleEvents: ConsoleEvent[];
@@ -158,6 +163,7 @@ export interface ActionStep {
   stepIndex: number;
   actionType: 'goto' | 'fill' | 'click' | 'select' | 'wait' | 'assert';
   targetLocator: string;
+  fallbackLocators?: string[];
   targetLabel: string;
   inputValue?: string;
   urlBefore: string;
@@ -194,12 +200,16 @@ export interface DetectedDefect {
   errorMessage: string;
   pageUrl: string;
   failingLocator: string;
+  fallbackLocators?: string[];
+  healedFromLocator?: string;
+  healedToLocator?: string;
   stackTrace?: string;
   httpStatus?: number;
   endpointUrl?: string;
   requestPayload?: string;
   responseBody?: string;
   screenshotUrl?: string;
+  baselineScreenshotUrl?: string;
   geminiVisionReport?: string;
   visualEvidence?: VisualOverlapEvidence;
   reproductionSteps: ActionStep[];
@@ -214,6 +224,8 @@ export interface PlaywrightScript {
   scriptTitle: string;
   fileName: string;
   codeContent: string;
+  healedFromLocator?: string;
+  healedToLocator?: string;
   createdAt: string;
 }
 

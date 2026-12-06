@@ -150,10 +150,20 @@ export function saveTestRuns(runs: TestRun[]): void {
       steps: run.steps.map((step) => ({
         ...step,
         snapshotBefore: step.snapshotBefore
-          ? { ...step.snapshotBefore, screenshotDataUrl: undefined }
+          ? {
+              ...step.snapshotBefore,
+              screenshotDataUrl: step.snapshotBefore.screenshotDataUrl?.startsWith('data:')
+                ? undefined
+                : step.snapshotBefore.screenshotDataUrl,
+            }
           : undefined,
         snapshotAfter: step.snapshotAfter
-          ? { ...step.snapshotAfter, screenshotDataUrl: undefined }
+          ? {
+              ...step.snapshotAfter,
+              screenshotDataUrl: step.snapshotAfter.screenshotDataUrl?.startsWith('data:')
+                ? undefined
+                : step.snapshotAfter.screenshotDataUrl,
+            }
           : undefined,
       })),
       defects: run.defects.map((def) => ({
@@ -162,7 +172,12 @@ export function saveTestRuns(runs: TestRun[]): void {
           def.screenshotUrl && def.screenshotUrl.startsWith('data:')
             ? undefined
             : def.screenshotUrl,
-        snapshots: def.snapshots.map((snap) => ({ ...snap, screenshotDataUrl: undefined })),
+        snapshots: def.snapshots.map((snap) => ({
+          ...snap,
+          screenshotDataUrl: snap.screenshotDataUrl?.startsWith('data:')
+            ? undefined
+            : snap.screenshotDataUrl,
+        })),
       })),
     }));
     window.localStorage.setItem(RUNS_STORAGE_KEY, JSON.stringify(compactRuns));

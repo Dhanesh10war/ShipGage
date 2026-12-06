@@ -22,6 +22,9 @@ export interface CandidateDefect {
   errorMessage: string;
   pageUrl: string;
   failingLocator: string;
+  fallbackLocators?: string[];
+  healedFromLocator?: string;
+  healedToLocator?: string;
   stackTrace?: string;
   httpStatus?: number;
   endpointUrl?: string;
@@ -316,6 +319,35 @@ export function detectVisualOverlaps(params: {
 }
 
 /**
+ * Vector 5: Detects WCAG 2.2 AA accessibility violations (unlabeled interactive controls
+ * missing accessible text, aria-label, or associated <label>/placeholder).
+ */
+export function detectA11yViolations(params: {
+  nodes: A11yNode[];
+  pageUrl: string;
+  reproductionSteps: ActionStep[];
+  snapshots: SnapshotFrame[];
+}): CandidateDefect[] {
+  const unlabeled = params.nodes.find((n) => n.hasAccessibleName === false && !n.disabled);
+  if (!unlabeled) return [];
+
+  return [
+    {
+      signature: `A11yViolation:Unlabeled:${unlabeled.semanticLocator}`,
+      type: 'A11yViolation',
+      severity: 'MEDIUM',
+      errorMessage: `Accessibility violation: <${unlabeled.tagName}> (${unlabeled.role}) is missing an accessible name or label.`,
+      pageUrl: params.pageUrl,
+      failingLocator: unlabeled.semanticLocator,
+      fallbackLocators: unlabeled.fallbackLocators,
+      stackTrace: `Element ${unlabeled.tagName}#${unlabeled.id} has empty textContent, aria-label, associated <label>, placeholder, and title attributes (WCAG 4.1.2 Name, Role, Value).`,
+      reproductionSteps: [...params.reproductionSteps],
+      snapshots: [...params.snapshots],
+    },
+  ];
+}
+
+/**
  * Promotes a CandidateDefect into a persisted DetectedDefect record.
  */
 export function materializeDefect(
@@ -345,6 +377,9 @@ export function materializeDefect(
     errorMessage: candidate.errorMessage,
     pageUrl: candidate.pageUrl,
     failingLocator: candidate.failingLocator,
+    fallbackLocators: candidate.fallbackLocators,
+    healedFromLocator: candidate.healedFromLocator,
+    healedToLocator: candidate.healedToLocator,
     stackTrace: candidate.stackTrace,
     httpStatus: candidate.httpStatus,
     endpointUrl: candidate.endpointUrl,

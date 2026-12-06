@@ -178,3 +178,44 @@ CREATE POLICY playwright_scripts_tenant_isolation ON playwright_scripts
         AND qaforge_has_org_access(p.org_id)
     )
   );
+
+-- 6. Durable Async Job Queue (Supports PostgreSQL SKIP LOCKED multi-worker claiming)
+CREATE TABLE IF NOT EXISTS audit_jobs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    status VARCHAR(32) NOT NULL DEFAULT 'QUEUED', -- QUEUED, RUNNING, COMPLETED, FAILED, TIMED_OUT
+    trigger_type VARCHAR(50) NOT NULL DEFAULT 'MANUAL',
+    payload_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+    result_run_id UUID REFERENCES test_runs(id) ON DELETE SET NULL,
+    logs_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+    error_message TEXT,
+    started_at TIMESTAMP WITH TIME ZONE,
+    completed_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_jobs_queue_claim
+  ON audit_jobs (status, created_at ASC)
+  WHERE status = 'QUEUED';
+
+-- 7. Per-Organization Usage Quotas (Plan limits & monthly audit metering)
+CREATE TABLE IF NOT EXISTS org_usage_quotas (
+    org_id UUID PRIMARY KEY REFERENCES organizations(id) ON DELETE CASCADE,
+    plan_tier VARCHAR(32) NOT NULL DEFAULT 'starter', -- starter, growth, enterprise
+    monthly_run_limit INT NOT NULL DEFAULT 150,
+    runs_used_current_month INT NOT NULL DEFAULT 0,
+    period_start DATE NOT NULL DEFAULT CURRENT_DATE,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+ALTER TABLE audit_jobs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE org_usage_quotas ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY audit_jobs_tenant_isolation ON audit_jobs
+  USING (qaforge_has_org_access(org_id))
+  WITH CHECK (qaforge_has_org_access(org_id));
+
+CREATE POLICY org_usage_quotas_tenant_isolation ON org_usage_quotas
+  USING (qaforge_has_org_access(org_id))
+  WITH CHECK (qaforge_has_org_access(org_id));

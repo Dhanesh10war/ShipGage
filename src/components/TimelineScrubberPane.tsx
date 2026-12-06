@@ -19,6 +19,7 @@ interface TimelineScrubberPaneProps {
   runStatus?: TestRunStatus;
   logs: string[];
   replayVideoUrl?: string;
+  baselineScreenshotUrl?: string;
   onSelectStep: (idx: number) => void;
   onPrevStep: () => void;
   onNextStep: () => void;
@@ -192,16 +193,37 @@ export function TimelineScrubberPane({
   runStatus,
   logs,
   replayVideoUrl,
+  baselineScreenshotUrl,
   onSelectStep,
   onPrevStep,
   onNextStep,
   onTogglePlay,
 }: TimelineScrubberPaneProps) {
-  const [viewMode, setViewMode] = useState<'split' | 'after' | 'before' | 'video'>('split');
+  const [viewMode, setViewMode] = useState<'split' | 'after' | 'before' | 'diff' | 'video'>(
+    'split'
+  );
+  const [diffPct, setDiffPct] = useState(50);
   const currentStep = timelineSteps[effectiveCursor] ?? null;
-  const availableModes = replayVideoUrl
-    ? (['split', 'after', 'before', 'video'] as const)
-    : (['split', 'after', 'before'] as const);
+
+  const compareBeforeUrl =
+    baselineScreenshotUrl ||
+    currentStep?.snapshotBefore?.baselineScreenshotUrl ||
+    currentStep?.snapshotBefore?.screenshotDataUrl;
+  const compareAfterUrl =
+    currentStep?.snapshotAfter?.screenshotDataUrl || currentStep?.snapshotBefore?.screenshotDataUrl;
+  const hasVisualDiff = Boolean(compareBeforeUrl && compareAfterUrl);
+
+  const availableModes = [
+    'split',
+    'after',
+    'before',
+    ...(hasVisualDiff ? (['diff'] as const) : []),
+    ...(replayVideoUrl ? (['video'] as const) : []),
+  ] as const;
+
+  const effectiveViewMode = (availableModes as readonly string[]).includes(viewMode)
+    ? viewMode
+    : 'split';
 
   return (
     <div className="border-b border-forge-border p-5 lg:col-span-7 lg:border-b-0 lg:border-r">
@@ -218,7 +240,7 @@ export function TimelineScrubberPane({
                 type="button"
                 onClick={() => setViewMode(mode)}
                 className={`rounded px-2 py-0.5 capitalize transition ${
-                  viewMode === mode
+                  effectiveViewMode === mode
                     ? 'bg-forge-accent text-white'
                     : 'text-forge-muted hover:text-forge-ink'
                 }`}
@@ -315,7 +337,7 @@ export function TimelineScrubberPane({
                 )}
               </div>
 
-              {viewMode === 'video' && replayVideoUrl ? (
+              {effectiveViewMode === 'video' && replayVideoUrl ? (
                 <div className="code-surface rounded-md border border-forge-border p-3">
                   <div className="mb-2 flex items-center justify-between text-xs">
                     <span className="inline-flex items-center gap-1.5 font-medium text-slate-200">
@@ -338,18 +360,61 @@ export function TimelineScrubberPane({
                     className="w-full rounded border border-slate-800 bg-black"
                   />
                 </div>
+              ) : effectiveViewMode === 'diff' && compareBeforeUrl && compareAfterUrl ? (
+                <div className="rounded-md border border-forge-border bg-forge-bg p-3">
+                  <div className="mb-2 flex items-center justify-between text-[11px] text-forge-muted">
+                    <span>
+                      {baselineScreenshotUrl ? 'Pinned Passing Baseline' : 'Before Step Snapshot'}
+                    </span>
+                    <span className="tabular-metrics font-mono font-semibold text-forge-ink">
+                      Split {diffPct}%
+                    </span>
+                    <span>Current Step After</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={diffPct}
+                    onChange={(e) => setDiffPct(Number(e.target.value))}
+                    aria-label="Visual comparison slider"
+                    className="mb-2.5 w-full accent-forge-accent"
+                  />
+                  <div className="relative overflow-hidden rounded border border-forge-border bg-black">
+                    <img
+                      src={compareAfterUrl}
+                      alt="Current step after screenshot"
+                      className="block w-full object-cover object-top"
+                    />
+                    <div
+                      className="pointer-events-none absolute inset-0 overflow-hidden"
+                      style={{ clipPath: `inset(0 ${100 - diffPct}% 0 0)` }}
+                    >
+                      <img
+                        src={compareBeforeUrl}
+                        alt="Baseline or before screenshot"
+                        className="block h-full w-full object-cover object-top"
+                      />
+                    </div>
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute bottom-0 top-0 w-0.5 bg-white shadow"
+                      style={{ left: `${diffPct}%` }}
+                    />
+                  </div>
+                </div>
               ) : (
                 <div
-                  className={`grid grid-cols-1 gap-3 ${viewMode === 'split' ? 'md:grid-cols-2' : ''}`}
+                  className={`grid grid-cols-1 gap-3 ${effectiveViewMode === 'split' ? 'md:grid-cols-2' : ''}`}
                 >
-                  {viewMode !== 'after' && (
+                  {effectiveViewMode !== 'after' && (
                     <SnapshotCard
                       label="Before"
                       snapshot={currentStep.snapshotBefore}
                       summaryFallback={currentStep.domSummaryBefore}
                     />
                   )}
-                  {viewMode !== 'before' && (
+                  {effectiveViewMode !== 'before' && (
                     <SnapshotCard
                       label="After"
                       snapshot={currentStep.snapshotAfter}

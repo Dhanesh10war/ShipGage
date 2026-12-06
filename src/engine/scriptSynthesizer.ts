@@ -63,6 +63,7 @@ export function synthesizePlaywrightScript(
   const includeConsole = options.includeConsoleAssertion ?? defect.type === 'Console';
   const includeNetwork = options.includeNetworkAssertion ?? defect.type === 'Network500';
   const includeLayout = options.includeLayoutAssertion ?? defect.type === 'VisualOverlap';
+  const includeA11y = defect.type === 'A11yViolation';
   const includeLocatorComments = options.includeLocatorComments ?? false;
 
   const slug = slugify(`${project.name}-${defect.type}-${defect.failingLocator}`);
@@ -97,6 +98,15 @@ export function synthesizePlaywrightScript(
     preamble.push(`// Authenticated session storage state was active during capture.`);
     preamble.push(`// test.use({ storageState: 'storageState.json' });`);
     preamble.push(``);
+  }
+
+  if (defect.healedToLocator && defect.healedFromLocator) {
+    preamble.push(
+      `// Selector auto-healed: ${defect.healedFromLocator} -> ${defect.healedToLocator}`
+    );
+  }
+  if (defect.fallbackLocators && defect.fallbackLocators.length > 0 && includeLocatorComments) {
+    preamble.push(`// Fallback locators: ${defect.fallbackLocators.join(' | ')}`);
   }
 
   const listeners: string[] = [];
@@ -142,6 +152,13 @@ export function synthesizePlaywrightScript(
     );
   }
 
+  if (includeA11y) {
+    const loc = defect.failingLocator.startsWith('page.')
+      ? defect.failingLocator
+      : `page.locator("body")`;
+    assertions.push(`  await expect(${loc}).toHaveAccessibleName(/.+/, { timeout: 3000 });`);
+  }
+
   const lines = [
     ...preamble,
     `test("${escapeDoubleQuotes(scriptTitle)}", async ({ page }) => {`,
@@ -162,6 +179,8 @@ export function synthesizePlaywrightScript(
     scriptTitle,
     fileName,
     codeContent: lines.join('\n'),
+    healedFromLocator: defect.healedFromLocator,
+    healedToLocator: defect.healedToLocator,
     createdAt: new Date().toISOString(),
   };
 }

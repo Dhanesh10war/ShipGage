@@ -1,4 +1,5 @@
-import type { Project, TestRun } from '../types';
+import type { DetectedDefect, Project, TestRun } from '../types';
+import type { FastDefectReplayResult } from './playwrightRunner';
 import type { VerifySpecResult } from './specVerifier';
 
 function normalizeBaseWorkerUrl(workerUrl: string): string {
@@ -18,9 +19,42 @@ function normalizeBaseWorkerUrl(workerUrl: string): string {
   return trimmed;
 }
 
+async function readNdjsonStream(
+  res: Response,
+  onLog: (line: string) => void
+): Promise<TestRun | null> {
+  if (!res.body) return null;
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let finalRun: TestRun | null = null;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const rawLine of lines) {
+      if (!rawLine.trim()) continue;
+      const evt = JSON.parse(rawLine) as {
+        type: 'log' | 'result' | 'error';
+        line?: string;
+        run?: TestRun;
+        error?: string;
+      };
+      if (evt.type === 'log' && evt.line) onLog(evt.line);
+      if (evt.type === 'error') throw new Error(evt.error || 'Worker stream failed.');
+      if (evt.type === 'result' && evt.run) finalRun = evt.run;
+    }
+  }
+  return finalRun;
+}
+
 /**
- * Client for dispatching autonomous Playwright audits to a remote worker endpoint
- * (Fly.io, Modal, or standalone Docker worker) with streaming log support and cancellation.
+ * Client for dispatching autonomous Playwright audits to a remote worker endpoint.
+ * When `onLog` is provided, prefers async durable job handles (`POST /jobs` -> `GET /jobs/:id/stream`),
+ * falling back cleanly to `POST /audit/stream` and synchronous `POST /audit`.
  */
 export async function runRemoteWorkerAudit(
   workerUrl: string,
@@ -37,42 +71,34 @@ export async function runRemoteWorkerAudit(
     throw new Error('Fetch API is unavailable in this environment.');
   }
 
-  // Prefer streaming NDJSON logs when caller provides onLog and worker supports /audit/stream
   if (options.onLog && !base.endsWith('/audit')) {
-    const streamEndpoint = `${base}/audit/stream`;
-    const streamRes = await fetchImpl(streamEndpoint, {
+    const jobCreateRes = await fetchImpl(`${base}/jobs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project }),
+      signal: options.signal,
+    }).catch(() => null);
+
+    if (jobCreateRes && jobCreateRes.status === 202) {
+      const jobMeta = (await jobCreateRes.json()) as { jobId: string; streamUrl?: string };
+      options.onLog(`Queued async worker job ${jobMeta.jobId}...`);
+      const streamUrl = jobMeta.streamUrl || `${base}/jobs/${jobMeta.jobId}/stream`;
+      const streamRes = await fetchImpl(streamUrl, { signal: options.signal });
+      if (streamRes.ok) {
+        const finalRun = await readNdjsonStream(streamRes, options.onLog);
+        if (finalRun) return finalRun;
+      }
+    }
+
+    const streamRes = await fetchImpl(`${base}/audit/stream`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ project }),
       signal: options.signal,
     });
 
-    if (streamRes.ok && streamRes.body) {
-      const reader = streamRes.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-      let finalRun: TestRun | null = null;
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() ?? '';
-        for (const rawLine of lines) {
-          if (!rawLine.trim()) continue;
-          const evt = JSON.parse(rawLine) as {
-            type: 'log' | 'result' | 'error';
-            line?: string;
-            run?: TestRun;
-            error?: string;
-          };
-          if (evt.type === 'log' && evt.line) options.onLog(evt.line);
-          if (evt.type === 'error') throw new Error(evt.error || 'Worker stream failed.');
-          if (evt.type === 'result' && evt.run) finalRun = evt.run;
-        }
-      }
-
+    if (streamRes.ok) {
+      const finalRun = await readNdjsonStream(streamRes, options.onLog);
       if (finalRun) return finalRun;
     } else if (streamRes.status !== 404) {
       const errText = await streamRes.text().catch(() => '');
@@ -99,6 +125,45 @@ export async function runRemoteWorkerAudit(
     throw new Error('Remote worker returned an invalid TestRun payload.');
   }
   return run;
+}
+
+/**
+ * Re-verifies a single defect's reproduction steps remotely (<5s) without running a full crawl.
+ */
+export async function replaySingleDefectRemotely(params: {
+  project: Project;
+  defect: DetectedDefect;
+  playwrightBridgeAvailable?: boolean;
+  remoteWorkerUrl?: string;
+  fetchFn?: typeof fetch;
+}): Promise<FastDefectReplayResult> {
+  const fetchImpl = params.fetchFn ?? globalThis.fetch;
+  if (typeof fetchImpl !== 'function') {
+    throw new Error('Fetch API is unavailable.');
+  }
+
+  const endpoint = params.playwrightBridgeAvailable
+    ? '/api/replay-defect'
+    : params.remoteWorkerUrl?.trim()
+      ? `${normalizeBaseWorkerUrl(params.remoteWorkerUrl)}/replay-defect`
+      : null;
+
+  if (!endpoint) {
+    throw new Error(
+      'Targeted live replay requires either the local Vite Playwright bridge or a configured Remote Worker URL.'
+    );
+  }
+
+  const res = await fetchImpl(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ project: params.project, defect: params.defect }),
+  });
+  if (!res.ok) {
+    const err = await res.text().catch(() => '');
+    throw new Error(err || `Targeted replay endpoint returned HTTP ${res.status}`);
+  }
+  return (await res.json()) as FastDefectReplayResult;
 }
 
 /**
