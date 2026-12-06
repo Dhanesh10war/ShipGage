@@ -1,5 +1,14 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Eye, Pause, Play, Terminal } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Eye,
+  Film,
+  Pause,
+  Play,
+  Terminal,
+} from 'lucide-react';
 import type { ActionStep, SnapshotFrame } from '../types';
 
 interface TimelineScrubberPaneProps {
@@ -7,6 +16,7 @@ interface TimelineScrubberPaneProps {
   effectiveCursor: number;
   isPlaying: boolean;
   logs: string[];
+  replayVideoUrl?: string;
   onSelectStep: (idx: number) => void;
   onPrevStep: () => void;
   onNextStep: () => void;
@@ -178,13 +188,17 @@ export function TimelineScrubberPane({
   effectiveCursor,
   isPlaying,
   logs,
+  replayVideoUrl,
   onSelectStep,
   onPrevStep,
   onNextStep,
   onTogglePlay,
 }: TimelineScrubberPaneProps) {
-  const [viewMode, setViewMode] = useState<'split' | 'after' | 'before'>('split');
+  const [viewMode, setViewMode] = useState<'split' | 'after' | 'before' | 'video'>('split');
   const currentStep = timelineSteps[effectiveCursor] ?? null;
+  const availableModes = replayVideoUrl
+    ? (['split', 'after', 'before', 'video'] as const)
+    : (['split', 'after', 'before'] as const);
 
   return (
     <div className="border-b border-forge-border p-5 lg:col-span-7 lg:border-b-0 lg:border-r">
@@ -195,7 +209,7 @@ export function TimelineScrubberPane({
         <div className="flex flex-wrap items-center gap-1.5">
           <div className="mr-1 flex items-center rounded-md border border-forge-border bg-forge-bg p-0.5 text-[11px]">
             <Eye className="mx-1.5 h-3 w-3 text-slate-400" />
-            {(['split', 'after', 'before'] as const).map((mode) => (
+            {availableModes.map((mode) => (
               <button
                 key={mode}
                 type="button"
@@ -282,24 +296,49 @@ export function TimelineScrubberPane({
                 )}
               </div>
 
-              <div
-                className={`grid grid-cols-1 gap-3 ${viewMode === 'split' ? 'md:grid-cols-2' : ''}`}
-              >
-                {viewMode !== 'after' && (
-                  <SnapshotCard
-                    label="Before"
-                    snapshot={currentStep.snapshotBefore}
-                    summaryFallback={currentStep.domSummaryBefore}
+              {viewMode === 'video' && replayVideoUrl ? (
+                <div className="rounded-lg border border-forge-border bg-[#060910] p-3">
+                  <div className="mb-2 flex items-center justify-between text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-slate-200">
+                      <Film className="h-3.5 w-3.5 text-violet-400" />
+                      Recorded Playwright WebM Replay
+                    </span>
+                    <a
+                      href={replayVideoUrl}
+                      download="qaforge-replay.webm"
+                      className="inline-flex items-center gap-1 rounded border border-forge-border bg-forge-elevated px-2 py-1 text-[11px] text-slate-200 transition hover:text-white"
+                    >
+                      <Download className="h-3 w-3" />
+                      <span>Download .webm</span>
+                    </a>
+                  </div>
+                  <video
+                    src={replayVideoUrl}
+                    controls
+                    playsInline
+                    className="w-full rounded border border-forge-border bg-black"
                   />
-                )}
-                {viewMode !== 'before' && (
-                  <SnapshotCard
-                    label="After"
-                    snapshot={currentStep.snapshotAfter}
-                    summaryFallback={currentStep.domSummaryAfter}
-                  />
-                )}
-              </div>
+                </div>
+              ) : (
+                <div
+                  className={`grid grid-cols-1 gap-3 ${viewMode === 'split' ? 'md:grid-cols-2' : ''}`}
+                >
+                  {viewMode !== 'after' && (
+                    <SnapshotCard
+                      label="Before"
+                      snapshot={currentStep.snapshotBefore}
+                      summaryFallback={currentStep.domSummaryBefore}
+                    />
+                  )}
+                  {viewMode !== 'before' && (
+                    <SnapshotCard
+                      label="After"
+                      snapshot={currentStep.snapshotAfter}
+                      summaryFallback={currentStep.domSummaryAfter}
+                    />
+                  )}
+                </div>
+              )}
             </div>
           )}
         </>

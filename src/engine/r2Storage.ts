@@ -1,0 +1,249 @@
+import type { TestRun } from '../types';
+
+export interface R2StorageConfig {
+  accountId: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  bucket: string;
+  publicBaseUrl?: string;
+}
+
+function getSubtle(): SubtleCrypto {
+  if (!globalThis.crypto?.subtle) {
+    throw new Error('Web Crypto SubtleCrypto is required for R2 SigV4 signing.');
+  }
+  return globalThis.crypto.subtle;
+}
+
+function toHex(bytes: Uint8Array): string {
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+async function sha256Hex(data: string | Uint8Array): Promise<string> {
+  const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data;
+  const buf = new Uint8Array(bytes.byteLength);
+  buf.set(bytes);
+  const digest = await getSubtle().digest('SHA-256', buf);
+  return toHex(new Uint8Array(digest));
+}
+
+async function hmacSha256Raw(key: string | Uint8Array, message: string): Promise<Uint8Array> {
+  const rawKey = typeof key === 'string' ? new TextEncoder().encode(key) : key;
+  const keyBuf = new Uint8Array(rawKey.byteLength);
+  keyBuf.set(rawKey);
+  const cryptoKey = await getSubtle().importKey(
+    'raw',
+    keyBuf,
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await getSubtle().sign('HMAC', cryptoKey, new TextEncoder().encode(message));
+  return new Uint8Array(sig);
+}
+
+export function buildR2ConfigFromEnv(
+  env: Record<string, string | undefined>
+): R2StorageConfig | null {
+  const accountId = env.R2_ACCOUNT_ID?.trim();
+  const accessKeyId = env.R2_ACCESS_KEY_ID?.trim();
+  const secretAccessKey = env.R2_SECRET_ACCESS_KEY?.trim();
+  const bucket = env.R2_BUCKET?.trim();
+  if (!accountId || !accessKeyId || !secretAccessKey || !bucket) {
+    return null;
+  }
+  return {
+    accountId,
+    accessKeyId,
+    secretAccessKey,
+    bucket,
+    publicBaseUrl: env.R2_PUBLIC_URL?.trim().replace(/\/+$/, ''),
+  };
+}
+
+export function buildR2ObjectUrl(config: R2StorageConfig, objectKey: string): string {
+  const cleanKey = objectKey.replace(/^\/+/, '');
+  return `https://${config.accountId}.r2.cloudflarestorage.com/${config.bucket}/${cleanKey}`;
+}
+
+export function buildR2PublicUrl(config: R2StorageConfig, objectKey: string): string {
+  const cleanKey = objectKey.replace(/^\/+/, '');
+  if (config.publicBaseUrl) {
+    return `${config.publicBaseUrl}/${cleanKey}`;
+  }
+  return buildR2ObjectUrl(config, cleanKey);
+}
+
+/**
+ * Computes AWS Signature Version 4 headers for Cloudflare R2 S3-compatible PUT requests.
+ */
+export async function signR2PutHeaders(params: {
+  config: R2StorageConfig;
+  objectKey: string;
+  body: Uint8Array;
+  contentType: string;
+  timestamp?: Date;
+}): Promise<{ endpoint: string; headers: Record<string, string> }> {
+  const now = params.timestamp ?? new Date();
+  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
+  const dateStamp = amzDate.slice(0, 8);
+  const region = 'auto';
+  const service = 's3';
+
+  const endpoint = buildR2ObjectUrl(params.config, params.objectKey);
+  const parsedUrl = new URL(endpoint);
+  const payloadHash = await sha256Hex(params.body);
+
+  const canonicalHeaders =
+    `host:${parsedUrl.host}\n` +
+    `x-amz-content-sha256:${payloadHash}\n` +
+    `x-amz-date:${amzDate}\n`;
+  const signedHeaders = 'host;x-amz-content-sha256;x-amz-date';
+
+  const canonicalRequest = [
+    'PUT',
+    parsedUrl.pathname,
+    '',
+    canonicalHeaders,
+    signedHeaders,
+    payloadHash,
+  ].join('\n');
+
+  const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
+  const stringToSign = [
+    'AWS4-HMAC-SHA256',
+    amzDate,
+    credentialScope,
+    await sha256Hex(canonicalRequest),
+  ].join('\n');
+
+  const kDate = await hmacSha256Raw(`AWS4${params.config.secretAccessKey}`, dateStamp);
+  const kRegion = await hmacSha256Raw(kDate, region);
+  const kService = await hmacSha256Raw(kRegion, service);
+  const kSigning = await hmacSha256Raw(kService, 'aws4_request');
+  const signature = toHex(await hmacSha256Raw(kSigning, stringToSign));
+
+  const authorization =
+    `AWS4-HMAC-SHA256 Credential=${params.config.accessKeyId}/${credentialScope}, ` +
+    `SignedHeaders=${signedHeaders}, Signature=${signature}`;
+
+  return {
+    endpoint,
+    headers: {
+      'Content-Type': params.contentType,
+      'x-amz-content-sha256': payloadHash,
+      'x-amz-date': amzDate,
+      Authorization: authorization,
+    },
+  };
+}
+
+export async function uploadBytesToR2(params: {
+  config: R2StorageConfig;
+  objectKey: string;
+  body: Uint8Array;
+  contentType: string;
+  fetchFn?: typeof fetch;
+}): Promise<string> {
+  const fetchImpl = params.fetchFn ?? globalThis.fetch;
+  if (typeof fetchImpl !== 'function') {
+    throw new Error('Fetch API is unavailable for R2 upload.');
+  }
+  const { endpoint, headers } = await signR2PutHeaders({
+    config: params.config,
+    objectKey: params.objectKey,
+    body: params.body,
+    contentType: params.contentType,
+  });
+
+  const bodyCopy = new Uint8Array(params.body.byteLength);
+  bodyCopy.set(params.body);
+
+  const res = await fetchImpl(endpoint, {
+    method: 'PUT',
+    headers,
+    body: bodyCopy,
+  });
+
+  if (!res.ok) {
+    const err = await res.text().catch(() => '');
+    throw new Error(err || `R2 upload failed with HTTP ${res.status}`);
+  }
+
+  return buildR2PublicUrl(params.config, params.objectKey);
+}
+
+export function decodeDataUrlBytes(
+  dataUrl: string
+): { contentType: string; bytes: Uint8Array } | null {
+  const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+  if (!match) return null;
+  const contentType = match[1];
+  const base64 = match[2];
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return { contentType, bytes };
+}
+
+/**
+ * Uploads replay WebM video and verified defect screenshots from a TestRun into Cloudflare R2,
+ * rewriting URLs on a shallow copy when upload succeeds.
+ */
+export async function uploadRunArtifactsToR2(params: {
+  run: TestRun;
+  config: R2StorageConfig;
+  fetchFn?: typeof fetch;
+}): Promise<{ run: TestRun; uploadedUrls: string[] }> {
+  const uploadedUrls: string[] = [];
+  let replayVideoUrl = params.run.replayVideoUrl;
+
+  if (replayVideoUrl?.startsWith('data:video/')) {
+    const decoded = decodeDataUrlBytes(replayVideoUrl);
+    if (decoded) {
+      const key = `runs/${params.run.id}/replay.webm`;
+      replayVideoUrl = await uploadBytesToR2({
+        config: params.config,
+        objectKey: key,
+        body: decoded.bytes,
+        contentType: decoded.contentType,
+        fetchFn: params.fetchFn,
+      });
+      uploadedUrls.push(replayVideoUrl);
+    }
+  }
+
+  const nextDefects = [];
+  for (const defect of params.run.defects) {
+    let screenshotUrl = defect.screenshotUrl;
+    if (screenshotUrl?.startsWith('data:image/')) {
+      const decoded = decodeDataUrlBytes(screenshotUrl);
+      if (decoded) {
+        const key = `runs/${params.run.id}/defects/${defect.id}.png`;
+        screenshotUrl = await uploadBytesToR2({
+          config: params.config,
+          objectKey: key,
+          body: decoded.bytes,
+          contentType: decoded.contentType,
+          fetchFn: params.fetchFn,
+        });
+        uploadedUrls.push(screenshotUrl);
+      }
+    }
+    nextDefects.push({ ...defect, screenshotUrl });
+  }
+
+  return {
+    run: {
+      ...params.run,
+      replayVideoUrl,
+      defects: nextDefects,
+      artifactUrls: uploadedUrls,
+    },
+    uploadedUrls,
+  };
+}

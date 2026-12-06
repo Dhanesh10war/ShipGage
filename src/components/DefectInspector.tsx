@@ -108,6 +108,7 @@ export function DefectInspector({
           effectiveCursor={effectiveCursor}
           isPlaying={isPlaying}
           logs={run.logs}
+          replayVideoUrl={run.replayVideoUrl}
           onSelectStep={(idx) => {
             setIsPlaying(false);
             setStepCursor(idx);

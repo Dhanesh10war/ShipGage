@@ -112,4 +112,18 @@ describe('QAForge Replay Dashboard UI (Days 5 & 6)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Create Target Project/i }));
     expect(screen.getByDisplayValue(/Staging Portal/i)).toBeInTheDocument();
   });
+
+  it('opens CloudSyncModal and exposes GitHub REST API publishing in GitHubIssueModal', () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Cloud Sync/i }));
+    expect(screen.getByText('Supabase Multi-Tenant Cloud Sync')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Supabase Project URL/i)).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Create GitHub Issue/i }));
+    expect(screen.getByLabelText(/GitHub Token/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Create Issue via API/i })).toBeInTheDocument();
+  });
 });

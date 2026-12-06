@@ -282,3 +282,38 @@
 - `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed` via real `@playwright/test` runner).
 - `node scripts/verify-mock-targets.mjs`: **7/7 checks passed** in headless Chromium (`Clean Healthy App`, `Console Crash App`, `Network 500 Failure`, `Dead-End CTA`, `Visual Overlap App`, `Multi-Page BFS + Desktop/Mobile Sweep`, `Infinite Spinner Detection`).
 - `node scripts/verify-ui-e2e.mjs`: **Passed** in headless Chromium (`0` boot console errors, `0` horizontal overflow, live Browser Sandbox audit + `2/2` Replay Gate + `.spec.ts` export verified).
+
+---
+
+## Day 9 — Remote Worker Server, Video Replay, R2 Storage, GitHub REST API & Supabase Runtime (2026-12-06)
+
+### 1. What's Done
+
+- [x] Built standalone production Playwright worker server & deployment config under [`worker/`](worker/):
+  - [`worker/server.mjs`](worker/server.mjs): HTTP + CORS server exposing `GET /health`, `POST /audit`, `POST /slack-notify`, `POST /github-issue`, `POST /webhooks/github`, `POST /cron/nightly`, and `GET /artifacts/:runId/:file`, powered by the esbuild-compiled bundle `dist-worker/engine.mjs` (`npm run build:worker` / `npm run start:worker`).
+  - [`worker/githubWebhook.mjs`](worker/githubWebhook.mjs): Constant-time HMAC-SHA256 `X-Hub-Signature-256` verification and `pull_request` / `deployment_status` preview URL extraction.
+  - [`worker/kmsVault.mjs`](worker/kmsVault.mjs): Bearer auth check (`QAFORGE_WORKER_SECRET`) + KMS/Vault secret resolution (`QAFORGE_KMS_MASTER_KEY`) for envelope-KMS DEK unwrapping.
+  - [`worker/scheduler.mjs`](worker/scheduler.mjs): Nightly scheduled cron sweep runner dispatching Slack alerts on `VERIFIED_DEFECT` findings.
+  - [`worker/Dockerfile`](worker/Dockerfile) & [`worker/fly.toml`](worker/fly.toml): Containerized Playwright Chromium worker deployment definition.
+- [x] Added real WebM `recordVideo` session recording and Gemini Vision wiring in [`src/engine/playwrightRunner.ts`](src/engine/playwrightRunner.ts) (`replayVideoUrl`, `geminiVisionReport`), rendered via HTML5 `<video controls>` + `.webm` download inside [`src/components/TimelineScrubberPane.tsx`](src/components/TimelineScrubberPane.tsx) (`Video` view mode).
+- [x] Implemented Cloudflare R2 AWS Signature V4 artifact uploader in [`src/engine/r2Storage.ts`](src/engine/r2Storage.ts) (`buildR2ConfigFromEnv`, `signR2PutHeaders`, `uploadRunArtifactsToR2`) with local filesystem `/artifacts/...` fallback on the worker server.
+- [x] Implemented 1-click GitHub REST API Issue Creation in [`src/engine/githubClient.ts`](src/engine/githubClient.ts) (`publishGitHubIssue`), wired to `/api/github-issue` in [`vite.config.ts`](vite.config.ts), `/github-issue` in [`worker/server.mjs`](worker/server.mjs), and **Create Issue via API** in [`src/components/GitHubIssueModal.tsx`](src/components/GitHubIssueModal.tsx).
+- [x] Implemented Supabase Auth + multi-tenant PostgreSQL/PostgREST RLS client in [`src/storage/supabaseClient.ts`](src/storage/supabaseClient.ts) (`signInToSupabase`, `ensureDefaultOrganization`, `syncProjectToSupabase`, `fetchProjectsFromSupabase`, `syncTestRunToSupabase`) mapped to [`supabase/schema.sql`](supabase/schema.sql), with [`src/components/CloudSyncModal.tsx`](src/components/CloudSyncModal.tsx) accessible from [`src/components/Header.tsx`](src/components/Header.tsx).
+- [x] Added unit tests ([`tests/engine/githubClient.test.ts`](tests/engine/githubClient.test.ts), [`tests/engine/r2Storage.test.ts`](tests/engine/r2Storage.test.ts), [`tests/storage/supabaseClient.test.ts`](tests/storage/supabaseClient.test.ts), [`tests/worker/workerModules.test.ts`](tests/worker/workerModules.test.ts)) and live Chromium HTTP Worker E2E verification ([`scripts/verify-worker-e2e.mjs`](scripts/verify-worker-e2e.mjs)) wired into [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+
+### 2. What's Left (External Cloud Provisioning & Pilot GTM Only)
+
+- [ ] **External Hosting & Keys:** Deploy `dist/` to Cloudflare Pages/Vercel, deploy `worker/` (`flyctl deploy`), apply [`supabase/schema.sql`](supabase/schema.sql) to a live Supabase project, and supply live env credentials (`VITE_SUPABASE_*`, `R2_*`, `GITHUB_TOKEN`, `GEMINI_API_KEY`, `QAFORGE_KMS_MASTER_KEY`).
+- [ ] **Phase 3 Pilot Onboarding (External GTM):** Run autonomous QAForge audits against 2 real external customer staging URLs.
+
+### 3. Verification Gate (Latest Run)
+
+- `npm run format:check`: **Passed** (`prettier --check .`).
+- `npm run lint`: **Passed** (`eslint .`, 0 errors, 0 warnings).
+- `npm run build` (`tsc -b && vite build`): **Passed**.
+- `npm run build:worker`: **Passed** (`dist-worker/engine.mjs`).
+- `npm test` (`vitest run`): **13 test files, 42 tests passed**.
+- `node scripts/verify-worker-e2e.mjs`: **Passed** (`/health`, `/audit` -> `2` defects + `5.4KB` `.webm` artifact download, HMAC-signed `/webhooks/github` `CI_PULL_REQUEST` trigger).
+- `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed` via Playwright Test runner).
+- `node scripts/verify-mock-targets.mjs`: **7/7 checks passed** in headless Chromium.
+- `node scripts/verify-ui-e2e.mjs`: **Passed** in headless Chromium.

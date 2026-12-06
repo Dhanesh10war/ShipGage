@@ -1,4 +1,4 @@
-import { Activity, Play, Plus, Settings2, ShieldCheck } from 'lucide-react';
+import { Activity, Cloud, Play, Plus, Settings2, ShieldCheck } from 'lucide-react';
 import type { Project } from '../types';
 
 interface HeaderProps {
@@ -7,6 +7,8 @@ interface HeaderProps {
   onSelectProject: (projectId: string) => void;
   onRunAudit: () => void;
   onOpenConfig: (mode: 'edit' | 'create') => void;
+  onOpenCloudSync?: () => void;
+  cloudConnected?: boolean;
   isRunning: boolean;
   runningCount: number;
   playwrightBridgeAvailable: boolean;
@@ -19,6 +21,8 @@ export function Header({
   onSelectProject,
   onRunAudit,
   onOpenConfig,
+  onOpenCloudSync,
+  cloudConnected = false,
   isRunning,
   runningCount,
   playwrightBridgeAvailable,
@@ -108,6 +112,22 @@ export function Header({
             <Plus className="h-3.5 w-3.5" />
             <span>New Target</span>
           </button>
+
+          {onOpenCloudSync && (
+            <button
+              type="button"
+              onClick={onOpenCloudSync}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition ${
+                cloudConnected
+                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20'
+                  : 'border-forge-border bg-forge-elevated text-slate-200 hover:border-slate-500 hover:text-white'
+              }`}
+              title="Configure Supabase Auth & multi-tenant cloud sync"
+            >
+              <Cloud className="h-3.5 w-3.5" />
+              <span>{cloudConnected ? 'Cloud Synced' : 'Cloud Sync'}</span>
+            </button>
+          )}
 
           <button
             type="button"

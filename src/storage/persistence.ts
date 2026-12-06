@@ -353,6 +353,10 @@ export function saveTestRuns(runs: TestRun[]): void {
     // Strip heavy PNG data URLs from localStorage to stay within 5MB quota; full artifacts persist in IndexedDB.
     const compactRuns = runs.slice(0, 30).map((run) => ({
       ...run,
+      replayVideoUrl:
+        run.replayVideoUrl && run.replayVideoUrl.startsWith('data:')
+          ? undefined
+          : run.replayVideoUrl,
       steps: run.steps.map((step) => ({
         ...step,
         snapshotBefore: step.snapshotBefore

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Lock, Unlock } from 'lucide-react';
+import { CloudSyncModal } from './components/CloudSyncModal';
 import { CodeModal } from './components/CodeModal';
 import { DefectInspector } from './components/DefectInspector';
 import { GitHubIssueModal } from './components/GitHubIssueModal';
@@ -17,6 +18,7 @@ import {
   saveProjects,
   saveTestRuns,
 } from './storage/persistence';
+import { loadSupabaseSession, type SupabaseSession } from './storage/supabaseClient';
 import type { DetectedDefect, PlaywrightScript, Project, TestRun } from './types';
 
 export default function App() {
@@ -41,6 +43,10 @@ export default function App() {
   const [auditError, setAuditError] = useState<string | null>(null);
   const [vaultUnlockInput, setVaultUnlockInput] = useState('');
   const [playwrightBridgeAvailable, setPlaywrightBridgeAvailable] = useState(false);
+  const [cloudModalOpen, setCloudModalOpen] = useState(false);
+  const [supabaseSession, setSupabaseSession] = useState<SupabaseSession | null>(() =>
+    loadSupabaseSession()
+  );
 
   useEffect(() => {
     let active = true;
@@ -209,6 +215,8 @@ export default function App() {
         onSelectProject={setSelectedProjectId}
         onRunAudit={handleRunAudit}
         onOpenConfig={(mode) => setConfigModalState({ open: true, mode })}
+        onOpenCloudSync={() => setCloudModalOpen(true)}
+        cloudConnected={Boolean(supabaseSession)}
         isRunning={runningCount > 0}
         runningCount={runningCount}
         playwrightBridgeAvailable={playwrightBridgeAvailable}
@@ -292,7 +300,29 @@ export default function App() {
         defect={activeGitHubPayload?.defect ?? null}
         project={projects.find((p) => p.id === selectedRun?.projectId) ?? selectedProject}
         script={activeGitHubPayload?.script}
+        playwrightBridgeAvailable={playwrightBridgeAvailable}
         onClose={() => setActiveGitHubPayload(null)}
+      />
+
+      <CloudSyncModal
+        isOpen={cloudModalOpen}
+        session={supabaseSession}
+        projects={projects}
+        runs={runs}
+        onSessionChange={setSupabaseSession}
+        onMergeRemoteProjects={(remoteProjects) => {
+          if (remoteProjects.length === 0) return;
+          setProjects((prev) => {
+            const byId = new Map(prev.map((p) => [p.id, p]));
+            for (const rp of remoteProjects) {
+              byId.set(rp.id, { ...byId.get(rp.id), ...rp });
+            }
+            const merged = Array.from(byId.values());
+            saveProjects(merged);
+            return merged;
+          });
+        }}
+        onClose={() => setCloudModalOpen(false)}
       />
     </div>
   );

@@ -200,6 +200,7 @@ export interface DetectedDefect {
   requestPayload?: string;
   responseBody?: string;
   screenshotUrl?: string;
+  geminiVisionReport?: string;
   visualEvidence?: VisualOverlapEvidence;
   reproductionSteps: ActionStep[];
   snapshots: SnapshotFrame[];
@@ -233,6 +234,8 @@ export interface TestRun {
   steps: ActionStep[];
   defects: DetectedDefect[];
   scripts: PlaywrightScript[];
+  replayVideoUrl?: string;
+  artifactUrls?: string[];
   logs: string[];
   startedAt: string;
   completedAt?: string;

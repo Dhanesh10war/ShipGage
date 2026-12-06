@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import type {
   ActionStep,
@@ -34,6 +37,7 @@ import {
   resolvePlaywrightLocator,
   waitForDomMutationStability,
 } from './telemetryCollector';
+import { analyzeScreenshotWithGeminiVision } from './visualDiff';
 
 export const DEFAULT_DESKTOP_VIEWPORT = { width: 1366, height: 900 };
 export const DEFAULT_MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -50,6 +54,8 @@ export interface PlaywrightAuditOptions {
   maxActionsPerPage?: number;
   workerSecret?: string;
   captureScreenshots?: boolean;
+  recordVideo?: boolean;
+  geminiApiKey?: string;
   viewport?: ViewportSpec;
   viewports?: ViewportSpec[];
   onLog?: (line: string) => void;
@@ -337,6 +343,12 @@ export async function runPlaywrightAudit(
   const queue: BfsQueueEntry[] = [{ url: startUrl, depth: 0, trailSteps: [] }];
   queuedUrls.add(startUrl);
 
+  const shouldRecordVideo = options.recordVideo ?? true;
+  const videoTempDir = shouldRecordVideo
+    ? fs.mkdtempSync(path.join(os.tmpdir(), 'qaforge-video-'))
+    : null;
+  let replayVideoUrl: string | undefined;
+
   let browser: Browser | null = null;
   let context: BrowserContext | null = null;
 
@@ -354,8 +366,12 @@ export async function runPlaywrightAudit(
     context = await browser.newContext({
       viewport: primaryViewport,
       storageState: storageStateOption,
+      ...(videoTempDir
+        ? { recordVideo: { dir: videoTempDir, size: { width: 640, height: 420 } } }
+        : {}),
     });
     const page: Page = await context.newPage();
+    const recordedVideo = videoTempDir ? page.video() : null;
 
     const consoleEvents: ConsoleEvent[] = [];
     const networkEvents: NetworkEvent[] = [];
@@ -699,6 +715,21 @@ export async function runPlaywrightAudit(
     await context.close();
     context = null;
 
+    if (recordedVideo) {
+      try {
+        const videoPath = await recordedVideo.path();
+        if (videoPath && fs.existsSync(videoPath)) {
+          const buf = fs.readFileSync(videoPath);
+          if (buf.byteLength > 0 && buf.byteLength <= 2_500_000) {
+            replayVideoUrl = `data:video/webm;base64,${buf.toString('base64')}`;
+            log(`[Video] Recorded ${(buf.byteLength / 1024).toFixed(1)}KB WebM session replay.`);
+          }
+        }
+      } catch {
+        // Ignore unavailable video file
+      }
+    }
+
     // Phase 2: Multi-viewport responsive sweep
     await runResponsiveSweep({
       browser,
@@ -721,6 +752,21 @@ export async function runPlaywrightAudit(
       storageStateOption,
     });
 
+    const geminiKey = options.geminiApiKey ?? process.env.GEMINI_API_KEY;
+    if (geminiKey) {
+      for (const defect of verifiedDefects) {
+        if (defect.verificationStatus !== 'VERIFIED_DEFECT' || !defect.screenshotUrl) continue;
+        const vision = await analyzeScreenshotWithGeminiVision({
+          screenshotBase64: defect.screenshotUrl,
+          pageUrl: defect.pageUrl,
+          apiKey: geminiKey,
+        });
+        if (vision.analyzed) {
+          defect.geminiVisionReport = vision.summary;
+        }
+      }
+    }
+
     const verifiedOnly = verifiedDefects.filter(
       (d) => d.verificationStatus === 'VERIFIED_DEFECT'
     ).length;
@@ -742,6 +788,7 @@ export async function runPlaywrightAudit(
       steps,
       defects: verifiedDefects,
       scripts,
+      replayVideoUrl,
       logs,
       startedAt,
       completedAt: new Date().toISOString(),
@@ -749,5 +796,8 @@ export async function runPlaywrightAudit(
   } finally {
     if (context) await context.close().catch(() => {});
     if (browser) await browser.close().catch(() => {});
+    if (videoTempDir) {
+      fs.rmSync(videoTempDir, { recursive: true, force: true });
+    }
   }
 }

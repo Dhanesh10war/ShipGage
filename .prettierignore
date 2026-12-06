@@ -1,4 +1,5 @@
 dist
+dist-worker
 node_modules
 coverage
 package-lock.json
