@@ -60,6 +60,7 @@ export function extractPullRequestAuditTarget(eventName, payload) {
       triggerType: /** @type {const} */ ('CI_PULL_REQUEST'),
       repoFullName,
       prNumber: typeof pr?.number === 'number' ? pr.number : undefined,
+      headSha: typeof pr?.head?.sha === 'string' ? pr.head.sha : undefined,
       project: {
         id: `gh-pr-${pr?.number ?? Date.now()}`,
         name: `${repoFullName || 'GitHub PR'} #${pr?.number ?? ''}`.trim(),
@@ -103,6 +104,8 @@ export function extractPullRequestAuditTarget(eventName, payload) {
   return null;
 }
 
+export const QAFORGE_PR_COMMENT_MARKER = '<!-- qaforge-pr-verdict -->';
+
 /**
  * Formats a concise, engineer-friendly GitHub PR comment summarizing QAForge's verdict,
  * verified defects, replay video link, and ready-to-commit Playwright `.spec.ts` code.
@@ -115,6 +118,7 @@ export function formatPullRequestCommentMarkdown({ run, targetUrl }) {
   );
   const verdictIcon = run?.status === 'PASSED' ? 'PASS' : 'FAIL';
   const lines = [
+    QAFORGE_PR_COMMENT_MARKER,
     `### QAForge Verification Report — **${verdictIcon}**`,
     '',
     `- **Target URL:** ${targetUrl || run?.targetUrl}`,
@@ -153,7 +157,8 @@ export function formatPullRequestCommentMarkdown({ run, targetUrl }) {
 }
 
 /**
- * Posts a QAForge PR verification comment via GitHub Issues/PR Comments REST API.
+ * Upserts a sticky QAForge PR verification comment via GitHub Issues/PR Comments REST API
+ * (updates existing marked comment on subsequent commits instead of creating duplicate spam).
  * @param {{
  *   repo: string;
  *   prNumber: number;
@@ -172,14 +177,40 @@ export async function postPullRequestVerdictComment({
   if (!repo || !prNumber || !token?.trim()) {
     return { posted: false, reason: 'Missing repo, prNumber, or GITHUB_TOKEN' };
   }
-  const res = await fetchFn(`https://api.github.com/repos/${repo}/issues/${prNumber}/comments`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token.trim()}`,
-      Accept: 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-      'Content-Type': 'application/json',
-    },
+  const authHeaders = {
+    Authorization: `Bearer ${token.trim()}`,
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28',
+    'Content-Type': 'application/json',
+  };
+
+  let existingCommentId = null;
+  try {
+    const listRes = await fetchFn(
+      `https://api.github.com/repos/${repo}/issues/${prNumber}/comments?per_page=30`,
+      { method: 'GET', headers: authHeaders }
+    );
+    if (listRes.ok) {
+      const existing = await listRes.json();
+      if (Array.isArray(existing)) {
+        const match = existing.find(
+          (/** @type {any} */ c) =>
+            typeof c?.body === 'string' && c.body.includes(QAFORGE_PR_COMMENT_MARKER)
+        );
+        if (match?.id) existingCommentId = match.id;
+      }
+    }
+  } catch {
+    // Fall back to creating a new comment
+  }
+
+  const endpoint = existingCommentId
+    ? `https://api.github.com/repos/${repo}/issues/comments/${existingCommentId}`
+    : `https://api.github.com/repos/${repo}/issues/${prNumber}/comments`;
+
+  const res = await fetchFn(endpoint, {
+    method: existingCommentId ? 'PATCH' : 'POST',
+    headers: authHeaders,
     body: JSON.stringify({ body }),
   });
   if (!res.ok) {
@@ -187,7 +218,64 @@ export async function postPullRequestVerdictComment({
     return { posted: false, status: res.status, reason: errText || `HTTP ${res.status}` };
   }
   const json = await res.json();
-  return { posted: true, commentUrl: json.html_url };
+  return { posted: true, updated: Boolean(existingCommentId), commentUrl: json.html_url };
+}
+
+/**
+ * Publishes a native GitHub Check Run (pass/fail merge gate) for a pull request head SHA.
+ * @param {{
+ *   repo: string;
+ *   headSha: string;
+ *   run: any;
+ *   targetUrl?: string;
+ *   token: string;
+ *   fetchFn?: typeof fetch;
+ * }} params
+ */
+export async function publishGitHubCheckRun({
+  repo,
+  headSha,
+  run,
+  targetUrl,
+  token,
+  fetchFn = globalThis.fetch,
+}) {
+  if (!repo || !headSha || !token?.trim()) {
+    return { published: false, reason: 'Missing repo, headSha, or GITHUB_TOKEN' };
+  }
+  const verifiedCount = (run?.defects || []).filter(
+    (/** @type {any} */ d) => d.verificationStatus === 'VERIFIED_DEFECT'
+  ).length;
+  const conclusion = verifiedCount > 0 || run?.status === 'FAILED' ? 'failure' : 'success';
+  const res = await fetchFn(`https://api.github.com/repos/${repo}/check-runs`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token.trim()}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      name: 'QAForge 2x Replay Gate',
+      head_sha: headSha,
+      status: 'completed',
+      conclusion,
+      details_url: targetUrl || run?.targetUrl,
+      output: {
+        title:
+          verifiedCount > 0
+            ? `${verifiedCount} Replay-Verified Blocker(s) Detected`
+            : 'All Crawled Flows Passed 2/2 Gate',
+        summary: `States mapped: ${run?.pagesCrawledCount ?? 0} | Actions: ${run?.actionsExecutedCount ?? 0} | Flakes Quarantined: ${run?.intermittentWarningsCount ?? 0}`,
+      },
+    }),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    return { published: false, status: res.status, reason: errText || `HTTP ${res.status}` };
+  }
+  const json = await res.json();
+  return { published: true, checkRunUrl: json.html_url };
 }
 
 /** @param {unknown} text */

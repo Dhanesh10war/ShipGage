@@ -224,10 +224,16 @@ describe('QAForge Verification Bench UI (Phases 3 & 4)', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    // Sync & Privacy modal
+    // Sync & Privacy modal (Workspace, Team/API Keys & Billing tabs)
     fireEvent.click(screen.getByRole('button', { name: /Sync & Data/i }));
     expect(screen.getByText(/Privacy & Data Retention Controls/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Continue with GitHub/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Team & CI API Keys/i }));
+    expect(screen.getByText(/CI Pipeline API Keys/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Plan & Billing/i }));
+    expect(screen.getByText(/\$199\/mo/i)).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     // Edit & Create target project
     fireEvent.change(screen.getByLabelText(/Select Target Project/i), {

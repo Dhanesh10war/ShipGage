@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildR2ConfigFromEnv,
+  createR2PresignedGetUrl,
   signR2PutHeaders,
   uploadRunArtifactsToR2,
 } from '../../src/engine/r2Storage';
@@ -110,5 +111,18 @@ describe('Cloudflare R2 SigV4 Storage Client', () => {
     expect(result.run.defects[0].screenshotUrl).toBe(
       'https://cdn.qaforge.dev/runs/run-r2/defects/def-1.png'
     );
+  });
+
+  it('generates AWS SigV4 presigned GET URLs when private R2 buckets omit publicBaseUrl', async () => {
+    const privateCfg = { ...sampleConfig, publicBaseUrl: undefined };
+    const signedUrl = await createR2PresignedGetUrl({
+      config: privateCfg,
+      objectKey: 'runs/run-1/replay.webm',
+      expiresInSec: 3600,
+      timestamp: new Date('2026-12-06T00:00:00.000Z'),
+    });
+    expect(signedUrl).toContain('X-Amz-Algorithm=AWS4-HMAC-SHA256');
+    expect(signedUrl).toContain('X-Amz-Expires=3600');
+    expect(signedUrl).toContain('X-Amz-Signature=');
   });
 });

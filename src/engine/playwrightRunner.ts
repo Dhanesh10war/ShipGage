@@ -45,9 +45,62 @@ import {
   resolvePlaywrightLocatorWithHealing,
   waitForDomMutationStability,
 } from './telemetryCollector';
+import { isPrivateOrLoopbackHostname, validateCrawlTargetUrl } from './urlSecurity';
 import { analyzeScreenshotWithGeminiVision } from './visualDiff';
 
 export { normalizeCrawlUrl };
+
+function resolveTargetSecurityPolicy(
+  baseUrl: string,
+  explicitAllowPrivate?: boolean
+): { allowLocalhostOrigin?: string } {
+  const isProd = process.env.NODE_ENV === 'production';
+  const allowPrivateEnv =
+    explicitAllowPrivate ?? (!isProd || process.env.QAFORGE_ALLOW_PRIVATE_TARGETS === 'true');
+  const check = validateCrawlTargetUrl(baseUrl, { allowLocalhost: allowPrivateEnv });
+  if (!check.valid) {
+    throw new Error(check.reason);
+  }
+  const allowLocalhostOrigin = isPrivateOrLoopbackHostname(check.url.hostname)
+    ? check.url.origin
+    : undefined;
+  return { allowLocalhostOrigin };
+}
+
+async function createSsrfGuardedContext(
+  browser: Browser,
+  contextOptions: Parameters<Browser['newContext']>[0],
+  policy: { allowLocalhostOrigin?: string }
+): Promise<BrowserContext> {
+  const ctx = await browser.newContext(contextOptions);
+  await ctx.route('**/*', async (route) => {
+    const reqUrl = route.request().url();
+    if (reqUrl.startsWith('data:') || reqUrl.startsWith('blob:') || reqUrl === 'about:blank') {
+      await route.continue();
+      return;
+    }
+    try {
+      const parsed = new URL(reqUrl);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        await route.abort('blockedbyclient');
+        return;
+      }
+      if (isPrivateOrLoopbackHostname(parsed.hostname)) {
+        if (policy.allowLocalhostOrigin && parsed.origin === policy.allowLocalhostOrigin) {
+          await route.continue();
+          return;
+        }
+        await route.abort('blockedbyclient');
+        return;
+      }
+    } catch {
+      await route.abort('blockedbyclient');
+      return;
+    }
+    await route.continue();
+  });
+  return ctx;
+}
 
 export const DEFAULT_DESKTOP_VIEWPORT = { width: 1366, height: 900 };
 export const DEFAULT_MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -65,6 +118,7 @@ export interface PlaywrightAuditOptions {
   workerSecret?: string;
   captureScreenshots?: boolean;
   recordVideo?: boolean;
+  allowPrivateTargets?: boolean;
   geminiApiKey?: string;
   viewport?: ViewportSpec;
   viewports?: ViewportSpec[];
@@ -88,16 +142,21 @@ async function runResponsiveSweep(params: {
   storageStateOption?: StorageState;
   captureScreenshots: boolean;
   candidateDefects: CandidateDefect[];
+  securityPolicy: { allowLocalhostOrigin?: string };
   log: (msg: string) => void;
 }): Promise<void> {
   for (const secViewport of params.viewports) {
     params.log(
       `Running responsive viewport pass (${secViewport.width}x${secViewport.height}) across ${params.discoveredUrls.length} URL(s)`
     );
-    const vpContext = await params.browser.newContext({
-      viewport: secViewport,
-      storageState: params.storageStateOption,
-    });
+    const vpContext = await createSsrfGuardedContext(
+      params.browser,
+      {
+        viewport: secViewport,
+        storageState: params.storageStateOption,
+      },
+      params.securityPolicy
+    );
     const vpPage = await vpContext.newPage();
     const vpConsole: ConsoleEvent[] = [];
     const vpNetwork: NetworkEvent[] = [];
@@ -170,6 +229,7 @@ async function runPlaywrightReplayGate(params: {
   runId: string;
   primaryViewport: ViewportSpec;
   storageStateOption?: StorageState;
+  securityPolicy: { allowLocalhostOrigin?: string };
 }): Promise<{
   verifiedDefects: DetectedDefect[];
   scripts: PlaywrightScript[];
@@ -196,10 +256,14 @@ async function runPlaywrightReplayGate(params: {
       defectId: `def-${params.runId}-${i + 1}`,
       requiredPasses: 2,
       replayExecutor: async (reproSteps, targetCandidate) => {
-        const replayCtx = await params.browser.newContext({
-          viewport: replayViewport,
-          storageState: params.storageStateOption,
-        });
+        const replayCtx = await createSsrfGuardedContext(
+          params.browser,
+          {
+            viewport: replayViewport,
+            storageState: params.storageStateOption,
+          },
+          params.securityPolicy
+        );
         const replayPage = await replayCtx.newPage();
         const rConsole: ConsoleEvent[] = [];
         const rNetwork: NetworkEvent[] = [];
@@ -363,6 +427,7 @@ export async function runPlaywrightAudit(
   const clickedGlobalNavLocators = new Set<string>();
 
   const startUrl = normalizeCrawlUrl(project.baseUrl, project.baseUrl) ?? project.baseUrl;
+  const securityPolicy = resolveTargetSecurityPolicy(startUrl, options.allowPrivateTargets);
   const queue: BfsQueueEntry[] = [{ url: startUrl, depth: 0, trailSteps: [] }];
   queuedUrls.add(startUrl);
 
@@ -386,13 +451,17 @@ export async function runPlaywrightAudit(
         ? parsedAuth.storageState
         : undefined;
 
-    context = await browser.newContext({
-      viewport: primaryViewport,
-      storageState: storageStateOption,
-      ...(videoTempDir
-        ? { recordVideo: { dir: videoTempDir, size: { width: 640, height: 420 } } }
-        : {}),
-    });
+    context = await createSsrfGuardedContext(
+      browser,
+      {
+        viewport: primaryViewport,
+        storageState: storageStateOption,
+        ...(videoTempDir
+          ? { recordVideo: { dir: videoTempDir, size: { width: 640, height: 420 } } }
+          : {}),
+      },
+      securityPolicy
+    );
     const page: Page = await context.newPage();
     const recordedVideo = videoTempDir ? page.video() : null;
 
@@ -750,6 +819,7 @@ export async function runPlaywrightAudit(
       storageStateOption,
       captureScreenshots,
       candidateDefects,
+      securityPolicy,
       log,
     });
 
@@ -761,6 +831,7 @@ export async function runPlaywrightAudit(
       runId,
       primaryViewport,
       storageStateOption,
+      securityPolicy,
     });
 
     const geminiKey = options.geminiApiKey ?? process.env.GEMINI_API_KEY;
@@ -828,9 +899,10 @@ export interface FastDefectReplayResult {
 export async function replaySingleDefect(
   project: Project,
   defect: DetectedDefect,
-  options: { workerSecret?: string } = {}
+  options: { workerSecret?: string; allowPrivateTargets?: boolean } = {}
 ): Promise<FastDefectReplayResult> {
   const startedAt = Date.now();
+  const securityPolicy = resolveTargetSecurityPolicy(project.baseUrl, options.allowPrivateTargets);
   const resolvedStorageJson = await resolveWorkerStorageState(
     project,
     options.workerSecret ?? process.env.QAFORGE_VAULT_SECRET
@@ -848,10 +920,14 @@ export async function replaySingleDefect(
   });
 
   const viewport = defect.visualEvidence?.viewport ?? DEFAULT_DESKTOP_VIEWPORT;
-  const ctx = await browser.newContext({
-    viewport,
-    storageState: storageStateOption,
-  });
+  const ctx = await createSsrfGuardedContext(
+    browser,
+    {
+      viewport,
+      storageState: storageStateOption,
+    },
+    securityPolicy
+  );
   const page = await ctx.newPage();
   const rConsole: ConsoleEvent[] = [];
   const rNetwork: NetworkEvent[] = [];

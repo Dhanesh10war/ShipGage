@@ -3,10 +3,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { verifyStripeWebhookSignature } from '../../worker/billing.mjs';
 import {
   extractPullRequestAuditTarget,
   formatPullRequestCommentMarkdown,
   postPullRequestVerdictComment,
+  publishGitHubCheckRun,
+  QAFORGE_PR_COMMENT_MARKER,
   verifyGitHubWebhookSignature,
 } from '../../worker/githubWebhook.mjs';
 import { createWorkerJobQueue } from '../../worker/jobQueue.mjs';
@@ -227,5 +230,63 @@ describe('QAForge Production Worker Modules', () => {
     });
     expect(postRes.posted).toBe(true);
     expect(capturedUrl).toBe('https://api.github.com/repos/acme/checkout/issues/42/comments');
+
+    // Sticky PR comment updates existing marker comment via PATCH and posts GitHub Check Run
+    let patchMethod = '';
+    const updatedRes = await postPullRequestVerdictComment({
+      repo: 'acme/checkout',
+      prNumber: 42,
+      token: 'ghp_test_token',
+      body: md,
+      fetchFn: async (url, init) => {
+        if (String(url).includes('/issues/42/comments?per_page=30')) {
+          return new Response(
+            JSON.stringify([{ id: 777, body: `${QAFORGE_PR_COMMENT_MARKER}\nold` }]),
+            { status: 200 }
+          );
+        }
+        patchMethod = String(init?.method || '');
+        return new Response(JSON.stringify({ html_url: 'https://github.com/comment/777' }), {
+          status: 200,
+        });
+      },
+    });
+    expect(updatedRes.posted).toBe(true);
+    expect(updatedRes.updated).toBe(true);
+    expect(patchMethod).toBe('PATCH');
+
+    const checkRun = await publishGitHubCheckRun({
+      repo: 'acme/checkout',
+      headSha: 'abc123def',
+      run: {
+        status: 'FAILED',
+        pagesCrawledCount: 2,
+        actionsExecutedCount: 4,
+        intermittentWarningsCount: 0,
+        defects: [{ verificationStatus: 'VERIFIED_DEFECT' }],
+      },
+      targetUrl: 'https://preview.app.dev',
+      token: 'ghp_test_token',
+      fetchFn: async () =>
+        new Response(JSON.stringify({ html_url: 'https://github.com/runs/1' }), { status: 201 }),
+    });
+    expect(checkRun.published).toBe(true);
+  });
+
+  it('verifies Stripe HMAC-SHA256 webhook signatures with replay-window enforcement', () => {
+    const secret = 'whsec_stripe_123';
+    const rawBody = JSON.stringify({ id: 'evt_1', type: 'checkout.session.completed' });
+    const nowSec = 1_700_000_000;
+    const sig = crypto.createHmac('sha256', secret).update(`${nowSec}.${rawBody}`).digest('hex');
+
+    expect(
+      verifyStripeWebhookSignature(rawBody, `t=${nowSec},v1=${sig}`, secret, nowSec + 10)
+    ).toBe(true);
+    expect(
+      verifyStripeWebhookSignature(rawBody, `t=${nowSec},v1=${sig}`, secret, nowSec + 900)
+    ).toBe(false);
+    expect(
+      verifyStripeWebhookSignature(rawBody, `t=${nowSec},v1=deadbeef`, secret, nowSec + 10)
+    ).toBe(false);
   });
 });

@@ -225,8 +225,42 @@ async function main() {
       );
     }
 
+    // 7. Production readiness: /readyz, /billing/plans, and crawl-target SSRF metadata block
+    const readyRes = await fetch(`${workerBase}/readyz`).then((r) => r.json());
+    if (!readyRes.ready) {
+      throw new Error(`Expected /readyz { ready: true }, got ${JSON.stringify(readyRes)}`);
+    }
+    const plansRes = await fetch(`${workerBase}/billing/plans`, {
+      headers: { Authorization: 'Bearer worker-e2e-secret' },
+    }).then((r) => r.json());
+    if (!plansRes.plans?.growth || !plansRes.plans?.enterprise) {
+      throw new Error(`Expected billing plan catalog, got ${JSON.stringify(plansRes)}`);
+    }
+    const crawlSsrfRes = await fetch(`${workerBase}/audit`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer worker-e2e-secret',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        project: {
+          id: 'proj-ssrf',
+          name: 'Metadata Attack',
+          baseUrl: 'http://169.254.169.254/latest/meta-data',
+          allowedDomains: [],
+          destructiveActionsBlocked: true,
+          createdAt: new Date().toISOString(),
+        },
+      }),
+    });
+    if (crawlSsrfRes.status !== 400) {
+      throw new Error(
+        `Expected /audit crawl SSRF guard to return HTTP 400, got ${crawlSsrfRes.status}`
+      );
+    }
+
     console.log(
-      `[PASS] Standalone Worker E2E verified (/health, /audit -> ${run.defectsCount} defect(s) + ${(videoBuf.byteLength / 1024).toFixed(1)}KB WebM artifact, /audit/stream NDJSON, POST /jobs -> stream, POST /replay-defect, SSRF guard, /webhooks/github CI_PULL_REQUEST trigger)`
+      `[PASS] Standalone Worker E2E verified (/health, /readyz, /audit -> ${run.defectsCount} defect(s) + ${(videoBuf.byteLength / 1024).toFixed(1)}KB WebM artifact, /audit/stream NDJSON, POST /jobs -> stream, POST /replay-defect, /billing/plans, SSRF webhook + crawl guards, /webhooks/github CI_PULL_REQUEST trigger)`
     );
   } finally {
     workerServer.close();

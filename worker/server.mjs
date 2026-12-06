@@ -3,18 +3,38 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  BILLING_PLANS,
+  createStripeCheckoutSession,
+  createStripePortalSession,
+  resolveStripePriceId,
+  verifyStripeWebhookSignature,
+} from './billing.mjs';
+import {
   extractPullRequestAuditTarget,
   formatPullRequestCommentMarkdown,
   postPullRequestVerdictComment,
+  publishGitHubCheckRun,
   verifyGitHubWebhookSignature,
 } from './githubWebhook.mjs';
 import { createWorkerJobQueue } from './jobQueue.mjs';
 import {
   checkRateLimitBucket,
   isAuthorizedWorkerRequest,
+  resolveClientIp,
   resolveWorkerSecretFromEnv,
 } from './kmsVault.mjs';
+import { validateCrawlTargetNetworkSafe } from './networkGuard.mjs';
 import { runScheduledAudits } from './scheduler.mjs';
+import {
+  buildSupabaseServiceConfig,
+  consumeOrgMonthlyQuota,
+  enqueueDurableAuditJob,
+  getOrgBillingStatus,
+  listScheduledProjectsFromSupabase,
+  recordAuditLog,
+  updateDurableAuditJob,
+  upsertOrgSubscription,
+} from './supabaseStore.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, '..');
@@ -117,11 +137,63 @@ export async function createWorkerServer(options = {}) {
     env.QAFORGE_ARTIFACT_DIR ??
     path.join(projectRoot, 'test-results', 'worker-artifacts');
 
-  const allowedCorsOrigin = env.QAFORGE_ALLOWED_ORIGIN?.trim() || '*';
+  const rawAllowedCors = env.QAFORGE_ALLOWED_ORIGIN?.trim();
+  const allowedOriginsList = rawAllowedCors
+    ? rawAllowedCors
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
   const maxConcurrentAudits = Math.max(1, Number(env.QAFORGE_MAX_CONCURRENCY || 2));
   const monthlyRunLimit = Math.max(0, Number(env.QAFORGE_MONTHLY_RUN_LIMIT || 0));
+  const supabaseCfg = buildSupabaseServiceConfig(env);
+  const allowPrivateTargets =
+    env.NODE_ENV !== 'production' || env.QAFORGE_ALLOW_PRIVATE_TARGETS === 'true';
   const rateBuckets = new Map();
   let activeAudits = 0;
+
+  /**
+   * @param {string} rawUrl
+   * @returns {Promise<{ valid: true; url?: URL } | { valid: false; reason: string }>}
+   */
+  const assertSafeTargetUrl = async (rawUrl) => {
+    if (typeof engine.validateCrawlTargetUrl !== 'function') {
+      return { valid: true };
+    }
+    return validateCrawlTargetNetworkSafe(rawUrl, engine, {
+      allowLocalhost: allowPrivateTargets,
+    });
+  };
+
+  /**
+   * @param {string | undefined} orgId
+   * @returns {Promise<
+   *   | { allowed: true; runsUsed?: number; monthlyLimit?: number; planTier?: string }
+   *   | { allowed: false; runsUsed: number; monthlyLimit: number; planTier?: string }
+   * >}
+   */
+  const enforceOrgQuota = async (orgId) => {
+    if (!supabaseCfg || !orgId) return { allowed: true };
+    try {
+      const q = await consumeOrgMonthlyQuota(supabaseCfg, orgId);
+      if (q.allowed) {
+        return {
+          allowed: true,
+          runsUsed: q.runsUsed,
+          monthlyLimit: q.monthlyLimit,
+          planTier: q.planTier,
+        };
+      }
+      return {
+        allowed: false,
+        runsUsed: q.runsUsed,
+        monthlyLimit: q.monthlyLimit,
+        planTier: q.planTier,
+      };
+    } catch {
+      return { allowed: true };
+    }
+  };
 
   /**
    * @param {any} run
@@ -141,22 +213,51 @@ export async function createWorkerServer(options = {}) {
     monthlyRunLimit,
     executeJobFn: async ({ project, options: jobOpts, onLog }) => {
       const workerSecret = resolveWorkerSecretFromEnv(env, jobOpts.workerSecret);
-      const run = await engine.runPlaywrightAudit(project, {
-        ...jobOpts,
-        workerSecret,
-        geminiApiKey: env.GEMINI_API_KEY,
-        onLog,
-      });
-      return persistArtifacts(run, jobOpts.hostOrigin || 'http://127.0.0.1');
+      const durableId = jobOpts.durableJobId;
+      try {
+        const run = await engine.runPlaywrightAudit(project, {
+          ...jobOpts,
+          workerSecret,
+          allowPrivateTargets,
+          geminiApiKey: env.GEMINI_API_KEY,
+          onLog,
+        });
+        const persisted = await persistArtifacts(run, jobOpts.hostOrigin || 'http://127.0.0.1');
+        if (supabaseCfg && durableId) {
+          await updateDurableAuditJob(supabaseCfg, durableId, {
+            status: 'COMPLETED',
+            completed_at: new Date().toISOString(),
+            logs_json: persisted.logs ?? [],
+          }).catch(() => {});
+        }
+        return persisted;
+      } catch (err) {
+        if (supabaseCfg && durableId) {
+          await updateDurableAuditJob(supabaseCfg, durableId, {
+            status: 'FAILED',
+            completed_at: new Date().toISOString(),
+            error_message: err instanceof Error ? err.message : String(err),
+          }).catch(() => {});
+        }
+        throw err;
+      }
     },
   });
 
   const server = http.createServer(async (req, res) => {
-    res.setHeader('Access-Control-Allow-Origin', allowedCorsOrigin);
+    const reqOrigin = typeof req.headers.origin === 'string' ? req.headers.origin : '';
+    if (allowedOriginsList.length > 0) {
+      if (reqOrigin && allowedOriginsList.includes(reqOrigin)) {
+        res.setHeader('Access-Control-Allow-Origin', reqOrigin);
+        res.setHeader('Vary', 'Origin');
+      }
+    } else if (env.NODE_ENV !== 'production') {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+    }
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader(
       'Access-Control-Allow-Headers',
-      'Content-Type, Authorization, X-QAForge-Secret, X-Hub-Signature-256, X-GitHub-Event'
+      'Content-Type, Authorization, X-QAForge-Secret, X-Hub-Signature-256, X-GitHub-Event, Stripe-Signature'
     );
 
     if (req.method === 'OPTIONS') {
@@ -167,18 +268,24 @@ export async function createWorkerServer(options = {}) {
 
     const reqUrl = new URL(req.url || '/', `http://${req.headers.host || '127.0.0.1'}`);
     const origin = `${reqUrl.protocol}//${reqUrl.host}`;
-    const clientIp = String(req.socket?.remoteAddress || 'unknown');
+    const clientIp = resolveClientIp(req.headers, req.socket?.remoteAddress);
 
     try {
-      if (req.method === 'GET' && reqUrl.pathname === '/health') {
+      if (
+        req.method === 'GET' &&
+        (reqUrl.pathname === '/health' || reqUrl.pathname === '/readyz')
+      ) {
         sendJson(res, 200, {
           ok: true,
+          ready: true,
           service: 'qaforge-worker',
           version: '1.0.0',
           activeAudits,
           maxConcurrentAudits,
           queueStats: jobQueue.getStats(),
           r2Configured: Boolean(engine.buildR2ConfigFromEnv(env)),
+          supabaseConfigured: Boolean(supabaseCfg),
+          stripeConfigured: Boolean(env.STRIPE_SECRET_KEY),
           geminiVisionConfigured: Boolean(env.GEMINI_API_KEY),
         });
         return;
@@ -226,6 +333,47 @@ export async function createWorkerServer(options = {}) {
         return;
       }
 
+      if (req.method === 'POST' && reqUrl.pathname === '/webhooks/stripe') {
+        const rawBody = await readRawBody(req);
+        const signature = req.headers['stripe-signature'];
+        if (!verifyStripeWebhookSignature(rawBody, signature, env.STRIPE_WEBHOOK_SECRET)) {
+          sendJson(res, 401, { error: 'Invalid Stripe webhook signature' });
+          return;
+        }
+        const event = JSON.parse(rawBody.toString('utf8') || '{}');
+        const obj = event.data?.object || {};
+        const orgId = obj.metadata?.org_id || obj.client_reference_id;
+        if (supabaseCfg && orgId) {
+          if (
+            event.type === 'checkout.session.completed' ||
+            event.type === 'customer.subscription.updated'
+          ) {
+            const tierRaw = obj.metadata?.plan_tier;
+            const planTier = tierRaw === 'enterprise' || tierRaw === 'growth' ? tierRaw : 'starter';
+            await upsertOrgSubscription(supabaseCfg, {
+              orgId,
+              stripeCustomerId: obj.customer,
+              stripeSubscriptionId: obj.subscription || obj.id,
+              planTier,
+              status: obj.status || 'active',
+              currentPeriodEnd: obj.current_period_end
+                ? new Date(obj.current_period_end * 1000).toISOString()
+                : undefined,
+            });
+          } else if (event.type === 'customer.subscription.deleted') {
+            await upsertOrgSubscription(supabaseCfg, {
+              orgId,
+              stripeCustomerId: obj.customer,
+              stripeSubscriptionId: obj.id,
+              planTier: 'starter',
+              status: 'canceled',
+            });
+          }
+        }
+        sendJson(res, 200, { received: true });
+        return;
+      }
+
       if (req.method === 'POST' && reqUrl.pathname === '/webhooks/github') {
         const rawBody = await readRawBody(req);
         const signature = req.headers['x-hub-signature-256'];
@@ -240,6 +388,11 @@ export async function createWorkerServer(options = {}) {
           sendJson(res, 202, { accepted: false, reason: 'No preview URL or actionable PR event' });
           return;
         }
+        const targetSafety = await assertSafeTargetUrl(target.project.baseUrl);
+        if (!targetSafety.valid) {
+          sendJson(res, 400, { error: targetSafety.reason });
+          return;
+        }
         if (activeAudits >= maxConcurrentAudits) {
           sendJson(res, 429, { error: 'Worker concurrency capacity reached; retry shortly.' });
           return;
@@ -251,26 +404,40 @@ export async function createWorkerServer(options = {}) {
           let run = await engine.runPlaywrightAudit(target.project, {
             triggerType: target.triggerType,
             workerSecret,
+            allowPrivateTargets,
             geminiApiKey: env.GEMINI_API_KEY,
           });
           run = await persistArtifacts(run, origin);
 
           let prCommentPosted = false;
-          if (target.repoFullName && target.prNumber && env.GITHUB_TOKEN) {
-            const commentBody = formatPullRequestCommentMarkdown({
-              run,
-              targetUrl: target.project.baseUrl,
-            });
-            const commentRes = await postPullRequestVerdictComment({
-              repo: target.repoFullName,
-              prNumber: target.prNumber,
-              token: env.GITHUB_TOKEN,
-              body: commentBody,
-            });
-            prCommentPosted = commentRes.posted;
+          let checkRunPublished = false;
+          if (target.repoFullName && env.GITHUB_TOKEN) {
+            if (target.prNumber) {
+              const commentBody = formatPullRequestCommentMarkdown({
+                run,
+                targetUrl: target.project.baseUrl,
+              });
+              const commentRes = await postPullRequestVerdictComment({
+                repo: target.repoFullName,
+                prNumber: target.prNumber,
+                token: env.GITHUB_TOKEN,
+                body: commentBody,
+              });
+              prCommentPosted = commentRes.posted;
+            }
+            if (target.headSha) {
+              const checkRes = await publishGitHubCheckRun({
+                repo: target.repoFullName,
+                headSha: target.headSha,
+                run,
+                targetUrl: target.project.baseUrl,
+                token: env.GITHUB_TOKEN,
+              });
+              checkRunPublished = checkRes.published;
+            }
           }
 
-          sendJson(res, 200, { ...run, prCommentPosted });
+          sendJson(res, 200, { ...run, prCommentPosted, checkRunPublished });
         } finally {
           activeAudits = Math.max(0, activeAudits - 1);
         }
@@ -290,12 +457,42 @@ export async function createWorkerServer(options = {}) {
           sendJson(res, 400, { error: 'Missing project.baseUrl' });
           return;
         }
+        const targetSafety = await assertSafeTargetUrl(payload.project.baseUrl);
+        if (!targetSafety.valid) {
+          sendJson(res, 400, { error: targetSafety.reason });
+          return;
+        }
+        const quota = await enforceOrgQuota(payload.orgId);
+        if (!quota.allowed) {
+          sendJson(res, 429, {
+            error: `Monthly plan quota exceeded (${quota.runsUsed}/${quota.monthlyLimit}). Upgrade to continue.`,
+          });
+          return;
+        }
+        let durableJobId;
+        if (supabaseCfg && payload.orgId && payload.project.id) {
+          const row = await enqueueDurableAuditJob(supabaseCfg, {
+            orgId: payload.orgId,
+            projectId: payload.project.id,
+            triggerType: payload.options?.triggerType || 'MANUAL',
+            payload: { baseUrl: payload.project.baseUrl },
+          }).catch(() => null);
+          durableJobId = row?.id;
+          await recordAuditLog(supabaseCfg, {
+            orgId: payload.orgId,
+            action: 'audit.queued',
+            resourceType: 'project',
+            resourceId: payload.project.id,
+            metadata: { baseUrl: payload.project.baseUrl },
+          }).catch(() => {});
+        }
         const enqueued = jobQueue.enqueue({
           project: payload.project,
           options: {
             ...(payload.options || {}),
             workerSecret: payload.workerSecret,
             hostOrigin: origin,
+            durableJobId,
           },
         });
         if (!enqueued.accepted) {
@@ -304,6 +501,7 @@ export async function createWorkerServer(options = {}) {
         }
         sendJson(res, 202, {
           jobId: enqueued.jobId,
+          durableJobId,
           status: enqueued.status,
           pollUrl: `${origin}/jobs/${enqueued.jobId}`,
           streamUrl: `${origin}/jobs/${enqueued.jobId}/stream`,
@@ -353,6 +551,18 @@ export async function createWorkerServer(options = {}) {
           sendJson(res, 400, { error: 'Missing project.baseUrl' });
           return;
         }
+        const targetSafety = await assertSafeTargetUrl(payload.project.baseUrl);
+        if (!targetSafety.valid) {
+          sendJson(res, 400, { error: targetSafety.reason });
+          return;
+        }
+        const quota = await enforceOrgQuota(payload.orgId);
+        if (!quota.allowed) {
+          sendJson(res, 429, {
+            error: `Monthly plan quota exceeded (${quota.runsUsed}/${quota.monthlyLimit}). Upgrade to continue.`,
+          });
+          return;
+        }
         if (activeAudits >= maxConcurrentAudits) {
           sendJson(res, 429, { error: 'Worker concurrency capacity reached; retry shortly.' });
           return;
@@ -364,6 +574,7 @@ export async function createWorkerServer(options = {}) {
           let run = await engine.runPlaywrightAudit(payload.project, {
             ...(payload.options || {}),
             workerSecret,
+            allowPrivateTargets,
             geminiApiKey: env.GEMINI_API_KEY,
           });
           run = await persistArtifacts(run, origin);
@@ -381,6 +592,11 @@ export async function createWorkerServer(options = {}) {
           sendJson(res, 400, { error: 'Missing project.baseUrl' });
           return;
         }
+        const targetSafety = await assertSafeTargetUrl(payload.project.baseUrl);
+        if (!targetSafety.valid) {
+          sendJson(res, 400, { error: targetSafety.reason });
+          return;
+        }
         if (activeAudits >= maxConcurrentAudits) {
           sendJson(res, 429, { error: 'Worker concurrency capacity reached; retry shortly.' });
           return;
@@ -396,6 +612,7 @@ export async function createWorkerServer(options = {}) {
           let run = await engine.runPlaywrightAudit(payload.project, {
             ...(payload.options || {}),
             workerSecret,
+            allowPrivateTargets,
             geminiApiKey: env.GEMINI_API_KEY,
             onLog: (/** @type {string} */ line) => {
               if (!res.writableEnded) {
@@ -428,15 +645,28 @@ export async function createWorkerServer(options = {}) {
           sendJson(res, 400, { error: 'Missing project or defect payload' });
           return;
         }
+        const targetSafety = await assertSafeTargetUrl(project.baseUrl);
+        if (!targetSafety.valid) {
+          sendJson(res, 400, { error: targetSafety.reason });
+          return;
+        }
         const effectiveSecret = resolveWorkerSecretFromEnv(env, workerSecret);
         const replayRes = await engine.replaySingleDefect(project, defect, {
           workerSecret: effectiveSecret,
+          allowPrivateTargets,
         });
         sendJson(res, 200, replayRes);
         return;
       }
 
       if (req.method === 'POST' && reqUrl.pathname === '/verify-spec') {
+        if (env.NODE_ENV === 'production' && env.QAFORGE_SANDBOX_SPEC_RUNNER !== 'true') {
+          sendJson(res, 403, {
+            error:
+              'Arbitrary .spec.ts execution on shared cloud workers requires QAFORGE_SANDBOX_SPEC_RUNNER=true inside an isolated sandbox container.',
+          });
+          return;
+        }
         const rawBody = await readRawBody(req);
         const { fileName, codeContent } = JSON.parse(rawBody.toString('utf8') || '{}');
         if (!codeContent || typeof codeContent !== 'string') {
@@ -449,6 +679,84 @@ export async function createWorkerServer(options = {}) {
           projectRoot,
         });
         sendJson(res, 200, verification);
+        return;
+      }
+
+      if (req.method === 'GET' && reqUrl.pathname === '/billing/plans') {
+        sendJson(res, 200, { plans: BILLING_PLANS });
+        return;
+      }
+
+      if (req.method === 'GET' && reqUrl.pathname === '/billing/status') {
+        const orgId = reqUrl.searchParams.get('orgId')?.trim();
+        if (!orgId) {
+          sendJson(res, 400, { error: 'Missing orgId query parameter' });
+          return;
+        }
+        if (!supabaseCfg) {
+          sendJson(res, 200, {
+            orgId,
+            planTier: 'starter',
+            status: 'active',
+            runsUsedCurrentMonth: jobQueue.getStats().totalRunsMetered,
+            monthlyRunLimit: monthlyRunLimit || 150,
+          });
+          return;
+        }
+        const status = await getOrgBillingStatus(supabaseCfg, orgId);
+        sendJson(res, 200, status);
+        return;
+      }
+
+      if (req.method === 'POST' && reqUrl.pathname === '/billing/checkout') {
+        const rawBody = await readRawBody(req);
+        const { orgId, orgEmail, planTier, successUrl, cancelUrl } = JSON.parse(
+          rawBody.toString('utf8') || '{}'
+        );
+        const stripeSecret = env.STRIPE_SECRET_KEY?.trim();
+        const priceId = resolveStripePriceId(planTier, env);
+        if (!stripeSecret || !priceId) {
+          sendJson(res, 503, {
+            error:
+              'Stripe billing is not configured on this worker (set STRIPE_SECRET_KEY & STRIPE_PRICE_*).',
+          });
+          return;
+        }
+        if (!orgId || !successUrl || !cancelUrl) {
+          sendJson(res, 400, { error: 'Missing orgId, successUrl, or cancelUrl' });
+          return;
+        }
+        const session = await createStripeCheckoutSession({
+          secretKey: stripeSecret,
+          priceId,
+          orgId,
+          orgEmail,
+          planTier,
+          successUrl,
+          cancelUrl,
+        });
+        sendJson(res, 200, session);
+        return;
+      }
+
+      if (req.method === 'POST' && reqUrl.pathname === '/billing/portal') {
+        const rawBody = await readRawBody(req);
+        const { customerId, returnUrl } = JSON.parse(rawBody.toString('utf8') || '{}');
+        const stripeSecret = env.STRIPE_SECRET_KEY?.trim();
+        if (!stripeSecret) {
+          sendJson(res, 503, { error: 'Stripe billing is not configured.' });
+          return;
+        }
+        if (!customerId || !returnUrl) {
+          sendJson(res, 400, { error: 'Missing customerId or returnUrl' });
+          return;
+        }
+        const portal = await createStripePortalSession({
+          secretKey: stripeSecret,
+          customerId,
+          returnUrl,
+        });
+        sendJson(res, 200, portal);
         return;
       }
 
@@ -505,14 +813,25 @@ export async function createWorkerServer(options = {}) {
 
       if (req.method === 'POST' && reqUrl.pathname === '/cron/nightly') {
         const rawBody = await readRawBody(req);
-        const { projects = [] } = JSON.parse(rawBody.toString('utf8') || '{}');
+        const parsedCron = JSON.parse(rawBody.toString('utf8') || '{}');
+        let projects = Array.isArray(parsedCron.projects) ? parsedCron.projects : [];
+        if (projects.length === 0 && supabaseCfg) {
+          projects = await listScheduledProjectsFromSupabase(supabaseCfg);
+        }
+        const safeProjects = [];
+        for (const p of projects) {
+          if (!p?.baseUrl) continue;
+          const safety = await assertSafeTargetUrl(p.baseUrl);
+          if (safety.valid) safeProjects.push(p);
+        }
         const workerSecret = resolveWorkerSecretFromEnv(env);
         const summary = await runScheduledAudits({
-          projects,
+          projects: safeProjects,
           runAuditFn: (/** @type {any} */ proj, /** @type {{ triggerType: string }} */ opts) =>
             engine.runPlaywrightAudit(proj, {
               ...opts,
               workerSecret,
+              allowPrivateTargets,
               geminiApiKey: env.GEMINI_API_KEY,
             }),
           persistArtifactsFn: (/** @type {any} */ run) => persistArtifacts(run, origin),

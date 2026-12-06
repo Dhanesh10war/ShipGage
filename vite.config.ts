@@ -23,6 +23,15 @@ function qaforgeLocalBridgePlugin(): Plugin {
           res.setHeader('Cache-Control', 'no-cache');
           try {
             const payload = JSON.parse(body || '{}');
+            const sec = await server.ssrLoadModule('/src/engine/urlSecurity.ts');
+            const check = sec.validateCrawlTargetUrl(payload.project?.baseUrl ?? '', {
+              allowLocalhost: true,
+            });
+            if (!check.valid) {
+              res.statusCode = 400;
+              res.end(check.reason);
+              return;
+            }
             const mod = await server.ssrLoadModule('/src/engine/playwrightRunner.ts');
             const run = await mod.runPlaywrightAudit(payload.project, {
               onLog: (line: string) => {
@@ -55,6 +64,15 @@ function qaforgeLocalBridgePlugin(): Plugin {
         req.on('end', async () => {
           try {
             const payload = JSON.parse(body || '{}');
+            const sec = await server.ssrLoadModule('/src/engine/urlSecurity.ts');
+            const check = sec.validateCrawlTargetUrl(payload.project?.baseUrl ?? '', {
+              allowLocalhost: true,
+            });
+            if (!check.valid) {
+              res.statusCode = 400;
+              res.end(check.reason);
+              return;
+            }
             const mod = await server.ssrLoadModule('/src/engine/playwrightRunner.ts');
             const run = await mod.runPlaywrightAudit(payload.project);
             res.setHeader('Content-Type', 'application/json');
@@ -109,9 +127,13 @@ function qaforgeLocalBridgePlugin(): Plugin {
         req.on('end', async () => {
           try {
             const payload = JSON.parse(body || '{}');
-            if (!payload.project?.baseUrl || !payload.defect) {
+            const sec = await server.ssrLoadModule('/src/engine/urlSecurity.ts');
+            const check = sec.validateCrawlTargetUrl(payload.project?.baseUrl ?? '', {
+              allowLocalhost: true,
+            });
+            if (!check.valid) {
               res.statusCode = 400;
-              res.end('Missing project or defect payload');
+              res.end(check.reason);
               return;
             }
             const mod = await server.ssrLoadModule('/src/engine/playwrightRunner.ts');

@@ -24,7 +24,13 @@ import {
   saveProjects,
   saveTestRuns,
 } from './storage/persistence';
-import { loadSupabaseSession, type SupabaseSession } from './storage/supabaseClient';
+import {
+  completeOAuthSessionFromHash,
+  getSupabaseConfig,
+  loadSupabaseSession,
+  syncTestRunToSupabase,
+  type SupabaseSession,
+} from './storage/supabaseClient';
 import type { DetectedDefect, PlaywrightScript, Project, TestRun, TestRunStatus } from './types';
 
 async function streamLocalDevAudit(
@@ -137,6 +143,27 @@ export default function App() {
           }
         })
         .catch(() => {});
+    }
+
+    if (typeof window !== 'undefined' && window.location.hash.includes('access_token=')) {
+      const cfg = getSupabaseConfig();
+      if (cfg) {
+        completeOAuthSessionFromHash({
+          config: cfg,
+          hashFragment: window.location.hash,
+        })
+          .then((sess) => {
+            if (active && sess) {
+              setSupabaseSession(sess);
+              window.history.replaceState(
+                null,
+                '',
+                window.location.pathname + window.location.search
+              );
+            }
+          })
+          .catch(() => {});
+      }
     }
 
     if (import.meta.env.DEV && import.meta.env.MODE !== 'test') {
@@ -316,6 +343,8 @@ export default function App() {
         } else if (!targetProject.mockTargetId && projectWorkerUrl) {
           completedRun = await runRemoteWorkerAudit(projectWorkerUrl, targetProject, {
             signal: controller.signal,
+            workerAuthToken: supabaseSession?.accessToken,
+            orgId: supabaseSession?.orgId,
             onLog: appendLog,
           });
         } else {
@@ -357,6 +386,16 @@ export default function App() {
           flakyBlocked: completedRun.intermittentWarningsCount,
           durationMs: completedRun.durationMs,
         });
+        if (supabaseSession && !targetProject.mockTargetId) {
+          const cfg = getSupabaseConfig();
+          if (cfg) {
+            syncTestRunToSupabase({
+              config: cfg,
+              session: supabaseSession,
+              run: completedRun,
+            }).catch(() => {});
+          }
+        }
         if (completedRun.defectsCount > 0) {
           trackProductEvent('defect_verified', { count: completedRun.defectsCount });
         }
@@ -380,7 +419,7 @@ export default function App() {
         }
       }
     },
-    [playwrightBridgeAvailable, runningCount]
+    [playwrightBridgeAvailable, runningCount, supabaseSession]
   );
 
   const handleRunUrlAudit = (url: string) => {
@@ -665,6 +704,7 @@ export default function App() {
         session={supabaseSession}
         projects={projects}
         runs={runs}
+        workerUrl={effectiveRemoteWorkerUrl}
         onSessionChange={setSupabaseSession}
         onMergeRemoteProjects={(remoteProjects) => {
           if (remoteProjects.length === 0) return;

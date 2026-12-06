@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { validatePlaywrightSpecSafety } from '../../src/engine/specVerifier';
 import {
@@ -5,15 +6,23 @@ import {
   loadProductEvents,
   trackProductEvent,
 } from '../../src/engine/telemetryEvents';
-import { sanitizeTextForLlm, validateExternalWebhookUrl } from '../../src/engine/urlSecurity';
-import { checkRateLimitBucket, isAuthorizedWorkerRequest } from '../../worker/kmsVault.mjs';
+import {
+  sanitizeTextForLlm,
+  validateCrawlTargetUrl,
+  validateExternalWebhookUrl,
+} from '../../src/engine/urlSecurity';
+import {
+  checkRateLimitBucket,
+  isAuthorizedWorkerRequest,
+  resolveClientIp,
+} from '../../worker/kmsVault.mjs';
 
 describe('Security Hardening & Product Telemetry (Phase 4)', () => {
   beforeEach(() => {
     window.localStorage.clear();
   });
 
-  it('blocks SSRF webhook targets, private IPs, and embedded URL credentials', () => {
+  it('blocks SSRF webhook & crawl targets including octal, CGNAT, IPv4-mapped IPv6, and credentials', () => {
     expect(validateExternalWebhookUrl('https://hooks.slack.com/services/T1/B1/X1').valid).toBe(
       true
     );
@@ -22,6 +31,12 @@ describe('Security Hardening & Product Telemetry (Phase 4)', () => {
     expect(validateExternalWebhookUrl('http://10.0.0.5/internal').valid).toBe(false);
     expect(validateExternalWebhookUrl('https://user:pass@hooks.slack.com/x').valid).toBe(false);
     expect(validateExternalWebhookUrl('file:///etc/passwd').valid).toBe(false);
+
+    expect(validateCrawlTargetUrl('https://staging.acme.dev/checkout').valid).toBe(true);
+    expect(validateCrawlTargetUrl('http://100.64.0.12/admin').valid).toBe(false);
+    expect(validateCrawlTargetUrl('http://[::ffff:127.0.0.1]/').valid).toBe(false);
+    expect(validateCrawlTargetUrl('http://0177.0.0.1/').valid).toBe(false);
+    expect(validateCrawlTargetUrl('http://2130706433/').valid).toBe(false);
   });
 
   it('sanitizes target URLs and output text for LLM prompts', () => {
@@ -32,14 +47,36 @@ describe('Security Hardening & Product Telemetry (Phase 4)', () => {
     expect(clean).not.toContain('<');
   });
 
-  it('fails closed in production when QAFORGE_WORKER_SECRET is unset and enforces rate limits', () => {
+  it('fails closed in production without secret/API key, validates hashed CI keys, and resolves proxy IPs', () => {
     expect(isAuthorizedWorkerRequest({}, { NODE_ENV: 'production' })).toBe(false);
     expect(
       isAuthorizedWorkerRequest(
         {},
         { NODE_ENV: 'production', QAFORGE_ALLOW_UNAUTHENTICATED: 'true' }
       )
+    ).toBe(false);
+
+    const rawApiKey = 'qaforge_live_test_key_999';
+    const keyHash = crypto.createHash('sha256').update(rawApiKey).digest('hex');
+    expect(
+      isAuthorizedWorkerRequest(
+        { authorization: `Bearer ${rawApiKey}` },
+        { NODE_ENV: 'production', QAFORGE_API_KEY_HASHES: keyHash }
+      )
     ).toBe(true);
+    expect(
+      isAuthorizedWorkerRequest(
+        { authorization: 'Bearer wrong_key' },
+        { NODE_ENV: 'production', QAFORGE_API_KEY_HASHES: keyHash }
+      )
+    ).toBe(false);
+
+    expect(
+      resolveClientIp(
+        { 'cf-connecting-ip': '203.0.113.9', 'x-forwarded-for': '10.0.0.1' },
+        '127.0.0.1'
+      )
+    ).toBe('203.0.113.9');
 
     const buckets = new Map<string, { count: number; resetAt: number }>();
     expect(checkRateLimitBucket(buckets, '1.2.3.4', { limit: 2, now: 1000 }).allowed).toBe(true);

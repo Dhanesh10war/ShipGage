@@ -76,6 +76,18 @@ export function buildR2PublicUrl(config: R2StorageConfig, objectKey: string): st
   return buildR2ObjectUrl(config, cleanKey);
 }
 
+async function deriveAwsSigningKey(
+  secretAccessKey: string,
+  dateStamp: string,
+  region = 'auto',
+  service = 's3'
+): Promise<Uint8Array> {
+  const kDate = await hmacSha256Raw(`AWS4${secretAccessKey}`, dateStamp);
+  const kRegion = await hmacSha256Raw(kDate, region);
+  const kService = await hmacSha256Raw(kRegion, service);
+  return hmacSha256Raw(kService, 'aws4_request');
+}
+
 /**
  * Computes AWS Signature Version 4 headers for Cloudflare R2 S3-compatible PUT requests.
  */
@@ -119,10 +131,12 @@ export async function signR2PutHeaders(params: {
     await sha256Hex(canonicalRequest),
   ].join('\n');
 
-  const kDate = await hmacSha256Raw(`AWS4${params.config.secretAccessKey}`, dateStamp);
-  const kRegion = await hmacSha256Raw(kDate, region);
-  const kService = await hmacSha256Raw(kRegion, service);
-  const kSigning = await hmacSha256Raw(kService, 'aws4_request');
+  const kSigning = await deriveAwsSigningKey(
+    params.config.secretAccessKey,
+    dateStamp,
+    region,
+    service
+  );
   const signature = toHex(await hmacSha256Raw(kSigning, stringToSign));
 
   const authorization =
@@ -138,6 +152,63 @@ export async function signR2PutHeaders(params: {
       Authorization: authorization,
     },
   };
+}
+
+/**
+ * Generates an AWS Signature V4 presigned GET URL for private R2 object access without exposing buckets publicly.
+ */
+export async function createR2PresignedGetUrl(params: {
+  config: R2StorageConfig;
+  objectKey: string;
+  expiresInSec?: number;
+  timestamp?: Date;
+}): Promise<string> {
+  const now = params.timestamp ?? new Date();
+  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
+  const dateStamp = amzDate.slice(0, 8);
+  const region = 'auto';
+  const service = 's3';
+  const expiresIn = Math.max(60, Math.min(604_800, params.expiresInSec ?? 86_400));
+
+  const endpoint = buildR2ObjectUrl(params.config, params.objectKey);
+  const parsedUrl = new URL(endpoint);
+  const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
+
+  const queryParams = new URLSearchParams([
+    ['X-Amz-Algorithm', 'AWS4-HMAC-SHA256'],
+    ['X-Amz-Credential', `${params.config.accessKeyId}/${credentialScope}`],
+    ['X-Amz-Date', amzDate],
+    ['X-Amz-Expires', String(expiresIn)],
+    ['X-Amz-SignedHeaders', 'host'],
+  ]);
+  queryParams.sort();
+  const canonicalQuery = queryParams.toString();
+
+  const canonicalRequest = [
+    'GET',
+    parsedUrl.pathname,
+    canonicalQuery,
+    `host:${parsedUrl.host}\n`,
+    'host',
+    'UNSIGNED-PAYLOAD',
+  ].join('\n');
+
+  const stringToSign = [
+    'AWS4-HMAC-SHA256',
+    amzDate,
+    credentialScope,
+    await sha256Hex(canonicalRequest),
+  ].join('\n');
+
+  const kSigning = await deriveAwsSigningKey(
+    params.config.secretAccessKey,
+    dateStamp,
+    region,
+    service
+  );
+  const signature = toHex(await hmacSha256Raw(kSigning, stringToSign));
+
+  return `${endpoint}?${canonicalQuery}&X-Amz-Signature=${signature}`;
 }
 
 export async function uploadBytesToR2(params: {
@@ -172,7 +243,13 @@ export async function uploadBytesToR2(params: {
     throw new Error(err || `R2 upload failed with HTTP ${res.status}`);
   }
 
-  return buildR2PublicUrl(params.config, params.objectKey);
+  if (params.config.publicBaseUrl) {
+    return buildR2PublicUrl(params.config, params.objectKey);
+  }
+  return createR2PresignedGetUrl({
+    config: params.config,
+    objectKey: params.objectKey,
+  });
 }
 
 export function decodeDataUrlBytes(

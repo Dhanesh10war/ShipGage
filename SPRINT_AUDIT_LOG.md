@@ -366,3 +366,27 @@
 - `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed`).
 - `node scripts/verify-mock-targets.mjs`: **7/7 checks passed**.
 - `node scripts/verify-ui-e2e.mjs`: **Passed**.
+
+---
+
+## Production Hardening & SaaS Control Plane (Milestones 1 & 2, 2026-12-06)
+
+### 1. What's Done
+
+- [x] **SSRF Defense-in-Depth (Pre-Launch + Runtime Chromium Interception):** Upgraded [`src/engine/urlSecurity.ts`](src/engine/urlSecurity.ts) (`validateCrawlTargetUrl`, `isPrivateIpAddress`, `isExplicitLoopbackHostname`, IPv4-mapped IPv6 hex normalization `::ffff:7f00:1`, CGNAT/octal/integer IPs), added DNS resolution validation in [`worker/networkGuard.mjs`](worker/networkGuard.mjs), and wired `createSsrfGuardedContext` (`page/context.route` private-IP interception) across every Chromium context in [`src/engine/playwrightRunner.ts`](src/engine/playwrightRunner.ts), [`worker/server.mjs`](worker/server.mjs), and [`vite.config.ts`](vite.config.ts).
+- [x] **Fail-Closed Auth, Proxy-Aware Rate Limits & Presigned Private R2 URLs:** Removed the production `QAFORGE_ALLOW_UNAUTHENTICATED` escape hatch in [`worker/kmsVault.mjs`](worker/kmsVault.mjs), added timing-safe `QAFORGE_API_KEY_HASHES` SHA-256 CI key auth + `resolveClientIp` (`CF-Connecting-IP` / `X-Forwarded-For`) + rate-bucket pruning, locked down `QAFORGE_ALLOWED_ORIGIN` CORS allowlisting, added `GET /readyz`, set `auto_stop_machines = "off"` + `min_machines_running = 1` in [`worker/fly.toml`](worker/fly.toml), gated `/verify-spec` behind `QAFORGE_SANDBOX_SPEC_RUNNER=true` in production, and added AWS SigV4 presigned GET URLs (`createR2PresignedGetUrl`) in [`src/engine/r2Storage.ts`](src/engine/r2Storage.ts).
+- [x] **Supabase Durable Queue, Schema Reconciliation & Stripe Billing:** Reconciled [`supabase/schema.sql`](supabase/schema.sql) (dropped plaintext `storage_state_json`, added full run/defect/script columns, added `api_keys`, `github_installations`, `org_subscriptions`, `audit_logs`, `qaforge_claim_next_audit_job` `SKIP LOCKED` RPC, and `qaforge_consume_monthly_quota` RPC), added [`worker/supabaseStore.mjs`](worker/supabaseStore.mjs) & [`worker/billing.mjs`](worker/billing.mjs) (`/billing/plans`, `/billing/status`, `/billing/checkout`, `/billing/portal`, `/webhooks/stripe`), and added `.env.example`.
+- [x] **GitHub Check Runs & Sticky PR Comments:** Upgraded [`worker/githubWebhook.mjs`](worker/githubWebhook.mjs) with `publishGitHubCheckRun` and marker-based sticky `PATCH` PR verdict updates.
+- [x] **SaaS Control-Plane UI (OAuth, Team RBAC, CI Keys & Stripe Checkout):** Upgraded [`src/storage/supabaseClient.ts`](src/storage/supabaseClient.ts), [`src/engine/remoteWorkerClient.ts`](src/engine/remoteWorkerClient.ts) (Bearer header forwarding), [`src/App.tsx`](src/App.tsx) (OAuth hash completion + auto run sync), and [`src/components/CloudSyncModal.tsx`](src/components/CloudSyncModal.tsx) with GitHub/Google OAuth sign-in, collapsed self-hosted override, **Team & CI API Keys**, and **Plan & Billing** tabs.
+
+### 2. Verification Gate (Latest Run)
+
+- `npm run format:check`: **Passed** (`prettier --check .`).
+- `npm run lint`: **Passed** (`eslint .`, 0 errors, 0 warnings).
+- `npm run typecheck && npx tsc -p tsconfig.worker.json --noEmit`: **Passed**.
+- `npm run build` & `npm run build:worker`: **Passed**.
+- `npm test`: **14 test files, 53 tests passed** (`vitest run`).
+- `node scripts/verify-worker-e2e.mjs`: **Passed** (`/health`, `/readyz`, `/audit` -> `2` defects + `4.3KB` WebM artifact, `/audit/stream`, `POST /jobs -> stream`, `POST /replay-defect`, `/billing/plans`, SSRF webhook + crawl guards, `/webhooks/github`).
+- `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed`).
+- `node scripts/verify-mock-targets.mjs`: **7/7 checks passed**.
+- `node scripts/verify-ui-e2e.mjs`: **Passed**.

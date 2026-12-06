@@ -21,30 +21,45 @@ CREATE TABLE IF NOT EXISTS organization_members (
 );
 
 -- 2. Projects (Target Web Applications)
+-- NOTE: Plaintext storage_state_json removed; credentials are encrypted client-side / KMS wrapped.
 CREATE TABLE IF NOT EXISTS projects (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
     name VARCHAR(255) NOT NULL,
     base_url VARCHAR(500) NOT NULL,
-    storage_state_json JSONB,
     encrypted_storage_state JSONB,
     kms_wrapped_dek TEXT,
     vault_key_version VARCHAR(32) DEFAULT 'aes-gcm-256-v1',
     allowed_domains TEXT[] DEFAULT ARRAY[]::TEXT[],
     destructive_actions_blocked BOOLEAN DEFAULT TRUE,
+    github_repo VARCHAR(255),
+    slack_webhook_url VARCHAR(500),
+    schedule_cron VARCHAR(64),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+ALTER TABLE projects DROP COLUMN IF EXISTS storage_state_json;
 
 -- 3. Test Runs (Audits)
 CREATE TABLE IF NOT EXISTS test_runs (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    target_url VARCHAR(500),
     trigger_type VARCHAR(50) DEFAULT 'MANUAL',
     status VARCHAR(50) DEFAULT 'RUNNING',
+    execution_mode VARCHAR(32) DEFAULT 'playwright-chromium',
     pages_crawled_count INT DEFAULT 0,
     actions_executed_count INT DEFAULT 0,
     defects_count INT DEFAULT 0,
+    intermittent_warnings_count INT DEFAULT 0,
     duration_ms INT DEFAULT 0,
+    replay_video_url TEXT,
+    artifact_urls JSONB DEFAULT '[]'::jsonb,
+    logs JSONB DEFAULT '[]'::jsonb,
+    steps JSONB DEFAULT '[]'::jsonb,
+    crawl_nodes JSONB DEFAULT '[]'::jsonb,
+    completed_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
@@ -53,10 +68,21 @@ CREATE TABLE IF NOT EXISTS detected_defects (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     test_run_id UUID NOT NULL REFERENCES test_runs(id) ON DELETE CASCADE,
     type VARCHAR(50) NOT NULL,
+    prd_type VARCHAR(50),
     severity VARCHAR(50) DEFAULT 'HIGH',
+    verification_status VARCHAR(50) DEFAULT 'VERIFIED_DEFECT',
+    reproduction_count INT DEFAULT 2,
     error_message TEXT NOT NULL,
     page_url VARCHAR(500) NOT NULL,
     failing_locator VARCHAR(255),
+    fallback_locators JSONB DEFAULT '[]'::jsonb,
+    healed_from_locator VARCHAR(255),
+    healed_to_locator VARCHAR(255),
+    http_status INT,
+    endpoint_url VARCHAR(500),
+    visual_evidence JSONB,
+    gemini_vision_report TEXT,
+    baseline_screenshot_url TEXT,
     stack_trace TEXT,
     reproduction_steps JSONB NOT NULL,
     reproduced_successfully BOOLEAN DEFAULT TRUE,
@@ -71,6 +97,8 @@ CREATE TABLE IF NOT EXISTS playwright_scripts (
     script_title VARCHAR(255) NOT NULL,
     file_name VARCHAR(100) NOT NULL,
     code_content TEXT NOT NULL,
+    healed_from_locator VARCHAR(255),
+    healed_to_locator VARCHAR(255),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
@@ -219,3 +247,141 @@ CREATE POLICY audit_jobs_tenant_isolation ON audit_jobs
 CREATE POLICY org_usage_quotas_tenant_isolation ON org_usage_quotas
   USING (qaforge_has_org_access(org_id))
   WITH CHECK (qaforge_has_org_access(org_id));
+
+-- 8. Organization CI API Keys (Hashed SHA-256 prefix-searchable keys)
+CREATE TABLE IF NOT EXISTS api_keys (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    name VARCHAR(120) NOT NULL,
+    key_prefix VARCHAR(16) NOT NULL,
+    key_hash VARCHAR(64) NOT NULL UNIQUE,
+    created_by UUID NOT NULL,
+    last_used_at TIMESTAMP WITH TIME ZONE,
+    revoked_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- 9. GitHub App Installations & Verified Repositories
+CREATE TABLE IF NOT EXISTS github_installations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    installation_id BIGINT NOT NULL UNIQUE,
+    repo_full_names TEXT[] DEFAULT ARRAY[]::TEXT[],
+    default_branch VARCHAR(64) DEFAULT 'main',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- 10. Stripe Billing Subscriptions & Plan Metering
+CREATE TABLE IF NOT EXISTS org_subscriptions (
+    org_id UUID PRIMARY KEY REFERENCES organizations(id) ON DELETE CASCADE,
+    stripe_customer_id VARCHAR(120) UNIQUE,
+    stripe_subscription_id VARCHAR(120) UNIQUE,
+    plan_tier VARCHAR(32) NOT NULL DEFAULT 'starter',
+    status VARCHAR(32) NOT NULL DEFAULT 'active', -- active, trialing, past_due, canceled
+    current_period_end TIMESTAMP WITH TIME ZONE,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- 11. Immutable Organization Audit Log
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    actor_user_id UUID,
+    action VARCHAR(120) NOT NULL,
+    resource_type VARCHAR(64),
+    resource_id TEXT,
+    metadata JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_api_keys_org ON api_keys(org_id) WHERE revoked_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_audit_logs_org_created ON audit_logs(org_id, created_at DESC);
+
+ALTER TABLE api_keys ENABLE ROW LEVEL SECURITY;
+ALTER TABLE github_installations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE org_subscriptions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY api_keys_tenant_isolation ON api_keys
+  USING (qaforge_has_org_access(org_id))
+  WITH CHECK (qaforge_has_org_access(org_id));
+
+CREATE POLICY github_installations_tenant_isolation ON github_installations
+  USING (qaforge_has_org_access(org_id))
+  WITH CHECK (qaforge_has_org_access(org_id));
+
+CREATE POLICY org_subscriptions_tenant_isolation ON org_subscriptions
+  USING (qaforge_has_org_access(org_id))
+  WITH CHECK (qaforge_has_org_access(org_id));
+
+CREATE POLICY audit_logs_tenant_isolation ON audit_logs
+  USING (qaforge_has_org_access(org_id))
+  WITH CHECK (qaforge_has_org_access(org_id));
+
+-- Atomic PostgreSQL FOR UPDATE SKIP LOCKED worker claim RPC
+CREATE OR REPLACE FUNCTION qaforge_claim_next_audit_job()
+RETURNS SETOF audit_jobs
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+  RETURN QUERY
+  WITH next_job AS (
+    SELECT id
+    FROM audit_jobs
+    WHERE status = 'QUEUED'
+    ORDER BY created_at ASC
+    LIMIT 1
+    FOR UPDATE SKIP LOCKED
+  )
+  UPDATE audit_jobs aj
+  SET status = 'RUNNING',
+      started_at = NOW()
+  FROM next_job
+  WHERE aj.id = next_job.id
+  RETURNING aj.*;
+END;
+$$;
+
+-- Atomic monthly quota enforcement & metering increment RPC
+CREATE OR REPLACE FUNCTION qaforge_consume_monthly_quota(target_org_id UUID)
+RETURNS TABLE(allowed BOOLEAN, runs_used INT, monthly_limit INT, plan_tier VARCHAR)
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  v_used INT;
+  v_limit INT;
+  v_tier VARCHAR(32);
+BEGIN
+  INSERT INTO org_usage_quotas (org_id)
+  VALUES (target_org_id)
+  ON CONFLICT (org_id) DO NOTHING;
+
+  -- Reset counter cleanly at calendar month boundaries
+  UPDATE org_usage_quotas
+  SET runs_used_current_month = 0,
+      period_start = date_trunc('month', CURRENT_DATE)::date,
+      updated_at = NOW()
+  WHERE org_id = target_org_id
+    AND period_start < date_trunc('month', CURRENT_DATE)::date;
+
+  SELECT runs_used_current_month, monthly_run_limit, org_usage_quotas.plan_tier
+  INTO v_used, v_limit, v_tier
+  FROM org_usage_quotas
+  WHERE org_id = target_org_id
+  FOR UPDATE;
+
+  IF v_limit > 0 AND v_used >= v_limit THEN
+    RETURN QUERY SELECT FALSE, v_used, v_limit, v_tier;
+    RETURN;
+  END IF;
+
+  UPDATE org_usage_quotas
+  SET runs_used_current_month = v_used + 1,
+      updated_at = NOW()
+  WHERE org_id = target_org_id;
+
+  RETURN QUERY SELECT TRUE, v_used + 1, v_limit, v_tier;
+END;
+$$;

@@ -2,6 +2,15 @@ import type { DetectedDefect, Project, TestRun } from '../types';
 import type { FastDefectReplayResult } from './playwrightRunner';
 import type { VerifySpecResult } from './specVerifier';
 
+function buildWorkerHeaders(workerAuthToken?: string): Record<string, string> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const token = workerAuthToken?.trim();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
+
 function normalizeBaseWorkerUrl(workerUrl: string): string {
   const trimmed = workerUrl.trim().replace(/\/+$/, '');
   if (!trimmed) {
@@ -62,6 +71,8 @@ export async function runRemoteWorkerAudit(
   options: {
     fetchFn?: typeof fetch;
     signal?: AbortSignal;
+    workerAuthToken?: string;
+    orgId?: string;
     onLog?: (line: string) => void;
   } = {}
 ): Promise<TestRun> {
@@ -70,12 +81,13 @@ export async function runRemoteWorkerAudit(
   if (typeof fetchImpl !== 'function') {
     throw new Error('Fetch API is unavailable in this environment.');
   }
+  const headers = buildWorkerHeaders(options.workerAuthToken);
 
   if (options.onLog && !base.endsWith('/audit')) {
     const jobCreateRes = await fetchImpl(`${base}/jobs`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ project }),
+      headers,
+      body: JSON.stringify({ project, orgId: options.orgId }),
       signal: options.signal,
     }).catch(() => null);
 
@@ -83,7 +95,13 @@ export async function runRemoteWorkerAudit(
       const jobMeta = (await jobCreateRes.json()) as { jobId: string; streamUrl?: string };
       options.onLog(`Queued async worker job ${jobMeta.jobId}...`);
       const streamUrl = jobMeta.streamUrl || `${base}/jobs/${jobMeta.jobId}/stream`;
-      const streamRes = await fetchImpl(streamUrl, { signal: options.signal });
+      const streamHeaders: Record<string, string> = options.workerAuthToken?.trim()
+        ? { Authorization: `Bearer ${options.workerAuthToken.trim()}` }
+        : {};
+      const streamRes = await fetchImpl(streamUrl, {
+        headers: streamHeaders,
+        signal: options.signal,
+      });
       if (streamRes.ok) {
         const finalRun = await readNdjsonStream(streamRes, options.onLog);
         if (finalRun) return finalRun;
@@ -92,8 +110,8 @@ export async function runRemoteWorkerAudit(
 
     const streamRes = await fetchImpl(`${base}/audit/stream`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ project }),
+      headers,
+      body: JSON.stringify({ project, orgId: options.orgId }),
       signal: options.signal,
     });
 
@@ -110,8 +128,8 @@ export async function runRemoteWorkerAudit(
   const endpoint = parsed.pathname.endsWith('/audit') ? parsed.toString() : `${base}/audit`;
   const response = await fetchImpl(endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ project }),
+    headers,
+    body: JSON.stringify({ project, orgId: options.orgId }),
     signal: options.signal,
   });
 
@@ -135,6 +153,7 @@ export async function replaySingleDefectRemotely(params: {
   defect: DetectedDefect;
   playwrightBridgeAvailable?: boolean;
   remoteWorkerUrl?: string;
+  workerAuthToken?: string;
   fetchFn?: typeof fetch;
 }): Promise<FastDefectReplayResult> {
   const fetchImpl = params.fetchFn ?? globalThis.fetch;
@@ -156,7 +175,7 @@ export async function replaySingleDefectRemotely(params: {
 
   const res = await fetchImpl(endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: buildWorkerHeaders(params.workerAuthToken),
     body: JSON.stringify({ project: params.project, defect: params.defect }),
   });
   if (!res.ok) {
@@ -175,6 +194,7 @@ export async function verifyPlaywrightSpecRemotely(params: {
   codeContent: string;
   playwrightBridgeAvailable?: boolean;
   remoteWorkerUrl?: string;
+  workerAuthToken?: string;
   fetchFn?: typeof fetch;
 }): Promise<VerifySpecResult> {
   const fetchImpl = params.fetchFn ?? globalThis.fetch;
@@ -196,7 +216,7 @@ export async function verifyPlaywrightSpecRemotely(params: {
 
   const res = await fetchImpl(endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: buildWorkerHeaders(params.workerAuthToken),
     body: JSON.stringify({ fileName: params.fileName, codeContent: params.codeContent }),
   });
   if (!res.ok) {
@@ -204,4 +224,37 @@ export async function verifyPlaywrightSpecRemotely(params: {
     throw new Error(err || `Verification endpoint returned HTTP ${res.status}`);
   }
   return (await res.json()) as VerifySpecResult;
+}
+
+/**
+ * Initiates a Stripe Checkout session via the configured QAForge worker control plane.
+ */
+export async function createBillingCheckoutSession(params: {
+  workerUrl: string;
+  workerAuthToken?: string;
+  orgId: string;
+  orgEmail?: string;
+  planTier: 'growth' | 'enterprise';
+  successUrl: string;
+  cancelUrl: string;
+  fetchFn?: typeof fetch;
+}): Promise<{ id: string; url: string }> {
+  const fetchImpl = params.fetchFn ?? globalThis.fetch;
+  const base = normalizeBaseWorkerUrl(params.workerUrl);
+  const res = await fetchImpl(`${base}/billing/checkout`, {
+    method: 'POST',
+    headers: buildWorkerHeaders(params.workerAuthToken),
+    body: JSON.stringify({
+      orgId: params.orgId,
+      orgEmail: params.orgEmail,
+      planTier: params.planTier,
+      successUrl: params.successUrl,
+      cancelUrl: params.cancelUrl,
+    }),
+  });
+  if (!res.ok) {
+    const err = await res.text().catch(() => '');
+    throw new Error(err || `Billing checkout failed (HTTP ${res.status})`);
+  }
+  return (await res.json()) as { id: string; url: string };
 }
