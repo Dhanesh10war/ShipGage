@@ -11,6 +11,7 @@ import { MetricsBar } from './components/MetricsBar';
 import { OnboardingHero } from './components/OnboardingHero';
 import { ProjectConfigModal } from './components/ProjectConfigModal';
 import { TestRunsQueue } from './components/TestRunsQueue';
+import { ToastStack, type ToastNotice } from './components/ToastStack';
 import { setSessionVaultPassphrase } from './engine/authInjector';
 import { runBrowserSandboxAudit } from './engine/browserRunner';
 import { runRemoteWorkerAudit } from './engine/remoteWorkerClient';
@@ -117,9 +118,24 @@ export default function App() {
   const [cloudModalOpen, setCloudModalOpen] = useState(false);
   const [legalTopic, setLegalTopic] = useState<LegalTopic | null>(null);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [toasts, setToasts] = useState<ToastNotice[]>([]);
   const [supabaseSession, setSupabaseSession] = useState<SupabaseSession | null>(() =>
     loadSupabaseSession()
   );
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const pushToast = useCallback((notice: Omit<ToastNotice, 'id'>) => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev.slice(-2), { ...notice, id }]);
+    if (typeof window !== 'undefined') {
+      window.setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 4200);
+    }
+  }, []);
 
   const activeAbortRef = useRef<AbortController | null>(null);
   const activeRunIdRef = useRef<string | null>(null);
@@ -234,6 +250,11 @@ export default function App() {
       return next;
     });
     setSelectedProjectId(updated.id);
+    pushToast({
+      tone: 'success',
+      title: `Saved target: ${updated.name}`,
+      detail: updated.baseUrl,
+    });
   };
 
   const handleUnlockVault = async (e: React.FormEvent) => {
@@ -382,6 +403,14 @@ export default function App() {
         setLiveStatusAnnouncement(
           `Audit finished for ${targetProject.name}: ${completedRun.status}, ${completedRun.defectsCount} verified defects.`
         );
+        pushToast({
+          tone: completedRun.defectsCount > 0 ? 'info' : 'success',
+          title:
+            completedRun.defectsCount > 0
+              ? `${completedRun.defectsCount} Verified Defect(s) Found`
+              : `Audit Passed · ${targetProject.name}`,
+          detail: `${completedRun.projectName} · ${(completedRun.durationMs / 1000).toFixed(2)}s`,
+        });
         trackProductEvent('audit_completed', {
           status: completedRun.status,
           defects: completedRun.defectsCount,
@@ -408,6 +437,7 @@ export default function App() {
         if (controller.signal.aborted) return;
         const msg = err instanceof Error ? err.message : String(err);
         setAuditError(msg);
+        pushToast({ tone: 'error', title: 'Audit Failed', detail: msg });
         setLiveStatusAnnouncement(`Audit failed: ${msg}`);
         setRuns((prev) => {
           const next = prev.filter((r) => r.id !== placeholderRunId);
@@ -421,7 +451,7 @@ export default function App() {
         }
       }
     },
-    [playwrightBridgeAvailable, runningCount, supabaseSession]
+    [playwrightBridgeAvailable, pushToast, runningCount, supabaseSession]
   );
 
   const handleRunUrlAudit = (url: string) => {
@@ -588,7 +618,7 @@ export default function App() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto max-w-[1440px] space-y-5 px-4 py-6 outline-none sm:px-5"
+        className="mx-auto max-w-[1480px] space-y-4 px-4 py-5 outline-none sm:px-6"
       >
         {selectedProject?.storageStateLocked && (
           <form
@@ -735,9 +765,10 @@ export default function App() {
       />
 
       <LegalModal topic={legalTopic} onClose={() => setLegalTopic(null)} />
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
 
-      <footer className="border-t border-forge-border bg-forge-surface/60 px-4 py-4 text-[11px] text-forge-muted sm:px-5">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2">
+      <footer className="border-t border-forge-border bg-forge-surface/60 px-4 py-4 text-[11px] text-forge-muted sm:px-6">
+        <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-2">
           <span>
             QAForge Verification Bench · Autonomous 2x Replay Gate &amp; Playwright Synthesizer
           </span>

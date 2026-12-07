@@ -6,6 +6,7 @@ export default {
     extend: {
       fontFamily: {
         sans: [
+          '"Inter"',
           '"IBM Plex Sans"',
           'ui-sans-serif',
           'system-ui',
@@ -15,8 +16,8 @@ export default {
           'sans-serif',
         ],
         mono: [
-          '"IBM Plex Mono"',
           '"JetBrains Mono"',
+          '"IBM Plex Mono"',
           'ui-monospace',
           'SFMono-Regular',
           'Menlo',

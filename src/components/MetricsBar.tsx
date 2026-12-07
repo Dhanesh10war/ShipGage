@@ -1,4 +1,4 @@
-import { AlertOctagon, CheckCircle2, FileCode2, ShieldCheck } from 'lucide-react';
+import { AlertOctagon, ArrowUpRight, CheckCircle2, FileCode2, ShieldCheck } from 'lucide-react';
 import type { TestRun } from '../types';
 
 interface MetricsBarProps {
@@ -65,7 +65,7 @@ export function MetricsBar({ runs, verifiedSpecCount = 0, onJumpToNextBlocker }:
   return (
     <section
       aria-label="Triage Summary"
-      className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4"
+      className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
     >
       {cards.map((card) => {
         const Icon = card.icon;
@@ -82,22 +82,25 @@ export function MetricsBar({ runs, verifiedSpecCount = 0, onJumpToNextBlocker }:
                 card.onClick?.();
               }
             }}
-            className={`panel-surface flex items-start justify-between p-4 text-left ${
+            className={`panel-surface flex items-start justify-between gap-3 px-4 py-3.5 text-left ${
               interactive
-                ? 'cursor-pointer transition hover:border-forge-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-accent'
+                ? 'btn-press cursor-pointer hover:border-forge-accent/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-accent'
                 : ''
             }`}
           >
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-forge-muted">
-                {card.label}
+            <div className="min-w-0">
+              <p className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-forge-muted">
+                <span>{card.label}</span>
+                {interactive && <ArrowUpRight className="h-3 w-3 text-rose-500" />}
               </p>
-              <p className="tabular-metrics mt-1.5 text-2xl font-bold tracking-tight text-forge-ink">
+              <p className="tabular-metrics mt-1 text-2xl font-bold tracking-tight text-forge-ink">
                 {card.value}
               </p>
-              <p className="mt-1 text-xs text-forge-muted">{card.subtext}</p>
+              <p className="mt-1 truncate text-[11px] text-forge-muted" title={card.subtext}>
+                {card.subtext}
+              </p>
             </div>
-            <div className={`rounded-md border p-2 ${card.accent}`}>
+            <div className={`shrink-0 rounded-lg border p-2 ${card.accent}`}>
               <Icon className="h-4 w-4" />
             </div>
           </div>

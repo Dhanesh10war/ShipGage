@@ -459,3 +459,25 @@
 - `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed`).
 - `node scripts/verify-mock-targets.mjs`: **7/7 checks passed**.
 - `node scripts/verify-ui-e2e.mjs`: **Passed** (0 boot errors, 0 desktop/mobile overflow, Light/Dark theme, OnboardingHero -> 2/2 Replay Gate -> Editable `.spec.ts`).
+
+---
+
+## Product UI & UX Workbench Overhaul (2026-12-07)
+
+### 1. What's Done
+
+- [x] **Design Tokens, Depth & Motion Craft:** Upgraded [`tailwind.config.js`](tailwind.config.js) font stacks and [`src/index.css`](src/index.css) obsidian dark / porcelain light variables, `.panel-surface` inner hairline highlights, `.panel-inset`, tactile `.btn-press` (`scale(0.97)` on `:active`), and `@starting-style` modal entrances (keeping `Cmd+K` palette animation-free).
+- [x] **Workbench Navigation, Progressive Onboarding & Toast System:** Streamlined [`src/components/Header.tsx`](src/components/Header.tsx), adapted [`src/components/OnboardingHero.tsx`](src/components/OnboardingHero.tsx) to switch between full zero-state onboarding (`hasRuns === false`) and a compact quick-launch command strip (`hasRuns === true`), refined [`src/components/MetricsBar.tsx`](src/components/MetricsBar.tsx), and wired [`src/components/ToastStack.tsx`](src/components/ToastStack.tsx) into [`src/App.tsx`](src/App.tsx).
+- [x] **Live 4-Phase Audit Stepper & Evidence Hierarchy:** Added live pipeline stage tracking (`Graph Crawl -> Sweep -> 2/2 Replay -> .spec.ts Synthesis`) in [`src/components/DefectInspector.tsx`](src/components/DefectInspector.tsx), elevated Root-Cause Forensics & primary `.spec.ts` export actions in [`src/components/DefectEvidencePane.tsx`](src/components/DefectEvidencePane.tsx), and polished [`src/components/TestRunsQueue.tsx`](src/components/TestRunsQueue.tsx), [`src/components/TimelineScrubberPane.tsx`](src/components/TimelineScrubberPane.tsx), and modal containers ([`CodeModal.tsx`](src/components/CodeModal.tsx), [`ProjectConfigModal.tsx`](src/components/ProjectConfigModal.tsx), [`GitHubIssueModal.tsx`](src/components/GitHubIssueModal.tsx), [`CloudSyncModal.tsx`](src/components/CloudSyncModal.tsx), [`LegalModal.tsx`](src/components/LegalModal.tsx)).
+
+### 2. Verification Gate (Latest Run)
+
+- `npm run format:check`: **Passed** (`prettier --check .`).
+- `npm run lint`: **Passed** (`eslint .`, 0 errors, 0 warnings).
+- `npm run typecheck && npx tsc -p tsconfig.worker.json --noEmit`: **Passed**.
+- `npm run build` & `npm run build:worker`: **Passed**.
+- `npm test`: **14 test files, 57 tests passed** (`vitest run`).
+- `node scripts/verify-worker-e2e.mjs`: **Passed** (`/health`, `/readyz`, `/audit` -> `2` defects + `4.1KB` WebM artifact, `/audit/stream`, `POST /jobs -> stream`, `POST /replay-defect`, `/billing/plans`, SSRF guards, `/webhooks/github`).
+- `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed`).
+- `node scripts/verify-mock-targets.mjs`: **7/7 checks passed**.
+- `node scripts/verify-ui-e2e.mjs`: **Passed** (0 boot errors, 0 desktop/mobile overflow, Light/Dark theme, OnboardingHero -> 2/2 Replay Gate -> Editable `.spec.ts`).

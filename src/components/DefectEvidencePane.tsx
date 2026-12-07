@@ -6,6 +6,7 @@ import {
   Code2,
   Eye,
   Github,
+  Lightbulb,
   MessageSquare,
   RotateCw,
   Send,
@@ -130,18 +131,19 @@ export function DefectEvidencePane({
   };
 
   return (
-    <div className="p-5 lg:col-span-5">
+    <div className="p-4 sm:p-5 lg:col-span-5">
       {!activeDefect ? (
-        <div className="flex h-full flex-col items-center justify-center rounded-lg border border-emerald-500/25 bg-emerald-500/5 p-6 text-center">
+        <div className="flex h-full flex-col items-center justify-center rounded-xl border border-emerald-500/25 bg-emerald-500/[0.04] p-6 text-center">
           <CheckCircle2 className="h-9 w-9 text-emerald-500" />
           <h3 className="mt-3 text-base font-semibold text-forge-ink">All User Flows Healthy</h3>
-          <p className="mt-1 max-w-sm text-xs text-forge-muted">
+          <p className="mt-1 max-w-sm text-xs leading-relaxed text-forge-muted">
             Zero unhandled console exceptions, HTTP 4xx/5xx failures, dead-end CTAs, or visual
             overlaps were verified during this autonomous crawl.
           </p>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3.5">
+          {/* Status Header */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             {activeDefect.verificationStatus === 'VERIFIED_DEFECT' ? (
               <span className="badge-failed">
@@ -154,26 +156,27 @@ export function DefectEvidencePane({
                 INTERMITTENT_WARNING (Flaky Blocked)
               </span>
             )}
-            <span className="rounded border border-forge-border bg-forge-bg px-2 py-0.5 font-mono text-[11px] text-forge-muted">
+            <span className="rounded-md border border-forge-border bg-forge-bg px-2 py-0.5 font-mono text-[11px] text-forge-muted">
               {activeDefect.type} · {activeDefect.severity}
             </span>
           </div>
 
-          <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3.5">
-            <h3 className="text-sm font-semibold text-rose-700 dark:text-rose-200">
+          {/* Error Evidence Banner */}
+          <div className="rounded-xl border border-rose-500/30 bg-rose-500/[0.08] p-3.5">
+            <h3 className="text-sm font-semibold leading-snug text-rose-700 dark:text-rose-200">
               {activeDefect.errorMessage}
             </h3>
             <div className="mt-2.5 space-y-1.5 text-xs">
-              <div>
+              <div className="truncate">
                 <span className="text-forge-muted">Semantic Locator: </span>
                 <code className="font-mono text-forge-accent">{activeDefect.failingLocator}</code>
               </div>
-              <div>
+              <div className="truncate">
                 <span className="text-forge-muted">Page URL: </span>
                 <span className="font-mono text-forge-ink">{activeDefect.pageUrl}</span>
               </div>
               {activeDefect.httpStatus && (
-                <div className="tabular-metrics">
+                <div className="tabular-metrics truncate">
                   <span className="text-forge-muted">HTTP Status: </span>
                   <span className="font-mono font-semibold text-rose-600 dark:text-rose-300">
                     {activeDefect.httpStatus}
@@ -194,21 +197,43 @@ export function DefectEvidencePane({
             </div>
 
             {activeDefect.stackTrace && (
-              <pre className="code-surface mt-3 max-h-36 overflow-auto rounded-md border border-forge-border p-2.5 font-mono text-[11px] leading-relaxed text-rose-200">
+              <pre className="code-surface mt-3 max-h-32 overflow-auto rounded-lg border border-forge-border p-2.5 font-mono text-[11px] leading-relaxed text-rose-200">
                 {activeDefect.stackTrace}
               </pre>
             )}
           </div>
 
-          <div className="rounded-md border border-forge-border bg-forge-bg/60 p-3 text-xs">
+          {/* Root-Cause Forensics (Primary Triage Intelligence) */}
+          {activeDefect.rootCause && (
+            <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/[0.06] p-3.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="inline-flex items-center gap-1.5 font-semibold text-forge-ink">
+                  <Lightbulb className="h-3.5 w-3.5 text-emerald-500" />
+                  <span>Root Cause: {activeDefect.rootCause.category}</span>
+                </p>
+                <span className="tabular-metrics rounded-md bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                  {activeDefect.rootCause.confidenceScore}% Confidence
+                </span>
+              </div>
+              <p className="mt-1.5 leading-relaxed text-forge-muted">
+                {activeDefect.rootCause.suspectedCause}
+              </p>
+              <div className="mt-2 rounded-lg border border-forge-border/90 bg-forge-surface/90 px-2.5 py-2 font-mono text-[11px] leading-relaxed text-forge-ink">
+                <strong>Suggested Fix:</strong> {activeDefect.rootCause.suggestedFix}
+              </div>
+            </div>
+          )}
+
+          {/* Selector Verification & Backup Locators */}
+          <div className="panel-inset p-3 text-xs">
             <p className="font-semibold text-forge-ink">Verification &amp; Selector Rationale</p>
-            <p className="mt-1 text-forge-muted">
+            <p className="mt-1 leading-relaxed text-forge-muted">
               {activeDefect.verificationStatus === 'VERIFIED_DEFECT'
                 ? `Reproduced identically across ${activeDefect.reproductionCount} isolated browser contexts. Synthesized test targets semantic ARIA roles rather than CSS classes.`
                 : 'Occurred once during exploration and did not reproduce across isolated replays — suppressed from regression failures.'}
             </p>
             {activeDefect.healedToLocator && activeDefect.healedFromLocator && (
-              <div className="mt-2 flex items-start gap-1.5 rounded border border-amber-500/30 bg-amber-500/10 p-2 text-amber-800 dark:text-amber-300">
+              <div className="mt-2 flex items-start gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-amber-800 dark:text-amber-300">
                 <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>
                   <strong>Selector Self-Healed:</strong> Switched from{' '}
@@ -218,7 +243,7 @@ export function DefectEvidencePane({
               </div>
             )}
             {activeDefect.fallbackLocators && activeDefect.fallbackLocators.length > 0 && (
-              <p className="mt-1.5 text-[11px] text-forge-muted">
+              <p className="mt-2 text-[11px] text-forge-muted">
                 <strong>Backup Locators:</strong>{' '}
                 {activeDefect.fallbackLocators.slice(0, 3).map((loc, i) => (
                   <code key={loc} className="mr-1.5 font-mono text-forge-ink">
@@ -229,7 +254,7 @@ export function DefectEvidencePane({
               </p>
             )}
             {activeDefect.geminiVisionReport && (
-              <div className="mt-2 flex items-start gap-1.5 rounded border border-sky-500/30 bg-sky-500/10 p-2 text-sky-700 dark:text-sky-300">
+              <div className="mt-2 flex items-start gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 p-2 text-sky-700 dark:text-sky-300">
                 <Eye className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>
                   <strong>Vision Inspection (Advisory):</strong> {activeDefect.geminiVisionReport}
@@ -238,25 +263,9 @@ export function DefectEvidencePane({
             )}
           </div>
 
-          {activeDefect.rootCause && (
-            <div className="rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-semibold text-forge-ink">
-                  Root Cause: {activeDefect.rootCause.category}
-                </p>
-                <span className="tabular-metrics rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                  {activeDefect.rootCause.confidenceScore}% Confidence
-                </span>
-              </div>
-              <p className="mt-1 text-forge-muted">{activeDefect.rootCause.suspectedCause}</p>
-              <p className="mt-1.5 rounded border border-forge-border bg-forge-bg/80 px-2.5 py-1.5 font-mono text-[11px] text-forge-ink">
-                <strong>Suggested Fix:</strong> {activeDefect.rootCause.suggestedFix}
-              </p>
-            </div>
-          )}
-
+          {/* Reproduction Steps */}
           <div>
-            <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-forge-muted">
+            <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-forge-muted">
               Reproduction Steps
             </h4>
             <ol className="space-y-1.5 text-xs">
@@ -264,7 +273,7 @@ export function DefectEvidencePane({
                 activeDefect.reproductionSteps.map((st, idx) => (
                   <li
                     key={`${st.stepIndex}-${idx}`}
-                    className="flex items-start gap-2 rounded-md border border-forge-border bg-forge-bg/60 px-3 py-2"
+                    className="panel-inset flex items-start gap-2 px-3 py-2"
                   >
                     <span className="tabular-metrics font-mono text-forge-muted">
                       {st.stepIndex}.
@@ -283,7 +292,7 @@ export function DefectEvidencePane({
                   </li>
                 ))
               ) : (
-                <li className="rounded-md border border-forge-border bg-forge-bg/60 px-3 py-2 text-forge-muted">
+                <li className="panel-inset px-3 py-2 text-forge-muted">
                   Transient event could not be reproduced cleanly on replay.
                 </li>
               )}
@@ -292,7 +301,7 @@ export function DefectEvidencePane({
 
           {visibleFastReplay && (
             <div
-              className={`rounded-md border px-3 py-2 text-xs ${
+              className={`rounded-lg border px-3 py-2 text-xs ${
                 visibleFastReplay.reproduced
                   ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
                   : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
@@ -312,7 +321,7 @@ export function DefectEvidencePane({
 
           {slackStatus && (
             <div
-              className={`rounded-md border px-3 py-2 text-xs ${
+              className={`rounded-lg border px-3 py-2 text-xs ${
                 slackStatus.ok
                   ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                   : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
@@ -322,22 +331,13 @@ export function DefectEvidencePane({
             </div>
           )}
 
-          <div className="flex flex-wrap gap-2 pt-1">
-            <button
-              type="button"
-              onClick={handleFastReVerify}
-              disabled={replayingDefect}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-sky-500/40 bg-sky-500/15 px-3.5 text-xs font-semibold text-sky-700 transition hover:bg-sky-500/25 disabled:opacity-60 dark:text-sky-200"
-            >
-              <RotateCw className={`h-3.5 w-3.5 ${replayingDefect ? 'animate-spin' : ''}`} />
-              <span>{replayingDefect ? 'Re-Verifying...' : 'Re-Verify Defect (<5s)'}</span>
-            </button>
-
+          {/* Action Bar */}
+          <div className="flex flex-wrap gap-2 border-t border-forge-border/80 pt-3">
             {activeScript && (
               <button
                 type="button"
                 onClick={() => onOpenCodeModal(activeScript)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-forge-accent px-3.5 text-xs font-semibold text-white transition hover:opacity-90"
+                className="btn-press inline-flex h-9 items-center gap-1.5 rounded-lg bg-forge-accent px-3.5 text-xs font-semibold text-white shadow-sm hover:brightness-110"
               >
                 <Code2 className="h-3.5 w-3.5" />
                 <span>Edit &amp; Export .spec.ts</span>
@@ -346,8 +346,18 @@ export function DefectEvidencePane({
 
             <button
               type="button"
+              onClick={handleFastReVerify}
+              disabled={replayingDefect}
+              className="btn-press inline-flex h-9 items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 text-xs font-semibold text-sky-700 hover:bg-sky-500/25 disabled:opacity-60 dark:text-sky-200"
+            >
+              <RotateCw className={`h-3.5 w-3.5 ${replayingDefect ? 'animate-spin' : ''}`} />
+              <span>{replayingDefect ? 'Re-Verifying...' : 'Re-Verify Defect (<5s)'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => onOpenGitHubModal(activeDefect, activeScript)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-forge-border bg-forge-elevated px-3.5 text-xs font-medium text-forge-ink transition hover:border-forge-accent"
+              className="btn-press inline-flex h-9 items-center gap-1.5 rounded-lg border border-forge-border bg-forge-elevated px-3 text-xs font-medium text-forge-ink hover:border-forge-accent"
             >
               <Github className="h-3.5 w-3.5" />
               <span>Create GitHub Issue</span>
@@ -358,7 +368,7 @@ export function DefectEvidencePane({
                 type="button"
                 onClick={handleSendSlackWebhook}
                 disabled={sendingSlack}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-emerald-600/40 bg-emerald-500/15 px-3.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-500/25 disabled:opacity-60 dark:text-emerald-200"
+                className="btn-press inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-600/40 bg-emerald-500/15 px-3 text-xs font-medium text-emerald-700 hover:bg-emerald-500/25 disabled:opacity-60 dark:text-emerald-200"
               >
                 <Send className="h-3.5 w-3.5" />
                 <span>{sendingSlack ? 'Sending...' : 'Send Slack Alert'}</span>
@@ -368,7 +378,7 @@ export function DefectEvidencePane({
             <button
               type="button"
               onClick={handleCopySlackAlert}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-forge-border bg-forge-elevated px-3.5 text-xs font-medium text-forge-ink transition hover:border-forge-accent"
+              className="btn-press inline-flex h-9 items-center gap-1.5 rounded-lg border border-forge-border bg-forge-elevated px-3 text-xs font-medium text-forge-ink hover:border-forge-accent"
             >
               {copiedSlack ? (
                 <Check className="h-3.5 w-3.5 text-emerald-500" />

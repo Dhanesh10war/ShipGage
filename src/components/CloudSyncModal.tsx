@@ -372,12 +372,12 @@ export function CloudSyncModal({
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="cloud-sync-title"
     >
-      <div className="panel-surface w-full max-w-2xl overflow-hidden">
+      <div className="modal-panel-enter panel-surface w-full max-w-2xl overflow-hidden">
         <div className="flex items-center justify-between border-b border-forge-border px-5 py-4">
           <div className="flex items-center gap-2">
             <Database className="h-4 w-4 text-forge-accent" />

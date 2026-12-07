@@ -72,13 +72,12 @@ export function TestRunsQueue({
 
   return (
     <section className="panel-surface overflow-hidden" aria-label="Test Runs Overview">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-forge-border px-4 py-3.5 sm:px-5">
-        <div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-forge-border px-4 py-3 sm:px-5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <h2 className="text-sm font-semibold text-forge-ink">Test Runs Overview</h2>
-          <p className="text-xs text-forge-muted">
-            Select any audit run (Enter / click) to inspect verified timeline frames and edit
-            Playwright code
-          </p>
+          <span className="tabular-metrics rounded-md border border-forge-border bg-forge-bg px-2 py-0.5 font-mono text-[10px] text-forge-muted">
+            {filteredRuns.length}/{runs.length}
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -90,23 +89,23 @@ export function TestRunsQueue({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter runs or URL..."
               aria-label="Filter test runs"
-              className="h-8 w-44 rounded-md border border-forge-border bg-forge-bg pl-8 pr-2.5 text-xs text-forge-ink placeholder:text-forge-muted outline-none focus:border-forge-accent sm:w-52"
+              className="h-8 w-44 rounded-lg border border-forge-border bg-forge-bg pl-8 pr-2.5 text-xs text-forge-ink placeholder:text-forge-muted outline-none transition-colors focus:border-forge-accent sm:w-52"
             />
           </div>
 
           <div
             role="group"
             aria-label="Filter runs by status"
-            className="flex rounded-md border border-forge-border bg-forge-bg p-0.5 text-xs"
+            className="flex rounded-lg border border-forge-border bg-forge-bg p-0.5 text-xs"
           >
             {(['ALL', 'PASSED', 'FAILED', 'RUNNING'] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
                 onClick={() => setStatusFilter(tab)}
-                className={`rounded px-2.5 py-1 font-medium transition ${
+                className={`btn-press rounded-md px-2.5 py-1 text-[11px] font-medium ${
                   statusFilter === tab
-                    ? 'bg-forge-accent text-white'
+                    ? 'bg-forge-accent text-white shadow-sm'
                     : 'text-forge-muted hover:text-forge-ink'
                 }`}
               >
@@ -133,8 +132,10 @@ export function TestRunsQueue({
                 key={run.id}
                 type="button"
                 onClick={() => onSelectRun(run.id)}
-                className={`block w-full px-4 py-3 text-left transition ${
-                  isSelected ? 'bg-sky-500/10' : 'hover:bg-forge-elevated/60'
+                className={`block w-full border-l-2 px-4 py-3 text-left transition-colors ${
+                  isSelected
+                    ? 'border-l-forge-accent bg-sky-500/10'
+                    : 'border-l-transparent hover:bg-forge-elevated/60'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -166,17 +167,17 @@ export function TestRunsQueue({
       {/* Desktop accessible table */}
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-forge-border bg-forge-bg/70 text-[11px] uppercase tracking-wider text-forge-muted">
+          <thead className="border-b border-forge-border bg-forge-bg/70 text-[10px] font-semibold uppercase tracking-wider text-forge-muted">
             <tr>
-              <th className="px-5 py-2.5 font-medium">Run ID</th>
-              <th className="px-4 py-2.5 font-medium">Target Application</th>
-              <th className="px-4 py-2.5 font-medium">Status</th>
-              <th className="px-4 py-2.5 font-medium">Verified Defects</th>
-              <th className="px-4 py-2.5 font-medium">Duration</th>
-              <th className="px-5 py-2.5 font-medium">Trigger</th>
+              <th className="px-5 py-2.5">Run ID</th>
+              <th className="px-4 py-2.5">Target Application</th>
+              <th className="px-4 py-2.5">Status</th>
+              <th className="px-4 py-2.5">Verified Defects</th>
+              <th className="px-4 py-2.5">Duration</th>
+              <th className="px-5 py-2.5">Trigger</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-forge-border/70">
+          <tbody className="divide-y divide-forge-border/60">
             {filteredRuns.length === 0 ? (
               <tr>
                 <td colSpan={6} className="px-5 py-8 text-center text-forge-muted">
@@ -200,22 +201,24 @@ export function TestRunsQueue({
                         onSelectRun(run.id);
                       }
                     }}
-                    className={`cursor-pointer transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-forge-accent ${
-                      isSelected ? 'bg-sky-500/10' : 'hover:bg-forge-elevated/60'
+                    className={`cursor-pointer border-l-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-forge-accent ${
+                      isSelected
+                        ? 'border-l-forge-accent bg-sky-500/[0.08]'
+                        : 'border-l-transparent hover:bg-forge-elevated/55'
                     }`}
                   >
-                    <td className="px-5 py-3 font-mono text-forge-ink">{run.id}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-5 py-2.5 font-mono text-[11px] text-forge-ink">{run.id}</td>
+                    <td className="px-4 py-2.5">
                       <div className="font-medium text-forge-ink">{run.projectName}</div>
                       <div className="flex items-center gap-1 text-[11px] text-forge-muted">
                         <span className="max-w-[280px] truncate font-mono">{run.targetUrl}</span>
                         <ExternalLink className="h-3 w-3 shrink-0 opacity-60" />
                       </div>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-2.5">
                       <StatusBadge status={run.status} />
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-2.5">
                       <div className="flex items-center gap-2">
                         <span
                           className={`tabular-metrics font-mono font-semibold ${
@@ -233,11 +236,11 @@ export function TestRunsQueue({
                         )}
                       </div>
                     </td>
-                    <td className="tabular-metrics px-4 py-3 font-mono text-forge-muted">
+                    <td className="tabular-metrics px-4 py-2.5 font-mono text-forge-muted">
                       {(run.durationMs / 1000).toFixed(2)}s
                     </td>
-                    <td className="px-5 py-3">
-                      <span className="rounded border border-forge-border bg-forge-bg px-2 py-0.5 font-mono text-[10px] text-forge-muted">
+                    <td className="px-5 py-2.5">
+                      <span className="rounded-md border border-forge-border bg-forge-bg px-2 py-0.5 font-mono text-[10px] text-forge-muted">
                         {run.triggerType}
                       </span>
                     </td>

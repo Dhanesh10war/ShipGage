@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Check, Loader2 } from 'lucide-react';
 import type { DetectedDefect, PlaywrightScript, Project, TestRun } from '../types';
 import { DefectEvidencePane } from './DefectEvidencePane';
 import { TimelineScrubberPane } from './TimelineScrubberPane';
@@ -10,6 +11,23 @@ interface DefectInspectorProps {
   baselineScreenshotUrl?: string;
   onOpenCodeModal: (script: PlaywrightScript, defect: DetectedDefect | null) => void;
   onOpenGitHubModal: (defect: DetectedDefect, script?: PlaywrightScript) => void;
+}
+
+const AUDIT_PIPELINE_PHASES = [
+  { id: 'crawl', label: '1. Graph Crawl' },
+  { id: 'sweep', label: '2. 390px & Desktop Sweep' },
+  { id: 'replay', label: '3. 2/2 Replay Proof' },
+  { id: 'synth', label: '4. .spec.ts Synthesis' },
+] as const;
+
+function resolvePipelinePhaseIndex(logs: string[]): number {
+  const joined = logs.join(' ').toLowerCase();
+  if (joined.includes('synthesiz') || joined.includes('.spec.ts') || joined.includes('completed')) {
+    return 3;
+  }
+  if (joined.includes('replay') || joined.includes('verif')) return 2;
+  if (joined.includes('390') || joined.includes('sweep') || joined.includes('viewport')) return 1;
+  return 0;
 }
 
 export function DefectInspector({
@@ -86,9 +104,12 @@ export function DefectInspector({
 
   if (!run) {
     return (
-      <section className="panel-surface p-8 text-center text-xs text-forge-muted">
-        Select a completed or active audit above to scrub timeline frames, replay WebM clips, and
-        edit synthesized Playwright tests.
+      <section className="panel-surface p-10 text-center">
+        <p className="text-sm font-medium text-forge-ink">Defect Workbench Ready</p>
+        <p className="mt-1 text-xs text-forge-muted">
+          Select any completed or active audit above to scrub timeline frames, inspect root-cause
+          forensics, replay WebM clips, and export synthesized Playwright tests.
+        </p>
       </section>
     );
   }
@@ -96,44 +117,103 @@ export function DefectInspector({
   const activeScript = activeDefect
     ? run.scripts.find((s) => s.defectId === activeDefect.id || s.id === activeDefect.scriptId)
     : undefined;
+  const activePhaseIdx = run.status === 'RUNNING' ? resolvePipelinePhaseIndex(run.logs) : 3;
 
   return (
     <section aria-label="Split-Screen Defect Inspector" className="panel-surface overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-forge-border px-5 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-forge-border px-4 py-3.5 sm:px-5">
         <div>
-          <h2 className="text-sm font-semibold text-forge-ink">
-            Split-Screen Defect Inspector —{' '}
-            <span className="font-mono text-forge-accent">{run.id}</span>
-          </h2>
-          <p className="tabular-metrics text-xs text-forge-muted">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-sm font-semibold text-forge-ink">
+              Split-Screen Defect Inspector —{' '}
+              <span className="font-mono text-forge-accent">{run.id}</span>
+            </h2>
+            {defects.length > 1 && (
+              <span className="hidden rounded border border-forge-border bg-forge-bg px-1.5 py-0.5 font-mono text-[10px] text-forge-muted sm:inline-block">
+                Keys: J/K defects · [/] steps
+              </span>
+            )}
+          </div>
+          <p className="tabular-metrics mt-0.5 text-xs text-forge-muted">
             {run.projectName} · {run.pagesCrawledCount} state(s) mapped · {run.actionsExecutedCount}{' '}
             step(s) executed
           </p>
         </div>
 
         {defects.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {defects.map((def, idx) => (
-              <button
-                key={def.id}
-                type="button"
-                onClick={() => {
-                  setSelectedDefectIdx(idx);
-                  setStepCursor(null);
-                  setIsPlaying(false);
-                }}
-                className={`rounded-md border px-2.5 py-1 text-xs font-medium transition ${
-                  idx === selectedDefectIdx
-                    ? 'border-forge-accent bg-sky-500/10 text-forge-ink'
-                    : 'border-forge-border bg-forge-bg text-forge-muted hover:text-forge-ink'
-                }`}
-              >
-                {def.type} ({def.verificationStatus === 'VERIFIED_DEFECT' ? 'Verified' : 'Flaky'})
-              </button>
-            ))}
+          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Detected defects">
+            {defects.map((def, idx) => {
+              const isSelected = idx === selectedDefectIdx;
+              const isVerified = def.verificationStatus === 'VERIFIED_DEFECT';
+              return (
+                <button
+                  key={def.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => {
+                    setSelectedDefectIdx(idx);
+                    setStepCursor(null);
+                    setIsPlaying(false);
+                  }}
+                  className={`btn-press inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium ${
+                    isSelected
+                      ? 'border-forge-accent bg-sky-500/10 text-forge-ink shadow-sm'
+                      : 'border-forge-border bg-forge-bg text-forge-muted hover:text-forge-ink'
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      isVerified ? 'bg-rose-500' : 'bg-amber-500'
+                    }`}
+                  />
+                  <span>
+                    {def.type} ({isVerified ? 'Verified' : 'Flaky'})
+                  </span>
+                  {def.rootCause && (
+                    <span className="tabular-metrics font-mono text-[10px] opacity-75">
+                      {def.rootCause.confidenceScore}%
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
+
+      {run.status === 'RUNNING' && (
+        <div
+          aria-label="Live audit execution stages"
+          className="grid grid-cols-2 gap-2 border-b border-forge-border bg-forge-bg/60 px-4 py-2.5 sm:grid-cols-4 sm:px-5"
+        >
+          {AUDIT_PIPELINE_PHASES.map((phase, idx) => {
+            const done = idx < activePhaseIdx;
+            const current = idx === activePhaseIdx;
+            return (
+              <div
+                key={phase.id}
+                className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium ${
+                  current
+                    ? 'border-sky-500/45 bg-sky-500/10 text-sky-700 dark:text-sky-300'
+                    : done
+                      ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                      : 'border-forge-border/60 bg-forge-surface/60 text-forge-muted'
+                }`}
+              >
+                {done ? (
+                  <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                ) : current ? (
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-sky-500" />
+                ) : (
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-forge-muted/40" />
+                )}
+                <span className="truncate">{phase.label}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12">
         <TimelineScrubberPane

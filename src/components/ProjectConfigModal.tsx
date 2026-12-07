@@ -159,12 +159,12 @@ export function ProjectConfigModal({
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="project-config-title"
     >
-      <div className="panel-surface w-full max-w-2xl overflow-hidden">
+      <div className="modal-panel-enter panel-surface w-full max-w-2xl overflow-hidden">
         <div className="flex items-center justify-between border-b border-forge-border px-5 py-4">
           <div>
             <h2 id="project-config-title" className="text-base font-semibold text-forge-ink">

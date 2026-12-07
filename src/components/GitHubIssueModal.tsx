@@ -82,12 +82,12 @@ export function GitHubIssueModal({
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="github-modal-title"
     >
-      <div className="panel-surface flex w-full max-w-2xl flex-col overflow-hidden">
+      <div className="modal-panel-enter panel-surface flex w-full max-w-2xl flex-col overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-forge-border px-5 py-3.5">
           <div className="flex items-center gap-2.5">
             <Github className="h-4 w-4 text-forge-ink" />

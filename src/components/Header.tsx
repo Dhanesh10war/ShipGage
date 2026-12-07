@@ -47,17 +47,18 @@ export function Header({
   remoteWorkerConfigured = false,
 }: HeaderProps) {
   return (
-    <header className="sticky top-0 z-30 border-b border-forge-border bg-forge-surface/95 backdrop-blur-md">
-      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
+    <header className="sticky top-0 z-30 border-b border-forge-border bg-forge-surface/90 backdrop-blur-xl">
+      <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 sm:px-6">
+        {/* Left: Brand + Live Engine Telemetry */}
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-forge-border bg-forge-elevated text-forge-accent">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-forge-border bg-forge-elevated text-forge-accent shadow-sm">
             <svg
-              width="20"
-              height="20"
+              width="18"
+              height="18"
               viewBox="0 0 24 24"
               fill="none"
               aria-hidden="true"
-              className="h-5 w-5"
+              className="h-4 w-4"
             >
               <circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth="1.75" />
               <path
@@ -75,86 +76,83 @@ export function Header({
               />
             </svg>
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-base font-bold tracking-tight text-forge-ink">QAForge</h1>
-              <span className="rounded border border-forge-border bg-forge-bg px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-forge-muted">
-                Verification Bench
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-[15px] font-bold tracking-tight text-forge-ink">QAForge</h1>
+            <span className="hidden rounded-md border border-forge-border bg-forge-bg px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-forge-muted sm:inline-block">
+              Bench
+            </span>
+            <span className="hidden rounded-md border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-amber-700 md:inline-block dark:text-amber-300">
+              Early Access Demo
+            </span>
+            <span
+              className="hidden items-center gap-1.5 rounded-md border border-forge-border/80 bg-forge-bg/80 px-2 py-0.5 text-[11px] text-forge-muted xl:inline-flex"
+              title="Execution runtime engine"
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  playwrightBridgeAvailable || remoteWorkerConfigured
+                    ? 'bg-emerald-500'
+                    : 'bg-sky-500'
+                }`}
+              />
+              <span>
+                {playwrightBridgeAvailable
+                  ? 'Local Chromium Bridge'
+                  : remoteWorkerConfigured
+                    ? 'Remote Playwright Worker'
+                    : 'Browser Sandbox Engine'}
               </span>
-              <span className="hidden rounded border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-amber-700 sm:inline-block dark:text-amber-300">
-                Early Access Demo
+            </span>
+            {runningCount > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-md border border-sky-500/35 bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-700 dark:text-sky-300">
+                <Activity className="h-3 w-3 animate-pulse" />
+                <span className="tabular-metrics font-mono">{runningCount} running</span>
               </span>
-            </div>
-            <p className="hidden text-xs text-forge-muted sm:block">
-              2x Replay-Verified Bug Catcher &amp; Semantic Playwright Synthesizer
-            </p>
+            )}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="hidden items-center gap-1.5 rounded-md border border-forge-border bg-forge-bg px-2.5 py-1.5 text-xs text-forge-muted lg:flex">
-            <span
-              className={`h-2 w-2 rounded-full ${
-                playwrightBridgeAvailable || remoteWorkerConfigured
-                  ? 'bg-emerald-500'
-                  : 'bg-sky-500'
-              }`}
-            />
-            <span>
-              {playwrightBridgeAvailable
-                ? 'Local Chromium Bridge'
-                : remoteWorkerConfigured
-                  ? 'Remote Playwright Worker'
-                  : 'Browser Sandbox Engine'}
-            </span>
+        {/* Right: Target Workspace Switcher & Primary Actions */}
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center rounded-lg border border-forge-border bg-forge-bg p-0.5">
+            <label className="sr-only" htmlFor="project-switcher">
+              Select Target Project
+            </label>
+            <select
+              id="project-switcher"
+              value={selectedProjectId}
+              onChange={(e) => onSelectProject(e.target.value)}
+              className="h-8 max-w-[170px] rounded-md bg-transparent px-2 text-xs font-medium text-forge-ink outline-none sm:max-w-[260px]"
+            >
+              {projects.map((p) => (
+                <option key={p.id} value={p.id} className="bg-forge-surface text-forge-ink">
+                  {p.name} ({p.baseUrl})
+                </option>
+              ))}
+            </select>
+
+            <div className="mx-0.5 h-4 w-px bg-forge-border" />
+
+            <button
+              type="button"
+              onClick={() => onOpenConfig('edit')}
+              className="btn-press inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-forge-muted hover:bg-forge-elevated hover:text-forge-ink"
+              title="Configure selected target project"
+            >
+              <Settings2 className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Configure</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenConfig('create')}
+              className="btn-press inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-forge-muted hover:bg-forge-elevated hover:text-forge-ink"
+              title="Add new target application"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">New Target</span>
+            </button>
           </div>
-
-          <div className="hidden items-center gap-1.5 rounded-md border border-forge-border bg-forge-bg px-2.5 py-1.5 text-xs sm:flex">
-            <Activity
-              className={`h-3.5 w-3.5 ${
-                runningCount > 0 ? 'animate-pulse text-forge-accent' : 'text-forge-muted'
-              }`}
-            />
-            <span className="tabular-metrics text-forge-muted">
-              Active: <strong className="font-mono text-forge-ink">{runningCount}</strong>
-            </span>
-          </div>
-
-          <label className="sr-only" htmlFor="project-switcher">
-            Select Target Project
-          </label>
-          <select
-            id="project-switcher"
-            value={selectedProjectId}
-            onChange={(e) => onSelectProject(e.target.value)}
-            className="h-9 max-w-[240px] rounded-md border border-forge-border bg-forge-bg px-2.5 text-xs font-medium text-forge-ink outline-none transition focus:border-forge-accent sm:max-w-[300px] sm:text-sm"
-          >
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name} ({p.baseUrl})
-              </option>
-            ))}
-          </select>
-
-          <button
-            type="button"
-            onClick={() => onOpenConfig('edit')}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-forge-border bg-forge-elevated px-2.5 text-xs font-medium text-forge-ink transition hover:border-forge-accent"
-            title="Configure selected target project"
-          >
-            <Settings2 className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Configure</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onOpenConfig('create')}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-forge-border bg-forge-elevated px-2.5 text-xs font-medium text-forge-ink transition hover:border-forge-accent"
-            title="Add new target application"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">New Target</span>
-          </button>
 
           {onOpenCommandPalette && (
             <button
@@ -162,10 +160,12 @@ export function Header({
               onClick={onOpenCommandPalette}
               aria-label="Open command palette"
               title="Command Palette (Ctrl/Cmd + K)"
-              className="inline-flex h-9 items-center gap-1 rounded-md border border-forge-border bg-forge-elevated px-2.5 text-xs font-medium text-forge-ink transition hover:border-forge-accent"
+              className="btn-press inline-flex h-9 items-center gap-1.5 rounded-lg border border-forge-border bg-forge-elevated px-2.5 text-xs font-medium text-forge-muted hover:border-forge-accent/60 hover:text-forge-ink"
             >
               <Command className="h-3.5 w-3.5" />
-              <span className="hidden font-mono text-[11px] text-forge-muted md:inline">K</span>
+              <kbd className="hidden rounded border border-forge-border bg-forge-bg px-1 py-0.5 font-mono text-[10px] text-forge-muted md:inline">
+                K
+              </kbd>
             </button>
           )}
 
@@ -175,9 +175,13 @@ export function Header({
               onClick={onToggleTheme}
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
               title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-forge-border bg-forge-elevated text-forge-ink transition hover:border-forge-accent"
+              className="btn-press inline-flex h-9 w-9 items-center justify-center rounded-lg border border-forge-border bg-forge-elevated text-forge-muted hover:border-forge-accent/60 hover:text-forge-ink"
             >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              {theme === 'dark' ? (
+                <Sun className="h-3.5 w-3.5" />
+              ) : (
+                <Moon className="h-3.5 w-3.5" />
+              )}
             </button>
           )}
 
@@ -185,15 +189,15 @@ export function Header({
             <button
               type="button"
               onClick={onOpenCloudSync}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition ${
+              className={`btn-press inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium ${
                 cloudConnected
                   ? 'border-emerald-600/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                  : 'border-forge-border bg-forge-elevated text-forge-ink hover:border-forge-accent'
+                  : 'border-forge-border bg-forge-elevated text-forge-ink hover:border-forge-accent/60'
               }`}
               title="Workspace sync, privacy, and data retention controls"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">{cloudConnected ? 'Synced' : 'Sync & Data'}</span>
+              <span className="hidden lg:inline">{cloudConnected ? 'Synced' : 'Sync & Data'}</span>
             </button>
           )}
 
@@ -201,7 +205,7 @@ export function Header({
             <button
               type="button"
               onClick={onAbortAudit}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-rose-600/40 bg-rose-600 px-3.5 text-xs font-semibold text-white transition hover:bg-rose-500"
+              className="btn-press inline-flex h-9 items-center gap-1.5 rounded-lg border border-rose-500/50 bg-rose-600 px-3 text-xs font-semibold text-white shadow-sm hover:bg-rose-500"
             >
               <Square className="h-3 w-3 fill-current" />
               <span>Abort</span>
@@ -211,9 +215,9 @@ export function Header({
               type="button"
               onClick={onRunAudit}
               disabled={isRunning}
-              className="inline-flex h-9 items-center gap-2 rounded-md bg-forge-accent px-3.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
+              className="btn-press inline-flex h-9 items-center gap-1.5 rounded-lg bg-forge-accent px-3.5 text-xs font-semibold text-white shadow-sm hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <Play className="h-3.5 w-3.5 fill-current" />
+              <Play className="h-3 w-3 fill-current" />
               <span>{isRunning ? 'Running...' : 'Run Audit'}</span>
             </button>
           )}

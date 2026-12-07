@@ -7,24 +7,25 @@
     color-scheme: light;
     --forge-bg: 246 247 249;
     --forge-surface: 255 255 255;
-    --forge-elevated: 238 241 246;
-    --forge-border: 214 220 230;
-    --forge-ink: 17 24 39;
-    --forge-muted: 75 85 99;
+    --forge-elevated: 239 242 247;
+    --forge-border: 218 224 234;
+    --forge-ink: 15 23 42;
+    --forge-muted: 71 85 105;
     --forge-accent: 2 132 199;
-    --forge-code-bg: 15 20 27;
+    --forge-code-bg: 13 17 23;
+    --ease-out-expo: cubic-bezier(0.23, 1, 0.32, 1);
   }
 
   html.dark {
     color-scheme: dark;
-    --forge-bg: 11 13 16;
-    --forge-surface: 18 21 27;
-    --forge-elevated: 26 30 38;
-    --forge-border: 38 44 55;
-    --forge-ink: 243 244 246;
-    --forge-muted: 156 163 175;
+    --forge-bg: 9 11 14;
+    --forge-surface: 16 19 24;
+    --forge-elevated: 23 27 34;
+    --forge-border: 35 41 52;
+    --forge-ink: 244 246 249;
+    --forge-muted: 148 163 184;
     --forge-accent: 14 165 233;
-    --forge-code-bg: 9 11 15;
+    --forge-code-bg: 7 9 12;
   }
 
   body {
@@ -82,7 +83,44 @@
   }
 
   .panel-surface {
-    @apply rounded-lg border border-forge-border bg-forge-surface shadow-sm;
+    @apply rounded-xl border border-forge-border bg-forge-surface shadow-sm dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04),0_8px_24px_-16px_rgba(0,0,0,0.8)];
+  }
+
+  .panel-inset {
+    @apply rounded-lg border border-forge-border/80 bg-forge-bg/75;
+  }
+
+  .btn-press {
+    transition:
+      transform 150ms var(--ease-out-expo),
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease,
+      opacity 150ms ease;
+  }
+
+  .btn-press:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .modal-backdrop-enter {
+    opacity: 1;
+    transition: opacity 160ms var(--ease-out-expo);
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  .modal-panel-enter {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    transition:
+      opacity 180ms var(--ease-out-expo),
+      transform 180ms var(--ease-out-expo);
+    @starting-style {
+      opacity: 0;
+      transform: scale(0.96) translateY(6px);
+    }
   }
 
   .code-surface {

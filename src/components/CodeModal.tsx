@@ -199,12 +199,12 @@ export function CodeModal({
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="code-modal-title"
     >
-      <div className="panel-surface flex w-full max-w-4xl flex-col overflow-hidden">
+      <div className="modal-panel-enter panel-surface flex w-full max-w-4xl flex-col overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-forge-border px-5 py-3.5">
           <div className="flex items-center gap-2.5">
             <FileCode2 className="h-4 w-4 text-forge-accent" />
@@ -284,7 +284,7 @@ export function CodeModal({
             <button
               type="button"
               onClick={handleDownload}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-forge-accent px-3 text-xs font-semibold text-white transition hover:opacity-90"
+              className="btn-press inline-flex h-8 items-center gap-1.5 rounded-lg bg-forge-accent px-3 text-xs font-semibold text-white hover:brightness-110"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Download .spec.ts</span>

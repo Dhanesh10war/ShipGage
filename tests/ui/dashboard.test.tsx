@@ -287,6 +287,10 @@ describe('QAForge Verification Bench UI (Phases 3 & 4)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /Create Target Project/i }));
     expect(screen.getByDisplayValue(/Staging Portal/i)).toBeInTheDocument();
+    expect(screen.getByText(/Saved target: Staging Portal/i)).toBeInTheDocument();
+    const dismissButtons = screen.getAllByRole('button', { name: /Dismiss notification/i });
+    fireEvent.click(dismissButtons[dismissButtons.length - 1]);
+    expect(screen.queryByText(/Saved target: Staging Portal/i)).not.toBeInTheDocument();
   });
 
   it('supports visual Diff slider, Fast Re-Verify Defect (<5s), and Selector Healed badge in CodeModal', async () => {
@@ -480,5 +484,39 @@ describe('QAForge Verification Bench UI (Phases 3 & 4)', () => {
     } finally {
       fetchSpy.mockRestore();
     }
+  });
+
+  it('renders live 4-phase execution stepper while an audit is RUNNING', () => {
+    const now = new Date().toISOString();
+    saveTestRuns([
+      {
+        id: 'run-live-stepper',
+        projectId: 'proj-mock-network-500',
+        projectName: 'Network 500 Failure',
+        targetUrl: 'https://checkout-demo.qaforge.local',
+        triggerType: 'MANUAL',
+        status: 'RUNNING',
+        executionMode: 'browser-sandbox',
+        pagesCrawledCount: 1,
+        actionsExecutedCount: 2,
+        defectsCount: 0,
+        intermittentWarningsCount: 0,
+        durationMs: 420,
+        crawlNodes: [],
+        steps: [],
+        defects: [],
+        scripts: [],
+        logs: ['Checking 390px/1366px responsive layout sweep...'],
+        startedAt: now,
+      },
+    ]);
+
+    render(<App />);
+    const stepper = screen.getByLabelText('Live audit execution stages');
+    expect(stepper).toBeInTheDocument();
+    expect(within(stepper).getByText('1. Graph Crawl')).toBeInTheDocument();
+    expect(within(stepper).getByText('2. 390px & Desktop Sweep')).toBeInTheDocument();
+    expect(within(stepper).getByText('3. 2/2 Replay Proof')).toBeInTheDocument();
+    expect(within(stepper).getByText('4. .spec.ts Synthesis')).toBeInTheDocument();
   });
 });

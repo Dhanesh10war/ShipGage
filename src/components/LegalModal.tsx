@@ -16,12 +16,12 @@ export function LegalModal({ topic, onClose }: LegalModalProps) {
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="legal-modal-title"
     >
-      <div className="panel-surface w-full max-w-xl overflow-hidden">
+      <div className="modal-panel-enter panel-surface w-full max-w-xl overflow-hidden">
         <div className="flex items-center justify-between border-b border-forge-border px-5 py-4">
           <div className="flex items-center gap-2">
             {topic === 'security' ? (
