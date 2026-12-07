@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { generateTotpCode } from '../../src/engine/authInjector';
+import { CircuitBreaker, CircuitOpenError } from '../../src/engine/circuitBreaker';
 import { decodePngRgba, diffPngDataUrls, encodePngRgba } from '../../src/engine/playwrightPngDiff';
-import { runRemoteWorkerAudit } from '../../src/engine/remoteWorkerClient';
+import {
+  getWorkerCircuitState,
+  resetWorkerCircuits,
+  runRemoteWorkerAudit,
+} from '../../src/engine/remoteWorkerClient';
 import {
   analyzeScreenshotWithGeminiVision,
   computePerceptualDiff,
@@ -178,5 +183,62 @@ describe('Perceptual SSIM Visual Diff, Gemini Vision Hook & Remote Worker Client
     // Standard RFC 6238 SHA-1 vector ("12345678901234567890" at t=59s -> 8 digits 94287082, 6 digits 287082)
     const code = await generateTotpCode('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', 59_000, 6, 30);
     expect(code).toBe('287082');
+  });
+
+  it('trips CircuitBreaker OPEN on repeated worker 5xx outages and recovers after cooldown', async () => {
+    let clock = 1000;
+    const breaker = new CircuitBreaker('test-svc', {
+      failureThreshold: 2,
+      resetTimeoutMs: 5000,
+      now: () => clock,
+    });
+
+    await expect(
+      breaker.execute(async () => {
+        throw new Error('503');
+      })
+    ).rejects.toThrow('503');
+    expect(breaker.getState().state).toBe('CLOSED');
+
+    await expect(
+      breaker.execute(async () => {
+        throw new Error('503');
+      })
+    ).rejects.toThrow('503');
+    expect(breaker.getState().state).toBe('OPEN');
+
+    await expect(breaker.execute(async () => 'ok')).rejects.toBeInstanceOf(CircuitOpenError);
+
+    clock += 5000;
+    expect(breaker.getState().state).toBe('HALF_OPEN');
+    await expect(breaker.execute(async () => 'recovered')).resolves.toBe('recovered');
+    expect(breaker.getState().state).toBe('CLOSED');
+
+    resetWorkerCircuits();
+    const project: Project = {
+      id: 'proj-cb',
+      name: 'Circuit App',
+      baseUrl: 'https://staging.example.com',
+      allowedDomains: ['staging.example.com'],
+      destructiveActionsBlocked: true,
+      createdAt: '2026-12-07T00:00:00.000Z',
+    };
+    const failFetch = vi
+      .fn()
+      .mockImplementation(async () => new Response('bad gateway', { status: 502 }));
+    for (let i = 0; i < 3; i += 1) {
+      await expect(
+        runRemoteWorkerAudit('https://down-worker.qaforge.dev', project, {
+          fetchFn: failFetch as unknown as typeof fetch,
+        })
+      ).rejects.toThrow(/bad gateway/);
+    }
+    expect(getWorkerCircuitState('https://down-worker.qaforge.dev').state).toBe('OPEN');
+    await expect(
+      runRemoteWorkerAudit('https://down-worker.qaforge.dev', project, {
+        fetchFn: failFetch as unknown as typeof fetch,
+      })
+    ).rejects.toThrow(/Circuit breaker OPEN/);
+    resetWorkerCircuits();
   });
 });

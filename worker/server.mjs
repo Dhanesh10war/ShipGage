@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -16,9 +17,13 @@ import {
   publishGitHubCheckRun,
   verifyGitHubWebhookSignature,
 } from './githubWebhook.mjs';
+import {
+  checkDistributedRateLimit,
+  createServiceCircuitBreaker,
+  createTtlCache,
+} from './infraResilience.mjs';
 import { createWorkerJobQueue } from './jobQueue.mjs';
 import {
-  checkRateLimitBucket,
   isAuthorizedWorkerRequest,
   resolveClientIp,
   resolveWorkerSecretFromEnv,
@@ -159,7 +164,27 @@ export async function createWorkerServer(options = {}) {
   const supabaseCfg = buildSupabaseServiceConfig(env);
   const allowPrivateTargets =
     env.NODE_ENV !== 'production' || env.QAFORGE_ALLOW_PRIVATE_TARGETS === 'true';
+  const instanceId = env.FLY_MACHINE_ID || env.QAFORGE_INSTANCE_ID || os.hostname();
   const rateBuckets = new Map();
+  const billingStatusCache = createTtlCache({ defaultTtlMs: 15_000, maxEntries: 500 });
+  const supabaseBreaker = createServiceCircuitBreaker('supabase', {
+    failureThreshold: 3,
+    resetTimeoutMs: 25_000,
+  });
+  const githubBreaker = createServiceCircuitBreaker('github', {
+    failureThreshold: 3,
+    resetTimeoutMs: 30_000,
+  });
+  const slackBreaker = createServiceCircuitBreaker('slack', {
+    failureThreshold: 3,
+    resetTimeoutMs: 30_000,
+  });
+  const redisBreaker = createServiceCircuitBreaker('redis', {
+    failureThreshold: 2,
+    resetTimeoutMs: 20_000,
+  });
+  const redisUrl = env.UPSTASH_REDIS_REST_URL?.trim();
+  const redisToken = env.UPSTASH_REDIS_REST_TOKEN?.trim();
   let activeAudits = 0;
   let auditsTotalCount = 0;
   let verifiedDefectsTotalCount = 0;
@@ -187,7 +212,8 @@ export async function createWorkerServer(options = {}) {
   const enforceOrgQuota = async (orgId) => {
     if (!supabaseCfg || !orgId) return { allowed: true };
     try {
-      const q = await consumeOrgMonthlyQuota(supabaseCfg, orgId);
+      const q = await supabaseBreaker.execute(() => consumeOrgMonthlyQuota(supabaseCfg, orgId));
+      billingStatusCache.invalidate(`billing:${orgId}`);
       if (q.allowed) {
         return {
           allowed: true,
@@ -287,6 +313,9 @@ export async function createWorkerServer(options = {}) {
     try {
       if (req.method === 'GET' && reqUrl.pathname === '/metrics') {
         const stats = jobQueue.getStats();
+        const openBreakers = [supabaseBreaker, githubBreaker, slackBreaker, redisBreaker].filter(
+          (b) => b.getSnapshot().state === 'OPEN'
+        ).length;
         res.statusCode = 200;
         res.setHeader('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
         res.end(
@@ -301,6 +330,10 @@ export async function createWorkerServer(options = {}) {
             `qaforge_queue_retained_jobs ${stats.retainedJobs}`,
             `# TYPE qaforge_quota_runs_metered counter`,
             `qaforge_quota_runs_metered ${stats.totalRunsMetered}`,
+            `# TYPE qaforge_cache_entries gauge`,
+            `qaforge_cache_entries ${billingStatusCache.size()}`,
+            `# TYPE qaforge_circuit_breaker_open gauge`,
+            `qaforge_circuit_breaker_open ${openBreakers}`,
             '',
           ].join('\n')
         );
@@ -316,10 +349,18 @@ export async function createWorkerServer(options = {}) {
           ready: true,
           service: 'qaforge-worker',
           version: '1.0.0',
+          instanceId,
           launchMode: env.STRIPE_SECRET_KEY?.trim() ? 'paid-stripe' : 'limited-early-access',
           activeAudits,
           maxConcurrentAudits,
           queueStats: jobQueue.getStats(),
+          rateLimiterBackend: redisUrl && redisToken ? 'redis' : 'memory',
+          circuitBreakers: {
+            supabase: supabaseBreaker.getSnapshot().state,
+            github: githubBreaker.getSnapshot().state,
+            slack: slackBreaker.getSnapshot().state,
+            redis: redisBreaker.getSnapshot().state,
+          },
           r2Configured: Boolean(engine.buildR2ConfigFromEnv(env)),
           supabaseConfigured: Boolean(supabaseCfg),
           stripeConfigured: Boolean(env.STRIPE_SECRET_KEY),
@@ -360,10 +401,16 @@ export async function createWorkerServer(options = {}) {
         return;
       }
 
-      const rateStatus = checkRateLimitBucket(rateBuckets, clientIp, {
+      const rateStatus = await checkDistributedRateLimit({
+        memoryBuckets: rateBuckets,
+        clientKey: clientIp,
         limit: Number(env.QAFORGE_RATE_LIMIT_PER_MIN || 30),
         windowMs: 60_000,
+        redisUrl,
+        redisToken,
+        circuitBreaker: redisBreaker,
       });
+      res.setHeader('X-RateLimit-Backend', rateStatus.source);
       if (!rateStatus.allowed) {
         res.setHeader('Retry-After', String(rateStatus.retryAfterSec));
         sendJson(res, 429, {
@@ -728,6 +775,7 @@ export async function createWorkerServer(options = {}) {
       }
 
       if (req.method === 'GET' && reqUrl.pathname === '/billing/plans') {
+        res.setHeader('Cache-Control', 'public, max-age=300');
         sendJson(res, 200, {
           launchMode: env.STRIPE_SECRET_KEY?.trim() ? 'paid-stripe' : 'limited-early-access',
           stripeEnabled: Boolean(env.STRIPE_SECRET_KEY?.trim()),
@@ -752,7 +800,16 @@ export async function createWorkerServer(options = {}) {
           });
           return;
         }
-        const status = await getOrgBillingStatus(supabaseCfg, orgId);
+        const cacheKey = `billing:${orgId}`;
+        const cached = billingStatusCache.get(cacheKey);
+        if (cached) {
+          res.setHeader('X-Cache', 'HIT');
+          sendJson(res, 200, cached);
+          return;
+        }
+        const status = await supabaseBreaker.execute(() => getOrgBillingStatus(supabaseCfg, orgId));
+        billingStatusCache.set(cacheKey, status);
+        res.setHeader('X-Cache', 'MISS');
         sendJson(res, 200, status);
         return;
       }
@@ -817,11 +874,13 @@ export async function createWorkerServer(options = {}) {
           sendJson(res, 400, { error: check.reason });
           return;
         }
-        const upstream = await fetch(check.url.toString(), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload ?? {}),
-        });
+        const upstream = await slackBreaker.execute(() =>
+          fetch(check.url.toString(), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload ?? {}),
+          })
+        );
         sendJson(res, upstream.ok ? 200 : upstream.status, {
           ok: upstream.ok,
           status: upstream.status,
@@ -843,16 +902,18 @@ export async function createWorkerServer(options = {}) {
           });
           return;
         }
-        const ghRes = await fetch(`https://api.github.com/repos/${repo}/issues`, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${effectiveToken}`,
-            Accept: 'application/vnd.github+json',
-            'X-GitHub-Api-Version': '2022-11-28',
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ title, body, labels: labels || ['qaforge', 'bug'] }),
-        });
+        const ghRes = await githubBreaker.execute(() =>
+          fetch(`https://api.github.com/repos/${repo}/issues`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${effectiveToken}`,
+              Accept: 'application/vnd.github+json',
+              'X-GitHub-Api-Version': '2022-11-28',
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ title, body, labels: labels || ['qaforge', 'bug'] }),
+          })
+        );
         const ghText = await ghRes.text();
         res.statusCode = ghRes.status;
         res.setHeader('Content-Type', 'application/json');

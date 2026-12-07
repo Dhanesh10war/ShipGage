@@ -502,3 +502,26 @@
 - `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed`).
 - `node scripts/verify-mock-targets.mjs`: **7/7 checks passed**.
 - `node scripts/verify-ui-e2e.mjs`: **Passed** (0 boot errors, 0 desktop/mobile overflow).
+
+---
+
+## Infrastructure Resilience, Reverse Proxy, Docker & Kubernetes / CD (2026-12-07)
+
+### 1. What's Done
+
+- [x] **Circuit Breakers & Bounded Timeouts:** Added [`src/engine/circuitBreaker.ts`](src/engine/circuitBreaker.ts) (`CircuitBreaker`, `CircuitOpenError`, `fetchWithTimeout`) wired into [`src/engine/remoteWorkerClient.ts`](src/engine/remoteWorkerClient.ts) (tripping only on 5xx/network/timeout, leaving 4xx validation intact) and [`src/engine/visualDiff.ts`](src/engine/visualDiff.ts), plus [`worker/infraResilience.mjs`](worker/infraResilience.mjs) (`createServiceCircuitBreaker`) protecting Supabase, GitHub, Slack, and Redis calls in [`worker/server.mjs`](worker/server.mjs).
+- [x] **Distributed Rate Limiting & TTL Caching:** Added `checkDistributedRateLimit` (Upstash Redis REST pipeline with automatic in-memory fallback when unconfigured or circuit-open) and `createTtlCache` (15s TTL billing status cache + `public, max-age=300` on `/billing/plans` + `X-Cache` / `X-RateLimit-Backend` / `/metrics` gauges) in [`worker/infraResilience.mjs`](worker/infraResilience.mjs) and [`worker/server.mjs`](worker/server.mjs).
+- [x] **Docker Hardening, Reverse Proxy & Load Balancing:** Added [`.dockerignore`](.dockerignore), hardened [`worker/Dockerfile`](worker/Dockerfile) (`pwuser` non-root user + `/readyz` `HEALTHCHECK`), [`infra/nginx/qaforge.conf`](infra/nginx/qaforge.conf) (`least_conn` upstream pool, `limit_req_zone`, SSE/NDJSON unbuffered streaming proxy), and [`docker-compose.yml`](docker-compose.yml) (2 worker replicas behind NGINX API Gateway/Reverse Proxy).
+- [x] **Kubernetes Service Discovery & CD Pipeline:** Added [`infra/k8s/worker-deployment.yaml`](infra/k8s/worker-deployment.yaml) (`Namespace`, `ClusterIP Service` DNS discovery, `/dev/shm` `emptyDir`, liveness/readiness probes, `HorizontalPodAutoscaler`) and [`.github/workflows/cd.yml`](.github/workflows/cd.yml) (GHCR image publishing + Fly.io worker deployment).
+
+### 2. Verification Gate (Latest Run)
+
+- `npm run format:check`: **Passed** (`prettier --check .`).
+- `npm run lint`: **Passed** (`eslint .`, 0 errors, 0 warnings).
+- `npm run typecheck && npx tsc -p tsconfig.worker.json --noEmit`: **Passed**.
+- `npm run build` & `npm run build:worker`: **Passed**.
+- `npm test`: **14 test files, 60 tests passed** (`vitest run`).
+- `node scripts/verify-worker-e2e.mjs`: **Passed**.
+- `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed`).
+- `node scripts/verify-mock-targets.mjs`: **7/7 checks passed**.
+- `node scripts/verify-ui-e2e.mjs`: **Passed** (0 boot errors, 0 desktop/mobile overflow).

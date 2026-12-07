@@ -15,6 +15,11 @@ import {
   verifyGitHubWebhookSignature,
 } from '../../worker/githubWebhook.mjs';
 import { createWorkerJobQueue } from '../../worker/jobQueue.mjs';
+import {
+  checkDistributedRateLimit,
+  createServiceCircuitBreaker,
+  createTtlCache,
+} from '../../worker/infraResilience.mjs';
 import { isAuthorizedWorkerRequest, resolveWorkerSecretFromEnv } from '../../worker/kmsVault.mjs';
 import { runScheduledAudits } from '../../worker/scheduler.mjs';
 import { createWorkerServer } from '../../worker/server.mjs';
@@ -359,5 +364,50 @@ describe('QAForge Production Worker Modules', () => {
     });
     expect(linearIssue.identifier).toBe('ENG-42');
     expect(linearIssue.url).toContain('ENG-42');
+  });
+
+  it('supports distributed Upstash Redis rate limiting, memory fallback, TTL caching, and worker circuit breakers', async () => {
+    let t = 10_000;
+    const cache = createTtlCache({ defaultTtlMs: 5_000, now: () => t });
+    cache.set('billing:org-1', { planTier: 'growth' });
+    expect(cache.get('billing:org-1')).toEqual({ planTier: 'growth' });
+    t += 5_000;
+    expect(cache.get('billing:org-1')).toBeUndefined();
+
+    const buckets = new Map();
+    const redisBreaker = createServiceCircuitBreaker('redis-test', {
+      failureThreshold: 1,
+      resetTimeoutMs: 10_000,
+    });
+    const redisOk = await checkDistributedRateLimit({
+      memoryBuckets: buckets,
+      clientKey: '203.0.113.10',
+      limit: 2,
+      redisUrl: 'https://redis.upstash.io',
+      redisToken: 'tok-123',
+      circuitBreaker: redisBreaker,
+      fetchFn: (async () =>
+        new Response(JSON.stringify([{ result: 3 }, { result: 1 }]), {
+          status: 200,
+        })) as typeof fetch,
+    });
+    expect(redisOk.source).toBe('redis');
+    expect(redisOk.allowed).toBe(false);
+
+    // Fallback gracefully to in-memory limiter when Redis fails and trips breaker
+    const memFallback = await checkDistributedRateLimit({
+      memoryBuckets: buckets,
+      clientKey: '203.0.113.10',
+      limit: 5,
+      redisUrl: 'https://redis.upstash.io',
+      redisToken: 'tok-123',
+      circuitBreaker: redisBreaker,
+      fetchFn: (async () => {
+        throw new Error('Redis timeout');
+      }) as typeof fetch,
+    });
+    expect(memFallback.source).toBe('memory');
+    expect(memFallback.allowed).toBe(true);
+    expect(redisBreaker.getSnapshot().state).toBe('OPEN');
   });
 });

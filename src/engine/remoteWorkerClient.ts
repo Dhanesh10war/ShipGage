@@ -1,7 +1,56 @@
 import { loadEarlyAccessPass } from '../storage/supabaseClient';
 import type { DetectedDefect, Project, TestRun } from '../types';
+import { CircuitBreaker, CircuitOpenError, fetchWithTimeout } from './circuitBreaker';
 import type { FastDefectReplayResult } from './playwrightRunner';
 import type { VerifySpecResult } from './specVerifier';
+
+const workerBreakers = new Map<string, CircuitBreaker>();
+
+function getBreakerForUrl(baseUrl: string): CircuitBreaker {
+  let key: string;
+  try {
+    key = new URL(baseUrl).origin;
+  } catch {
+    key = baseUrl;
+  }
+  let breaker = workerBreakers.get(key);
+  if (!breaker) {
+    breaker = new CircuitBreaker(`worker:${key}`, { failureThreshold: 3, resetTimeoutMs: 30_000 });
+    workerBreakers.set(key, breaker);
+  }
+  return breaker;
+}
+
+export function getWorkerCircuitState(workerUrl: string) {
+  return getBreakerForUrl(workerUrl).getState();
+}
+
+export function resetWorkerCircuits(): void {
+  workerBreakers.clear();
+}
+
+async function fetchWorkerWithCircuit(
+  breaker: CircuitBreaker,
+  url: string,
+  init: RequestInit & { timeoutMs?: number; fetchFn?: typeof fetch }
+): Promise<Response> {
+  const snap = breaker.getState();
+  if (snap.state === 'OPEN') {
+    throw new CircuitOpenError(breaker.name, snap.retryAfterMs);
+  }
+  try {
+    const res = await fetchWithTimeout(url, init);
+    if (res.status >= 500) {
+      breaker.recordFailure();
+    } else {
+      breaker.recordSuccess();
+    }
+    return res;
+  } catch (err) {
+    breaker.recordFailure();
+    throw err;
+  }
+}
 
 function buildWorkerHeaders(workerAuthToken?: string): Record<string, string> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -83,14 +132,20 @@ export async function runRemoteWorkerAudit(
     throw new Error('Fetch API is unavailable in this environment.');
   }
   const headers = buildWorkerHeaders(options.workerAuthToken);
+  const breaker = getBreakerForUrl(base);
 
   if (options.onLog && !base.endsWith('/audit')) {
-    const jobCreateRes = await fetchImpl(`${base}/jobs`, {
+    const jobCreateRes = await fetchWorkerWithCircuit(breaker, `${base}/jobs`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ project, orgId: options.orgId }),
       signal: options.signal,
-    }).catch(() => null);
+      timeoutMs: 20_000,
+      fetchFn: fetchImpl,
+    }).catch((err) => {
+      if (err instanceof CircuitOpenError) throw err;
+      return null;
+    });
 
     if (jobCreateRes && jobCreateRes.status === 202) {
       const jobMeta = (await jobCreateRes.json()) as { jobId: string; streamUrl?: string };
@@ -100,9 +155,11 @@ export async function runRemoteWorkerAudit(
       const streamHeaders: Record<string, string> = resolvedToken
         ? { Authorization: `Bearer ${resolvedToken}` }
         : {};
-      const streamRes = await fetchImpl(streamUrl, {
+      const streamRes = await fetchWorkerWithCircuit(breaker, streamUrl, {
         headers: streamHeaders,
         signal: options.signal,
+        timeoutMs: 180_000,
+        fetchFn: fetchImpl,
       });
       if (streamRes.ok) {
         const finalRun = await readNdjsonStream(streamRes, options.onLog);
@@ -110,11 +167,13 @@ export async function runRemoteWorkerAudit(
       }
     }
 
-    const streamRes = await fetchImpl(`${base}/audit/stream`, {
+    const streamRes = await fetchWorkerWithCircuit(breaker, `${base}/audit/stream`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ project, orgId: options.orgId }),
       signal: options.signal,
+      timeoutMs: 180_000,
+      fetchFn: fetchImpl,
     });
 
     if (streamRes.ok) {
@@ -128,11 +187,13 @@ export async function runRemoteWorkerAudit(
 
   const parsed = new URL(base);
   const endpoint = parsed.pathname.endsWith('/audit') ? parsed.toString() : `${base}/audit`;
-  const response = await fetchImpl(endpoint, {
+  const response = await fetchWorkerWithCircuit(breaker, endpoint, {
     method: 'POST',
     headers,
     body: JSON.stringify({ project, orgId: options.orgId }),
     signal: options.signal,
+    timeoutMs: 180_000,
+    fetchFn: fetchImpl,
   });
 
   if (!response.ok) {
@@ -175,10 +236,13 @@ export async function replaySingleDefectRemotely(params: {
     );
   }
 
-  const res = await fetchImpl(endpoint, {
+  const breaker = getBreakerForUrl(endpoint);
+  const res = await fetchWorkerWithCircuit(breaker, endpoint, {
     method: 'POST',
     headers: buildWorkerHeaders(params.workerAuthToken),
     body: JSON.stringify({ project: params.project, defect: params.defect }),
+    timeoutMs: 30_000,
+    fetchFn: fetchImpl,
   });
   if (!res.ok) {
     const err = await res.text().catch(() => '');

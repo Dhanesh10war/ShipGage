@@ -1,6 +1,16 @@
 import type { ActionStep, SnapshotFrame } from '../types';
+import { CircuitBreaker, fetchWithTimeout } from './circuitBreaker';
 import type { CandidateDefect } from './defectDetector';
 import { sanitizeTextForLlm } from './urlSecurity';
+
+const geminiVisionBreaker = new CircuitBreaker('gemini-vision', {
+  failureThreshold: 3,
+  resetTimeoutMs: 60_000,
+});
+
+export function resetGeminiVisionBreaker(): void {
+  geminiVisionBreaker.reset();
+}
 
 export const DEFAULT_PERCEPTUAL_TOLERANCE_PCT = 3.0;
 
@@ -179,15 +189,24 @@ export async function analyzeScreenshotWithGeminiVision(params: {
   if (typeof fetchImpl !== 'function') {
     return { analyzed: false, hasRegression: false, summary: 'Fetch unavailable.' };
   }
+  if (geminiVisionBreaker.getState().state === 'OPEN') {
+    return {
+      analyzed: false,
+      hasRegression: false,
+      summary: 'Gemini Vision temporarily paused (circuit breaker OPEN).',
+    };
+  }
 
   try {
     const safePageLabel = sanitizeTextForLlm(params.pageUrl, 160);
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
       params.apiKey.trim()
     )}`;
-    const response = await fetchImpl(endpoint, {
+    const response = await fetchWithTimeout(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      timeoutMs: 12_000,
+      fetchFn: fetchImpl,
       body: JSON.stringify({
         contents: [
           {
@@ -209,12 +228,16 @@ export async function analyzeScreenshotWithGeminiVision(params: {
     });
 
     if (!response.ok) {
+      if (response.status >= 500 || response.status === 429) {
+        geminiVisionBreaker.recordFailure();
+      }
       return {
         analyzed: false,
         hasRegression: false,
         summary: `Gemini Vision returned HTTP ${response.status}.`,
       };
     }
+    geminiVisionBreaker.recordSuccess();
 
     const payload = (await response.json()) as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
@@ -228,6 +251,7 @@ export async function analyzeScreenshotWithGeminiVision(params: {
       summary: sanitizeTextForLlm(parsed.summary || 'Gemini Vision inspection completed.', 260),
     };
   } catch (err) {
+    geminiVisionBreaker.recordFailure();
     return {
       analyzed: false,
       hasRegression: false,

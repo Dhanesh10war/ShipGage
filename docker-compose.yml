@@ -1,0 +1,50 @@
+services:
+  worker-1:
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: '8787'
+      HOST: '0.0.0.0'
+      QAFORGE_INSTANCE_ID: worker-1
+      QAFORGE_WORKER_SECRET: ${QAFORGE_WORKER_SECRET:-local-compose-secret}
+      QAFORGE_ALLOWED_ORIGIN: ${QAFORGE_ALLOWED_ORIGIN:-http://localhost:8080}
+      QAFORGE_MAX_CONCURRENCY: ${QAFORGE_MAX_CONCURRENCY:-2}
+      QAFORGE_RATE_LIMIT_PER_MIN: ${QAFORGE_RATE_LIMIT_PER_MIN:-60}
+      UPSTASH_REDIS_REST_URL: ${UPSTASH_REDIS_REST_URL:-}
+      UPSTASH_REDIS_REST_TOKEN: ${UPSTASH_REDIS_REST_TOKEN:-}
+    shm_size: 1gb
+    restart: unless-stopped
+
+  worker-2:
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: '8787'
+      HOST: '0.0.0.0'
+      QAFORGE_INSTANCE_ID: worker-2
+      QAFORGE_WORKER_SECRET: ${QAFORGE_WORKER_SECRET:-local-compose-secret}
+      QAFORGE_ALLOWED_ORIGIN: ${QAFORGE_ALLOWED_ORIGIN:-http://localhost:8080}
+      QAFORGE_MAX_CONCURRENCY: ${QAFORGE_MAX_CONCURRENCY:-2}
+      QAFORGE_RATE_LIMIT_PER_MIN: ${QAFORGE_RATE_LIMIT_PER_MIN:-60}
+      UPSTASH_REDIS_REST_URL: ${UPSTASH_REDIS_REST_URL:-}
+      UPSTASH_REDIS_REST_TOKEN: ${UPSTASH_REDIS_REST_TOKEN:-}
+    shm_size: 1gb
+    restart: unless-stopped
+
+  gateway:
+    image: nginx:1.27-alpine
+    ports:
+      - '8080:8080'
+    volumes:
+      - ./dist:/usr/share/nginx/html:ro
+      - ./infra/nginx/qaforge.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      worker-1:
+        condition: service_healthy
+      worker-2:
+        condition: service_healthy
+    restart: unless-stopped
