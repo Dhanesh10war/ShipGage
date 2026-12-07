@@ -1,13 +1,24 @@
 import { useState } from 'react';
-import { CheckCircle2, Clock3, ExternalLink, Loader2, Search, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock3, ExternalLink, Loader2, Search, Trash2, XCircle } from 'lucide-react';
 import type { TestRun, TestRunStatus } from '../types';
 
 interface TestRunsQueueProps {
   runs: TestRun[];
   selectedRunId: string | null;
   onSelectRun: (runId: string) => void;
+  onDeleteRun?: (runId: string) => void;
   statusFilterOverride?: 'ALL' | TestRunStatus;
   onStatusFilterChange?: (next: 'ALL' | TestRunStatus) => void;
+}
+
+function formatRelativeAge(isoDate: string): string {
+  const ts = Date.parse(isoDate);
+  if (!Number.isFinite(ts)) return '';
+  const deltaSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (deltaSec < 45) return 'just now';
+  if (deltaSec < 3600) return `${Math.floor(deltaSec / 60)}m ago`;
+  if (deltaSec < 86400) return `${Math.floor(deltaSec / 3600)}h ago`;
+  return `${Math.floor(deltaSec / 86400)}d ago`;
 }
 
 function StatusBadge({ status }: { status: TestRunStatus }) {
@@ -47,6 +58,7 @@ export function TestRunsQueue({
   runs,
   selectedRunId,
   onSelectRun,
+  onDeleteRun,
   statusFilterOverride,
   onStatusFilterChange,
 }: TestRunsQueueProps) {
@@ -121,44 +133,58 @@ export function TestRunsQueue({
         {filteredRuns.length === 0 ? (
           <div className="px-4 py-8 text-center text-xs text-forge-muted">
             {runs.length === 0
-              ? 'No audit runs yet. Launch a live URL or interactive scenario above.'
+              ? 'No audit runs yet. Launch a live URL or sandbox target above.'
               : 'No test runs match your current filter.'}
           </div>
         ) : (
           filteredRuns.map((run) => {
             const isSelected = run.id === selectedRunId;
             return (
-              <button
+              <div
                 key={run.id}
-                type="button"
-                onClick={() => onSelectRun(run.id)}
-                className={`block w-full border-l-2 px-4 py-3 text-left transition-colors ${
+                className={`flex items-start justify-between gap-2 border-l-2 px-4 py-3 transition-colors ${
                   isSelected
                     ? 'border-l-forge-accent bg-sky-500/10'
                     : 'border-l-transparent hover:bg-forge-elevated/60'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs text-forge-ink">{run.id}</span>
-                  <StatusBadge status={run.status} />
-                </div>
-                <p className="mt-1 text-sm font-medium text-forge-ink">{run.projectName}</p>
-                <p className="truncate font-mono text-[11px] text-forge-muted">{run.targetUrl}</p>
-                <div className="mt-2 flex items-center justify-between text-xs">
-                  <span
-                    className={`tabular-metrics font-mono font-semibold ${
-                      run.defectsCount > 0
-                        ? 'text-rose-600 dark:text-rose-400'
-                        : 'text-emerald-600 dark:text-emerald-400'
-                    }`}
+                <button
+                  type="button"
+                  onClick={() => onSelectRun(run.id)}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate font-mono text-xs text-forge-ink">{run.id}</span>
+                    <StatusBadge status={run.status} />
+                  </div>
+                  <p className="mt-1 text-sm font-medium text-forge-ink">{run.projectName}</p>
+                  <p className="truncate font-mono text-[11px] text-forge-muted">{run.targetUrl}</p>
+                  <div className="mt-2 flex items-center justify-between text-xs">
+                    <span
+                      className={`tabular-metrics font-mono font-semibold ${
+                        run.defectsCount > 0
+                          ? 'text-rose-600 dark:text-rose-400'
+                          : 'text-emerald-600 dark:text-emerald-400'
+                      }`}
+                    >
+                      {run.defectsCount} defect(s)
+                    </span>
+                    <span className="tabular-metrics font-mono text-forge-muted">
+                      {(run.durationMs / 1000).toFixed(2)}s · {formatRelativeAge(run.startedAt)}
+                    </span>
+                  </div>
+                </button>
+                {onDeleteRun && run.status !== 'RUNNING' && (
+                  <button
+                    type="button"
+                    aria-label={`Remove run ${run.id}`}
+                    onClick={() => onDeleteRun(run.id)}
+                    className="btn-press rounded-md p-1.5 text-forge-muted hover:bg-rose-500/10 hover:text-rose-500"
                   >
-                    {run.defectsCount} defect(s)
-                  </span>
-                  <span className="tabular-metrics font-mono text-forge-muted">
-                    {(run.durationMs / 1000).toFixed(2)}s · {run.triggerType}
-                  </span>
-                </div>
-              </button>
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
             );
           })
         )}
@@ -174,15 +200,19 @@ export function TestRunsQueue({
               <th className="px-4 py-2.5">Status</th>
               <th className="px-4 py-2.5">Verified Defects</th>
               <th className="px-4 py-2.5">Duration</th>
-              <th className="px-5 py-2.5">Trigger</th>
+              <th className="px-4 py-2.5">Trigger</th>
+              {onDeleteRun && <th className="px-4 py-2.5 text-right">Actions</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-forge-border/60">
             {filteredRuns.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-5 py-8 text-center text-forge-muted">
+                <td
+                  colSpan={onDeleteRun ? 7 : 6}
+                  className="px-5 py-8 text-center text-forge-muted"
+                >
                   {runs.length === 0
-                    ? 'No audit runs yet. Launch a live URL or interactive scenario above to verify your first flow in under 60 seconds.'
+                    ? 'No audit runs yet. Launch a live URL or sandbox target above to verify flows.'
                     : 'No test runs match the current filter.'}
                 </td>
               </tr>
@@ -207,7 +237,12 @@ export function TestRunsQueue({
                         : 'border-l-transparent hover:bg-forge-elevated/55'
                     }`}
                   >
-                    <td className="px-5 py-2.5 font-mono text-[11px] text-forge-ink">{run.id}</td>
+                    <td className="px-5 py-2.5 font-mono text-[11px] text-forge-ink">
+                      <div>{run.id}</div>
+                      <div className="text-[10px] text-forge-muted">
+                        {formatRelativeAge(run.startedAt)}
+                      </div>
+                    </td>
                     <td className="px-4 py-2.5">
                       <div className="font-medium text-forge-ink">{run.projectName}</div>
                       <div className="flex items-center gap-1 text-[11px] text-forge-muted">
@@ -239,11 +274,29 @@ export function TestRunsQueue({
                     <td className="tabular-metrics px-4 py-2.5 font-mono text-forge-muted">
                       {(run.durationMs / 1000).toFixed(2)}s
                     </td>
-                    <td className="px-5 py-2.5">
+                    <td className="px-4 py-2.5">
                       <span className="rounded-md border border-forge-border bg-forge-bg px-2 py-0.5 font-mono text-[10px] text-forge-muted">
                         {run.triggerType}
                       </span>
                     </td>
+                    {onDeleteRun && (
+                      <td className="px-4 py-2.5 text-right">
+                        {run.status !== 'RUNNING' && (
+                          <button
+                            type="button"
+                            aria-label={`Remove run ${run.id}`}
+                            title="Remove run from history"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDeleteRun(run.id);
+                            }}
+                            className="btn-press rounded-md p-1.5 text-forge-muted hover:bg-rose-500/10 hover:text-rose-500"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 );
               })

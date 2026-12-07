@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Loader2 } from 'lucide-react';
+import { Check, Download, FileJson, Loader2 } from 'lucide-react';
+import { formatRunAsJunitXml } from '../engine/junitFormatter';
 import type { DetectedDefect, PlaywrightScript, Project, TestRun } from '../types';
 import { DefectEvidencePane } from './DefectEvidencePane';
 import { TimelineScrubberPane } from './TimelineScrubberPane';
@@ -11,6 +12,7 @@ interface DefectInspectorProps {
   baselineScreenshotUrl?: string;
   onOpenCodeModal: (script: PlaywrightScript, defect: DetectedDefect | null) => void;
   onOpenGitHubModal: (defect: DetectedDefect, script?: PlaywrightScript) => void;
+  onNotify?: (title: string, detail?: string) => void;
 }
 
 const AUDIT_PIPELINE_PHASES = [
@@ -30,6 +32,18 @@ function resolvePipelinePhaseIndex(logs: string[]): number {
   return 0;
 }
 
+function triggerFileDownload(filename: string, content: string, mimeType: string) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
 export function DefectInspector({
   run,
   project,
@@ -37,12 +51,31 @@ export function DefectInspector({
   baselineScreenshotUrl,
   onOpenCodeModal,
   onOpenGitHubModal,
+  onNotify,
 }: DefectInspectorProps) {
   const [selectedDefectIdx, setSelectedDefectIdx] = useState(0);
+  const [defectFilter, setDefectFilter] = useState<'ALL' | 'VERIFIED' | 'FLAKY'>('ALL');
   const [stepCursor, setStepCursor] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
 
-  const defects = useMemo(() => run?.defects ?? [], [run]);
+  const allDefects = useMemo(() => run?.defects ?? [], [run]);
+  const hasMixedStatuses = useMemo(
+    () =>
+      allDefects.some((d) => d.verificationStatus === 'VERIFIED_DEFECT') &&
+      allDefects.some((d) => d.verificationStatus !== 'VERIFIED_DEFECT'),
+    [allDefects]
+  );
+
+  const defects = useMemo(() => {
+    if (defectFilter === 'VERIFIED') {
+      return allDefects.filter((d) => d.verificationStatus === 'VERIFIED_DEFECT');
+    }
+    if (defectFilter === 'FLAKY') {
+      return allDefects.filter((d) => d.verificationStatus !== 'VERIFIED_DEFECT');
+    }
+    return allDefects;
+  }, [allDefects, defectFilter]);
+
   const activeDefect = defects[selectedDefectIdx] ?? defects[0] ?? null;
 
   const timelineSteps = useMemo(() => {
@@ -140,46 +173,104 @@ export function DefectInspector({
           </p>
         </div>
 
-        {defects.length > 0 && (
-          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Detected defects">
-            {defects.map((def, idx) => {
-              const isSelected = idx === selectedDefectIdx;
-              const isVerified = def.verificationStatus === 'VERIFIED_DEFECT';
-              return (
+        <div className="flex flex-wrap items-center gap-2">
+          {run.status !== 'RUNNING' && (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const xml = formatRunAsJunitXml(run);
+                  triggerFileDownload(`${run.id}-junit.xml`, xml, 'application/xml');
+                  onNotify?.('Exported JUnit XML', `${run.id}-junit.xml`);
+                }}
+                className="btn-press inline-flex h-7 items-center gap-1 rounded-md border border-forge-border bg-forge-elevated px-2 text-[11px] font-medium text-forge-ink hover:border-forge-accent"
+              >
+                <Download className="h-3 w-3" />
+                <span>JUnit XML</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const json = JSON.stringify(run, null, 2);
+                  triggerFileDownload(`${run.id}-report.json`, json, 'application/json');
+                  onNotify?.('Exported Run JSON', `${run.id}-report.json`);
+                }}
+                className="btn-press inline-flex h-7 items-center gap-1 rounded-md border border-forge-border bg-forge-elevated px-2 text-[11px] font-medium text-forge-ink hover:border-forge-accent"
+              >
+                <FileJson className="h-3 w-3" />
+                <span>Run JSON</span>
+              </button>
+            </div>
+          )}
+
+          {hasMixedStatuses && (
+            <div
+              role="group"
+              aria-label="Filter findings by verification"
+              className="flex rounded-md border border-forge-border bg-forge-bg p-0.5 text-[11px]"
+            >
+              {(['ALL', 'VERIFIED', 'FLAKY'] as const).map((mode) => (
                 <button
-                  key={def.id}
+                  key={mode}
                   type="button"
-                  role="tab"
-                  aria-selected={isSelected}
                   onClick={() => {
-                    setSelectedDefectIdx(idx);
+                    setDefectFilter(mode);
+                    setSelectedDefectIdx(0);
                     setStepCursor(null);
-                    setIsPlaying(false);
                   }}
-                  className={`btn-press inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium ${
-                    isSelected
-                      ? 'border-forge-accent bg-sky-500/10 text-forge-ink shadow-sm'
-                      : 'border-forge-border bg-forge-bg text-forge-muted hover:text-forge-ink'
+                  className={`btn-press rounded px-2 py-0.5 capitalize ${
+                    defectFilter === mode
+                      ? 'bg-forge-accent text-white'
+                      : 'text-forge-muted hover:text-forge-ink'
                   }`}
                 >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      isVerified ? 'bg-rose-500' : 'bg-amber-500'
-                    }`}
-                  />
-                  <span>
-                    {def.type} ({isVerified ? 'Verified' : 'Flaky'})
-                  </span>
-                  {def.rootCause && (
-                    <span className="tabular-metrics font-mono text-[10px] opacity-75">
-                      {def.rootCause.confidenceScore}%
-                    </span>
-                  )}
+                  {mode.toLowerCase()}
                 </button>
-              );
-            })}
-          </div>
-        )}
+              ))}
+            </div>
+          )}
+
+          {defects.length > 0 && (
+            <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Detected defects">
+              {defects.map((def, idx) => {
+                const isSelected = idx === selectedDefectIdx;
+                const isVerified = def.verificationStatus === 'VERIFIED_DEFECT';
+                return (
+                  <button
+                    key={def.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => {
+                      setSelectedDefectIdx(idx);
+                      setStepCursor(null);
+                      setIsPlaying(false);
+                    }}
+                    className={`btn-press inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium ${
+                      isSelected
+                        ? 'border-forge-accent bg-sky-500/10 text-forge-ink shadow-sm'
+                        : 'border-forge-border bg-forge-bg text-forge-muted hover:text-forge-ink'
+                    }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        isVerified ? 'bg-rose-500' : 'bg-amber-500'
+                      }`}
+                    />
+                    <span>
+                      {def.type} ({isVerified ? 'Verified' : 'Flaky'})
+                    </span>
+                    {def.rootCause && (
+                      <span className="tabular-metrics font-mono text-[10px] opacity-75">
+                        {def.rootCause.confidenceScore}%
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
 
       {run.status === 'RUNNING' && (
@@ -247,6 +338,7 @@ export function DefectInspector({
           playwrightBridgeAvailable={playwrightBridgeAvailable}
           onOpenCodeModal={(script) => onOpenCodeModal(script, activeDefect)}
           onOpenGitHubModal={onOpenGitHubModal}
+          onNotify={onNotify}
         />
       </div>
     </section>

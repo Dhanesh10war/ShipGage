@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyRound, Lock, ShieldAlert, Unlock, X } from 'lucide-react';
+import { CopyPlus, KeyRound, Lock, ShieldAlert, Trash2, Unlock, X } from 'lucide-react';
 import { DESTRUCTIVE_ACTION_KEYWORDS } from '../engine/a11yParser';
 import {
   decryptStorageState,
@@ -19,6 +19,8 @@ interface ProjectConfigModalProps {
   initialProject?: Project;
   onClose: () => void;
   onSave: (project: Project) => void;
+  onDelete?: (projectId: string) => void;
+  onDuplicate?: (project: Project) => void;
 }
 
 export function ProjectConfigModal({
@@ -27,6 +29,8 @@ export function ProjectConfigModal({
   initialProject,
   onClose,
   onSave,
+  onDelete,
+  onDuplicate,
 }: ProjectConfigModalProps) {
   const editingProject = mode === 'edit' ? initialProject : undefined;
   const [name, setName] = useState(editingProject?.name ?? '');
@@ -463,20 +467,56 @@ export function ProjectConfigModal({
             </div>
           </details>
 
-          <div className="flex items-center justify-end gap-2.5 border-t border-forge-border pt-4">
-            <button
-              type="button"
-              onClick={onClose}
-              className="h-9 rounded-md border border-forge-border px-4 text-xs font-medium text-forge-muted transition hover:text-forge-ink"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="h-9 rounded-md bg-forge-accent px-4 text-xs font-semibold text-white transition hover:opacity-90"
-            >
-              {mode === 'edit' ? 'Save Configuration' : 'Create Target Project'}
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-forge-border pt-4">
+            <div className="flex items-center gap-2">
+              {mode === 'edit' && initialProject && onDuplicate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDuplicate({
+                      ...initialProject,
+                      id: `proj-${Date.now()}`,
+                      name: `${initialProject.name} (Copy)`,
+                      mockTargetId: undefined,
+                      createdAt: new Date().toISOString(),
+                    });
+                    onClose();
+                  }}
+                  className="btn-press inline-flex h-9 items-center gap-1.5 rounded-md border border-forge-border bg-forge-elevated px-3 text-xs font-medium text-forge-ink hover:border-forge-accent"
+                >
+                  <CopyPlus className="h-3.5 w-3.5" />
+                  <span>Duplicate</span>
+                </button>
+              )}
+              {mode === 'edit' && initialProject && !initialProject.mockTargetId && onDelete && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDelete(initialProject.id);
+                    onClose();
+                  }}
+                  className="btn-press inline-flex h-9 items-center gap-1.5 rounded-md border border-rose-500/35 bg-rose-500/10 px-3 text-xs font-medium text-rose-700 hover:bg-rose-500/20 dark:text-rose-300"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Delete Target</span>
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={onClose}
+                className="btn-press h-9 rounded-md border border-forge-border px-4 text-xs font-medium text-forge-muted hover:text-forge-ink"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="btn-press h-9 rounded-md bg-forge-accent px-4 text-xs font-semibold text-white hover:brightness-110"
+              >
+                {mode === 'edit' ? 'Save Configuration' : 'Create Target Project'}
+              </button>
+            </div>
           </div>
         </form>
       </div>

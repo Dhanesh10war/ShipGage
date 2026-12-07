@@ -291,6 +291,14 @@ describe('QAForge Verification Bench UI (Phases 3 & 4)', () => {
     const dismissButtons = screen.getAllByRole('button', { name: /Dismiss notification/i });
     fireEvent.click(dismissButtons[dismissButtons.length - 1]);
     expect(screen.queryByText(/Saved target: Staging Portal/i)).not.toBeInTheDocument();
+
+    // Duplicate & delete custom project dynamically
+    fireEvent.click(screen.getByRole('button', { name: /Configure/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Duplicate$/i }));
+    expect(screen.getByDisplayValue(/Staging Portal \(Copy\)/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Configure/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Delete Target/i }));
+    expect(screen.queryByDisplayValue(/Staging Portal \(Copy\)/i)).not.toBeInTheDocument();
   });
 
   it('supports visual Diff slider, Fast Re-Verify Defect (<5s), and Selector Healed badge in CodeModal', async () => {
@@ -518,5 +526,31 @@ describe('QAForge Verification Bench UI (Phases 3 & 4)', () => {
     expect(within(stepper).getByText('2. 390px & Desktop Sweep')).toBeInTheDocument();
     expect(within(stepper).getByText('3. 2/2 Replay Proof')).toBeInTheDocument();
     expect(within(stepper).getByText('4. .spec.ts Synthesis')).toBeInTheDocument();
+  });
+
+  it('supports dynamic run deletion, JUnit XML/JSON exports, quick copy buttons, and CommandPalette keyboard navigation', () => {
+    seedWorkspaceWithRuns();
+    render(<App />);
+
+    expect(screen.getByRole('button', { name: /JUnit XML/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Run JSON/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Copy semantic locator/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Copy suggested fix/i })).toBeInTheDocument();
+
+    const removeButtons = screen.getAllByRole('button', { name: /Remove run run-ui-healthy/i });
+    fireEvent.click(removeButtons[0]);
+    expect(
+      screen.queryByRole('button', { name: /Remove run run-ui-healthy/i })
+    ).not.toBeInTheDocument();
+
+    // CommandPalette ArrowDown + Enter navigation to switch theme
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    const palette = screen.getByRole('dialog', { name: /Command Palette/i });
+    const search = within(palette).getByLabelText('Command search');
+    fireEvent.change(search, { target: { value: 'Light' } });
+    fireEvent.keyDown(search, { key: 'ArrowDown' });
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(screen.queryByRole('dialog', { name: /Command Palette/i })).not.toBeInTheDocument();
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
   });
 });

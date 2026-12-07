@@ -481,3 +481,24 @@
 - `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed`).
 - `node scripts/verify-mock-targets.mjs`: **7/7 checks passed**.
 - `node scripts/verify-ui-e2e.mjs`: **Passed** (0 boot errors, 0 desktop/mobile overflow, Light/Dark theme, OnboardingHero -> 2/2 Replay Gate -> Editable `.spec.ts`).
+
+---
+
+## Dynamic Product Polish & Copy Refinements (2026-12-07)
+
+### 1. What's Done
+
+- [x] **Removed AI-Generic Copy & `Sparkles` Icons:** Replaced all `Sparkles` icons with engineering icons (`ShieldCheck`, `Wrench`) across [`OnboardingHero.tsx`](src/components/OnboardingHero.tsx), [`DefectEvidencePane.tsx`](src/components/DefectEvidencePane.tsx), and [`CodeModal.tsx`](src/components/CodeModal.tsx), and tightened UI copy across [`Header.tsx`](src/components/Header.tsx), [`MetricsBar.tsx`](src/components/MetricsBar.tsx), [`TimelineScrubberPane.tsx`](src/components/TimelineScrubberPane.tsx), and [`App.tsx`](src/App.tsx).
+- [x] **Dynamic Product Workflows:** Added `ArrowDown`/`ArrowUp`/`Enter` keyboard navigation in [`CommandPalette.tsx`](src/components/CommandPalette.tsx), Duplicate & Delete Target controls in [`ProjectConfigModal.tsx`](src/components/ProjectConfigModal.tsx), per-run deletion + relative timestamps in [`TestRunsQueue.tsx`](src/components/TestRunsQueue.tsx), JUnit XML / Run JSON exports + `Verified`/`Flaky` defect filtering in [`DefectInspector.tsx`](src/components/DefectInspector.tsx), 1-click Copy Locator / Copy Fix buttons in [`DefectEvidencePane.tsx`](src/components/DefectEvidencePane.tsx), and live remote worker `/health` latency probing in [`App.tsx`](src/App.tsx) & [`Header.tsx`](src/components/Header.tsx).
+
+### 2. Verification Gate (Latest Run)
+
+- `npm run format:check`: **Passed** (`prettier --check .`).
+- `npm run lint`: **Passed** (`eslint .`, 0 errors, 0 warnings).
+- `npm run typecheck && npx tsc -p tsconfig.worker.json --noEmit`: **Passed**.
+- `npm run build` & `npm run build:worker`: **Passed**.
+- `npm test`: **14 test files, 58 tests passed** (`vitest run`).
+- `node scripts/verify-worker-e2e.mjs`: **Passed**.
+- `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed`).
+- `node scripts/verify-mock-targets.mjs`: **7/7 checks passed**.
+- `node scripts/verify-ui-e2e.mjs`: **Passed** (0 boot errors, 0 desktop/mobile overflow).

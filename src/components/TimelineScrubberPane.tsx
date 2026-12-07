@@ -313,10 +313,7 @@ export function TimelineScrubberPane({
           className="mb-3 flex items-center gap-2 rounded-lg border border-sky-500/35 bg-sky-500/10 px-3 py-2 text-xs text-sky-700 dark:text-sky-300"
         >
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          <span>
-            Autonomous audit in progress — streaming discovery steps &amp; 2/2 replay
-            verification...
-          </span>
+          <span>Live audit running — capturing route steps and 2x replay proof...</span>
         </div>
       )}
 

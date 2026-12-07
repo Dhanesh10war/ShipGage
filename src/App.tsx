@@ -119,6 +119,11 @@ export default function App() {
   const [legalTopic, setLegalTopic] = useState<LegalTopic | null>(null);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastNotice[]>([]);
+  const [workerHealthRecord, setWorkerHealthRecord] = useState<{
+    url: string;
+    status: 'online' | 'offline';
+    latencyMs?: number;
+  } | null>(null);
   const [supabaseSession, setSupabaseSession] = useState<SupabaseSession | null>(() =>
     loadSupabaseSession()
   );
@@ -257,6 +262,37 @@ export default function App() {
     });
   };
 
+  const handleDeleteProject = (projectId: string) => {
+    const target = projects.find((p) => p.id === projectId);
+    setProjects((prev) => {
+      const next = prev.filter((p) => p.id !== projectId);
+      saveProjects(next);
+      if (selectedProjectId === projectId) {
+        setSelectedProjectId(next[0]?.id ?? '');
+      }
+      return next;
+    });
+    pushToast({
+      tone: 'info',
+      title: `Removed target: ${target?.name ?? projectId}`,
+    });
+  };
+
+  const handleDeleteRun = (runId: string) => {
+    setRuns((prev) => {
+      const next = prev.filter((r) => r.id !== runId);
+      saveTestRuns(next);
+      if (selectedRunId === runId) {
+        setSelectedRunId(next[0]?.id ?? null);
+      }
+      return next;
+    });
+    pushToast({
+      tone: 'info',
+      title: `Removed run ${runId}`,
+    });
+  };
+
   const handleUnlockVault = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!vaultUnlockInput.trim()) return;
@@ -276,6 +312,40 @@ export default function App() {
     selectedProject?.remoteWorkerUrl?.trim() ||
     (import.meta.env.VITE_QAFORGE_WORKER_URL as string | undefined)?.trim() ||
     '';
+
+  useEffect(() => {
+    if (!effectiveRemoteWorkerUrl || import.meta.env.MODE === 'test') return;
+    let active = true;
+    const base = effectiveRemoteWorkerUrl.replace(/\/+$/, '');
+    const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    fetch(`${base}/health`)
+      .then((res) => {
+        const latencyMs = Math.max(
+          1,
+          Math.round(
+            (typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt
+          )
+        );
+        if (!active) return;
+        setWorkerHealthRecord({
+          url: effectiveRemoteWorkerUrl,
+          status: res.ok ? 'online' : 'offline',
+          latencyMs,
+        });
+      })
+      .catch(() => {
+        if (!active) return;
+        setWorkerHealthRecord({ url: effectiveRemoteWorkerUrl, status: 'offline' });
+      });
+    return () => {
+      active = false;
+    };
+  }, [effectiveRemoteWorkerUrl]);
+
+  const activeWorkerHealth =
+    workerHealthRecord && workerHealthRecord.url === effectiveRemoteWorkerUrl
+      ? { status: workerHealthRecord.status, latencyMs: workerHealthRecord.latencyMs }
+      : undefined;
 
   const handleAbortAudit = useCallback(() => {
     if (activeAbortRef.current) {
@@ -534,9 +604,9 @@ export default function App() {
     },
     {
       id: 'cmd-demo-net500',
-      label: 'Run Interactive Scenario: Broken Checkout (HTTP 500)',
-      section: 'Instant Demos',
-      keywords: 'demo checkout network 500',
+      label: 'Run Sandbox Target: Broken Checkout (HTTP 500)',
+      section: 'Sandbox Targets',
+      keywords: 'sandbox checkout network 500',
       onSelect: () => handleRunScenarioProject('proj-mock-network-500'),
     },
     {
@@ -613,6 +683,7 @@ export default function App() {
         runningCount={runningCount}
         playwrightBridgeAvailable={playwrightBridgeAvailable}
         remoteWorkerConfigured={Boolean(effectiveRemoteWorkerUrl)}
+        workerHealth={activeWorkerHealth}
       />
 
       <main
@@ -682,6 +753,7 @@ export default function App() {
           runs={runs}
           selectedRunId={selectedRun?.id ?? null}
           onSelectRun={setSelectedRunId}
+          onDeleteRun={handleDeleteRun}
           statusFilterOverride={statusFilterOverride}
           onStatusFilterChange={setStatusFilterOverride}
         />
@@ -694,6 +766,7 @@ export default function App() {
           baselineScreenshotUrl={baselineScreenshotUrl}
           onOpenCodeModal={(script, defect) => setActiveCodePayload({ script, defect })}
           onOpenGitHubModal={(defect, script) => setActiveGitHubPayload({ defect, script })}
+          onNotify={(title, detail) => pushToast({ tone: 'info', title, detail })}
         />
       </main>
 
@@ -705,6 +778,8 @@ export default function App() {
           initialProject={selectedProject}
           onClose={() => setConfigModalState((prev) => ({ ...prev, open: false }))}
           onSave={handleSaveProject}
+          onDelete={handleDeleteProject}
+          onDuplicate={handleSaveProject}
         />
       )}
 
@@ -769,9 +844,7 @@ export default function App() {
 
       <footer className="border-t border-forge-border bg-forge-surface/60 px-4 py-4 text-[11px] text-forge-muted sm:px-6">
         <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-2">
-          <span>
-            QAForge Verification Bench · Autonomous 2x Replay Gate &amp; Playwright Synthesizer
-          </span>
+          <span>QAForge · 2x Replay Verification &amp; Playwright Exporter</span>
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"

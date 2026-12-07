@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowRight, Play, Server, ShieldCheck, Sparkles, Terminal } from 'lucide-react';
+import { ArrowRight, Play, Server, ShieldCheck, Terminal } from 'lucide-react';
 import type { Project } from '../types';
 
 interface OnboardingHeroProps {
@@ -85,7 +85,7 @@ export function OnboardingHero({
                 type="text"
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
-                placeholder="https://staging.yourapp.com — launch an instant audit"
+                placeholder="https://staging.yourapp.com — enter URL to audit"
                 className="h-9 w-full rounded-lg border border-forge-border bg-forge-bg px-3 font-mono text-xs text-forge-ink placeholder:text-forge-muted outline-none transition-colors focus:border-forge-accent"
               />
             </div>
@@ -146,8 +146,8 @@ export function OnboardingHero({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
-              <Sparkles className="h-3 w-3" />
-              <span>Autonomous Verification · Zero-Flake 2/2 Replay Gate</span>
+              <ShieldCheck className="h-3 w-3" />
+              <span>2x Replay-Verified Assertions · Chromium &amp; DOM Runner</span>
             </div>
             <h2 className="mt-2.5 text-lg font-bold tracking-tight text-forge-ink sm:text-xl">
               Point QAForge at a live staging build — catch real bugs &amp; export a verified{' '}
@@ -173,7 +173,7 @@ export function OnboardingHero({
                   ? 'Local Chromium Ready'
                   : remoteWorkerConfigured
                     ? 'Remote Worker Connected'
-                    : 'Static Demo Mode (External URLs Need Worker)'}
+                    : 'Local Sandbox Mode (Remote Worker Offline)'}
               </span>
             </span>
           </div>

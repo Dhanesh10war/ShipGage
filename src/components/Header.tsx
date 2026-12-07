@@ -27,6 +27,7 @@ interface HeaderProps {
   runningCount: number;
   playwrightBridgeAvailable: boolean;
   remoteWorkerConfigured?: boolean;
+  workerHealth?: { status: 'online' | 'offline' | 'checking'; latencyMs?: number };
 }
 
 export function Header({
@@ -45,6 +46,7 @@ export function Header({
   runningCount,
   playwrightBridgeAvailable,
   remoteWorkerConfigured = false,
+  workerHealth,
 }: HeaderProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-forge-border bg-forge-surface/90 backdrop-blur-xl">
@@ -78,11 +80,8 @@ export function Header({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-[15px] font-bold tracking-tight text-forge-ink">QAForge</h1>
-            <span className="hidden rounded-md border border-forge-border bg-forge-bg px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-forge-muted sm:inline-block">
-              Bench
-            </span>
             <span className="hidden rounded-md border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-amber-700 md:inline-block dark:text-amber-300">
-              Early Access Demo
+              Invite Preview
             </span>
             <span
               className="hidden items-center gap-1.5 rounded-md border border-forge-border/80 bg-forge-bg/80 px-2 py-0.5 text-[11px] text-forge-muted xl:inline-flex"
@@ -90,16 +89,25 @@ export function Header({
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
-                  playwrightBridgeAvailable || remoteWorkerConfigured
-                    ? 'bg-emerald-500'
-                    : 'bg-sky-500'
+                  workerHealth?.status === 'offline'
+                    ? 'bg-rose-500'
+                    : playwrightBridgeAvailable ||
+                        workerHealth?.status === 'online' ||
+                        remoteWorkerConfigured
+                      ? 'bg-emerald-500'
+                      : 'bg-sky-500'
                 }`}
               />
               <span>
                 {playwrightBridgeAvailable
                   ? 'Local Chromium Bridge'
                   : remoteWorkerConfigured
-                    ? 'Remote Playwright Worker'
+                    ? workerHealth?.status === 'online' &&
+                      typeof workerHealth.latencyMs === 'number'
+                      ? `Worker Online (${workerHealth.latencyMs}ms)`
+                      : workerHealth?.status === 'offline'
+                        ? 'Remote Worker Unreachable'
+                        : 'Remote Playwright Worker'
                     : 'Browser Sandbox Engine'}
               </span>
             </span>

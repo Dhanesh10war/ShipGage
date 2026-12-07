@@ -36,7 +36,7 @@ export function MetricsBar({ runs, verifiedSpecCount = 0, onJumpToNextBlocker }:
       subtext:
         flakesBlocked > 0
           ? 'Blocked by 2/2 Replay Gate (no false alerts)'
-          : '100% signal discipline enforced',
+          : '0 unverified alerts in queue',
       icon: ShieldCheck,
       accent: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/25',
     },

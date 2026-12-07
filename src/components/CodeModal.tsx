@@ -10,8 +10,8 @@ import {
   Play,
   RotateCcw,
   Sliders,
-  Sparkles,
   Undo2,
+  Wrench,
   X,
   XCircle,
 } from 'lucide-react';
@@ -216,7 +216,7 @@ export function CodeModal({
                 <p className="text-xs text-forge-muted">{script.scriptTitle}</p>
                 {(script.healedToLocator || defect?.healedToLocator) && (
                   <span className="inline-flex items-center gap-1 rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-                    <Sparkles className="h-3 w-3" />
+                    <Wrench className="h-3 w-3" />
                     Selector Healed
                   </span>
                 )}

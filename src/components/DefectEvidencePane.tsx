@@ -4,6 +4,7 @@ import {
   Check,
   CheckCircle2,
   Code2,
+  Copy,
   Eye,
   Github,
   Lightbulb,
@@ -11,7 +12,7 @@ import {
   RotateCw,
   Send,
   ShieldAlert,
-  Sparkles,
+  Wrench,
 } from 'lucide-react';
 import { replaySingleDefectInSandbox } from '../engine/browserRunner';
 import type { FastDefectReplayResult } from '../engine/playwrightRunner';
@@ -28,6 +29,7 @@ interface DefectEvidencePaneProps {
   playwrightBridgeAvailable?: boolean;
   onOpenCodeModal: (script: PlaywrightScript) => void;
   onOpenGitHubModal: (defect: DetectedDefect, script?: PlaywrightScript) => void;
+  onNotify?: (title: string, detail?: string) => void;
 }
 
 export function DefectEvidencePane({
@@ -38,8 +40,10 @@ export function DefectEvidencePane({
   playwrightBridgeAvailable = false,
   onOpenCodeModal,
   onOpenGitHubModal,
+  onNotify,
 }: DefectEvidencePaneProps) {
   const [copiedSlack, setCopiedSlack] = useState(false);
+  const [copiedField, setCopiedField] = useState<'locator' | 'fix' | null>(null);
   const [slackStatus, setSlackStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [sendingSlack, setSendingSlack] = useState(false);
   const [replayingDefect, setReplayingDefect] = useState(false);
@@ -95,6 +99,17 @@ export function DefectEvidencePane({
     }
   };
 
+  const handleCopyText = async (field: 'locator' | 'fix', value: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(field);
+      onNotify?.(`Copied ${label}`, value);
+      setTimeout(() => setCopiedField((prev) => (prev === field ? null : prev)), 1800);
+    } catch {
+      // Clipboard unavailable in restricted browser context
+    }
+  };
+
   const handleCopySlackAlert = async () => {
     if (!activeDefect) return;
     const slackText = formatSlackAlertText(activeDefect, run.projectName);
@@ -138,7 +153,7 @@ export function DefectEvidencePane({
           <h3 className="mt-3 text-base font-semibold text-forge-ink">All User Flows Healthy</h3>
           <p className="mt-1 max-w-sm text-xs leading-relaxed text-forge-muted">
             Zero unhandled console exceptions, HTTP 4xx/5xx failures, dead-end CTAs, or visual
-            overlaps were verified during this autonomous crawl.
+            overlaps were verified during this browser crawl.
           </p>
         </div>
       ) : (
@@ -167,9 +182,26 @@ export function DefectEvidencePane({
               {activeDefect.errorMessage}
             </h3>
             <div className="mt-2.5 space-y-1.5 text-xs">
-              <div className="truncate">
-                <span className="text-forge-muted">Semantic Locator: </span>
-                <code className="font-mono text-forge-accent">{activeDefect.failingLocator}</code>
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0 truncate">
+                  <span className="text-forge-muted">Semantic Locator: </span>
+                  <code className="font-mono text-forge-accent">{activeDefect.failingLocator}</code>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleCopyText('locator', activeDefect.failingLocator, 'Semantic Locator')
+                  }
+                  aria-label="Copy semantic locator"
+                  className="btn-press inline-flex shrink-0 items-center gap-1 rounded border border-forge-border bg-forge-surface px-1.5 py-0.5 text-[10px] font-medium text-forge-muted hover:text-forge-ink"
+                >
+                  {copiedField === 'locator' ? (
+                    <Check className="h-3 w-3 text-emerald-500" />
+                  ) : (
+                    <Copy className="h-3 w-3" />
+                  )}
+                  <span>{copiedField === 'locator' ? 'Copied' : 'Copy'}</span>
+                </button>
               </div>
               <div className="truncate">
                 <span className="text-forge-muted">Page URL: </span>
@@ -218,8 +250,25 @@ export function DefectEvidencePane({
               <p className="mt-1.5 leading-relaxed text-forge-muted">
                 {activeDefect.rootCause.suspectedCause}
               </p>
-              <div className="mt-2 rounded-lg border border-forge-border/90 bg-forge-surface/90 px-2.5 py-2 font-mono text-[11px] leading-relaxed text-forge-ink">
-                <strong>Suggested Fix:</strong> {activeDefect.rootCause.suggestedFix}
+              <div className="mt-2 flex items-start justify-between gap-2 rounded-lg border border-forge-border/90 bg-forge-surface/90 px-2.5 py-2 font-mono text-[11px] leading-relaxed text-forge-ink">
+                <span>
+                  <strong>Suggested Fix:</strong> {activeDefect.rootCause.suggestedFix}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleCopyText('fix', activeDefect.rootCause!.suggestedFix, 'Suggested Fix')
+                  }
+                  aria-label="Copy suggested fix"
+                  className="btn-press inline-flex shrink-0 items-center gap-1 rounded border border-forge-border bg-forge-bg px-1.5 py-0.5 font-sans text-[10px] font-medium text-forge-muted hover:text-forge-ink"
+                >
+                  {copiedField === 'fix' ? (
+                    <Check className="h-3 w-3 text-emerald-500" />
+                  ) : (
+                    <Copy className="h-3 w-3" />
+                  )}
+                  <span>{copiedField === 'fix' ? 'Copied' : 'Copy'}</span>
+                </button>
               </div>
             </div>
           )}
@@ -234,7 +283,7 @@ export function DefectEvidencePane({
             </p>
             {activeDefect.healedToLocator && activeDefect.healedFromLocator && (
               <div className="mt-2 flex items-start gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-amber-800 dark:text-amber-300">
-                <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <Wrench className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>
                   <strong>Selector Self-Healed:</strong> Switched from{' '}
                   <code className="font-mono">{activeDefect.healedFromLocator}</code> to{' '}
