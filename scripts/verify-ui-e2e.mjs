@@ -57,11 +57,38 @@ async function main() {
       throw new Error(`Unexpected console errors on QAForge boot: ${consoleErrors.join('; ')}`);
     }
 
-    // Verify theme switch + Command Palette work smoothly
+    // Verify theme switch + public Homepage (/) -> Pricing (/pricing) -> Workbench (/dashboard)
     await page.getByRole('button', { name: /Switch to light theme/i }).click();
     await page.getByRole('button', { name: /Switch to dark theme/i }).click();
 
-    // Launch live scenario from OnboardingHero (<60s Aha Moment)
+    await page
+      .getByText(/Catch real staging bugs before merge/i)
+      .first()
+      .waitFor({ timeout: 3_000 });
+    await page
+      .getByRole('link', { name: /^Pricing$/i })
+      .first()
+      .click();
+    await page
+      .getByText(/Simple pricing built for shipping teams/i)
+      .first()
+      .waitFor({ timeout: 3_000 });
+    await page.getByRole('button', { name: /^Monthly$/i }).click();
+    await page.getByText('$199').first().waitFor({ timeout: 3_000 });
+
+    const pricingOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth
+    );
+    if (pricingOverflow) {
+      throw new Error('QAForge /pricing page has horizontal overflow at 1366x900');
+    }
+
+    await page
+      .getByRole('link', { name: /Start Free/i })
+      .first()
+      .click();
+
+    // Launch live scenario from OnboardingHero on /dashboard (<60s Aha Moment)
     await page.getByRole('button', { name: /Unhandled Crash/i }).click();
 
     // Wait for live run to finish and appear as selected in Defect Inspector
@@ -91,7 +118,7 @@ async function main() {
     }
 
     console.log(
-      '[PASS] QAForge live UI E2E verified in headless Chromium (0 boot errors, 0 desktop/mobile overflow, Light/Dark theme, OnboardingHero -> 2/2 Replay Gate -> Editable .spec.ts)'
+      '[PASS] QAForge live UI E2E verified in headless Chromium (0 boot errors, 0 desktop/mobile overflow, Light/Dark theme, / -> /pricing -> /dashboard -> 2/2 Replay Gate -> Editable .spec.ts)'
     );
   } finally {
     await browser.close();

@@ -130,6 +130,7 @@ function seedWorkspaceWithRuns() {
 describe('QAForge Verification Bench UI (Phases 3 & 4)', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.history.pushState({}, '', '/dashboard');
   });
 
   it('starts honestly with zero fake history and guides first-run users in OnboardingHero', () => {
@@ -552,5 +553,41 @@ describe('QAForge Verification Bench UI (Phases 3 & 4)', () => {
     fireEvent.keyDown(search, { key: 'Enter' });
     expect(screen.queryByRole('dialog', { name: /Command Palette/i })).not.toBeInTheDocument();
     expect(document.documentElement.classList.contains('dark')).toBe(false);
+  });
+});
+
+describe('QAForge Public Marketing & Routing (Phase A)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.history.pushState({}, '', '/');
+  });
+
+  it('renders Homepage (/), switches interactive defect previews, navigates to Pricing (/pricing), and enters Workbench (/dashboard)', () => {
+    render(<App />);
+
+    expect(screen.getByText(/Catch real staging bugs before merge/i)).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /Start Free/i }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: /Book a Demo/i }).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('tab', { name: /Unhandled Crash/i }));
+    expect(screen.getByText(/Runtime Null \/ Undefined Dereference/i)).toBeInTheDocument();
+
+    // Navigate to Pricing Page (/pricing)
+    fireEvent.click(screen.getAllByRole('link', { name: /^Pricing$/i })[0]);
+    expect(window.location.pathname).toBe('/pricing');
+    expect(screen.getByText(/Simple pricing built for shipping teams/i)).toBeInTheDocument();
+    expect(screen.getByText('$159')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Monthly$/i }));
+    expect(screen.getByText('$199')).toBeInTheDocument();
+
+    // Enterprise routes to /demo
+    const demoLinks = screen.getAllByRole('link', { name: /Book a Demo/i });
+    expect(demoLinks.some((a) => a.getAttribute('href') === '/demo')).toBe(true);
+
+    // Click Start Free -> enters /dashboard workbench
+    fireEvent.click(screen.getAllByRole('link', { name: /Start Free/i })[0]);
+    expect(window.location.pathname).toBe('/dashboard');
+    expect(screen.getByLabelText(/Target Staging URL/i)).toBeInTheDocument();
   });
 });

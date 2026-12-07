@@ -525,3 +525,25 @@
 - `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed`).
 - `node scripts/verify-mock-targets.mjs`: **7/7 checks passed**.
 - `node scripts/verify-ui-e2e.mjs`: **Passed** (0 boot errors, 0 desktop/mobile overflow).
+
+---
+
+## SaaS Funnel & Routing Architecture (Phase A, 2026-12-07)
+
+### 1. What's Done
+
+- [x] **Zero-Bloat SPA Router & Layout:** Created [`src/router.ts`](src/router.ts) (`navigate`, `useRouteLocation`, `normalizeRoutePath` preserving OAuth `#access_token=` callbacks), [`src/components/AppLink.tsx`](src/components/AppLink.tsx), and [`src/components/marketing/MarketingLayout.tsx`](src/components/marketing/MarketingLayout.tsx) (responsive public navbar, theme toggle, mobile drawer, footer links).
+- [x] **Homepage (`/`) & Pricing Page (`/pricing`):** Built [`src/pages/HomePage.tsx`](src/pages/HomePage.tsx) (hero value prop, interactive defect-preview workbench switcher with 1-click `Run in Workbench`, ecosystem bar, 3 benefit pillars, 3-step workflow, bottom CTA banner) and [`src/pages/PricingPage.tsx`](src/pages/PricingPage.tsx) (Monthly/Annual -20% toggle, Starter `$0` / Growth `$199` / Enterprise -> `/demo`, comparison table, 5-item accordion FAQ).
+- [x] **Workbench Mount (`/dashboard`) & Clean Preview Fallbacks:** Extracted the verification workbench to [`src/pages/DashboardPage.tsx`](src/pages/DashboardPage.tsx) (supporting `?scenario=` auto-launch + header home link), added [`src/pages/RoutePreviewPage.tsx`](src/pages/RoutePreviewPage.tsx) for Phase B/C routes (`/features`, `/demo`, `/terms`, `/privacy`, `/login`, `/signup`, `/onboarding`, `/settings`, `/settings/billing`), and updated [`src/App.tsx`](src/App.tsx), [`tests/ui/dashboard.test.tsx`](tests/ui/dashboard.test.tsx), and [`scripts/verify-ui-e2e.mjs`](scripts/verify-ui-e2e.mjs).
+
+### 2. Verification Gate (Latest Run)
+
+- `npm run format:check`: **Passed** (`prettier --check .`).
+- `npm run lint`: **Passed** (`eslint .`, 0 errors, 0 warnings).
+- `npm run typecheck && npx tsc -p tsconfig.worker.json --noEmit`: **Passed**.
+- `npm run build` & `npm run build:worker`: **Passed**.
+- `npm test`: **14 test files, 61 tests passed** (`vitest run`).
+- `node scripts/verify-worker-e2e.mjs`: **Passed**.
+- `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed`).
+- `node scripts/verify-mock-targets.mjs`: **7/7 checks passed**.
+- `node scripts/verify-ui-e2e.mjs`: **Passed** (0 boot errors, 0 desktop/mobile overflow, `/ -> /pricing -> /dashboard -> 2/2 Replay Gate -> Editable .spec.ts`).

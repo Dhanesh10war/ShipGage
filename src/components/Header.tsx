@@ -9,6 +9,7 @@ import {
   Square,
   Sun,
 } from 'lucide-react';
+import { AppLink } from './AppLink';
 import type { Project } from '../types';
 
 interface HeaderProps {
@@ -53,33 +54,39 @@ export function Header({
       <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 sm:px-6">
         {/* Left: Brand + Live Engine Telemetry */}
         <div className="flex items-center gap-3">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-forge-border bg-forge-elevated text-forge-accent shadow-sm">
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-              className="h-4 w-4"
-            >
-              <circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth="1.75" />
-              <path
-                d="M12 2v4M12 18v4M2 12h4M18 12h4"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-              />
-              <path
-                d="M9.5 12.2l1.8 1.8 3.6-3.8"
-                stroke="#10b981"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <AppLink
+            to="/"
+            title="QAForge Home"
+            className="flex items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-forge-accent"
+          >
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-forge-border bg-forge-elevated text-forge-accent shadow-sm">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden="true"
+                className="h-4 w-4"
+              >
+                <circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth="1.75" />
+                <path
+                  d="M12 2v4M12 18v4M2 12h4M18 12h4"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M9.5 12.2l1.8 1.8 3.6-3.8"
+                  stroke="#10b981"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
             <h1 className="text-[15px] font-bold tracking-tight text-forge-ink">QAForge</h1>
+          </AppLink>
+          <div className="flex flex-wrap items-center gap-2">
             <span className="hidden rounded-md border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-amber-700 md:inline-block dark:text-amber-300">
               Invite Preview
             </span>
