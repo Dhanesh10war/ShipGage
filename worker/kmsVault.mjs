@@ -40,14 +40,19 @@ function constantTimeEqual(a, b) {
 export function isAuthorizedWorkerRequest(headers, env = process.env) {
   const expectedSecret = env.QAFORGE_WORKER_SECRET?.trim();
   const rawHashList = env.QAFORGE_API_KEY_HASHES?.trim();
-  const hasAnyConfiguredAuth = Boolean(expectedSecret || rawHashList);
+  const rawInviteCodes = env.QAFORGE_EARLY_ACCESS_CODES?.trim();
+  const hasAnyConfiguredAuth = Boolean(expectedSecret || rawHashList || rawInviteCodes);
 
   if (!hasAnyConfiguredAuth) {
     return env.NODE_ENV !== 'production';
   }
 
   const rawAuth =
-    headers['authorization'] || headers['Authorization'] || headers['x-qaforge-secret'] || '';
+    headers['authorization'] ||
+    headers['Authorization'] ||
+    headers['x-qaforge-secret'] ||
+    headers['x-qaforge-invite'] ||
+    '';
   const token = String(Array.isArray(rawAuth) ? rawAuth[0] : rawAuth)
     .replace(/^Bearer\s+/i, '')
     .trim();
@@ -56,6 +61,18 @@ export function isAuthorizedWorkerRequest(headers, env = process.env) {
 
   if (expectedSecret && constantTimeEqual(token, expectedSecret)) {
     return true;
+  }
+
+  if (rawInviteCodes) {
+    const allowedCodes = rawInviteCodes
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    for (const invite of allowedCodes) {
+      if (constantTimeEqual(token, invite)) {
+        return true;
+      }
+    }
   }
 
   if (rawHashList) {

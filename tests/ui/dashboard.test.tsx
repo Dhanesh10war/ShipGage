@@ -231,7 +231,15 @@ describe('QAForge Verification Bench UI (Phases 3 & 4)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Team & CI API Keys/i }));
     expect(screen.getByText(/CI Pipeline API Keys/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Plan & Billing/i }));
+    expect(screen.getByText(/Limited Early Access Preview/i)).toBeInTheDocument();
     expect(screen.getByText(/\$199\/mo/i)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Early Access Invite Code'), {
+      target: { value: 'pilot-alpha-2026' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Save Access Code/i }));
+    expect(screen.getByText(/Early Access invite code saved/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Request Founding Access/i }));
+    expect(screen.getByText(/Reserved GROWTH Early Access slot inquiry/i)).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 

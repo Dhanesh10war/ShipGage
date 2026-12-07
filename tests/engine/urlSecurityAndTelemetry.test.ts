@@ -72,6 +72,19 @@ describe('Security Hardening & Product Telemetry (Phase 4)', () => {
     ).toBe(false);
 
     expect(
+      isAuthorizedWorkerRequest(
+        { 'x-qaforge-invite': 'pilot-alpha-2026' },
+        { NODE_ENV: 'production', QAFORGE_EARLY_ACCESS_CODES: 'pilot-alpha-2026,vip-beta-1' }
+      )
+    ).toBe(true);
+    expect(
+      isAuthorizedWorkerRequest(
+        { 'x-qaforge-invite': 'invalid-code' },
+        { NODE_ENV: 'production', QAFORGE_EARLY_ACCESS_CODES: 'pilot-alpha-2026' }
+      )
+    ).toBe(false);
+
+    expect(
       resolveClientIp(
         { 'cf-connecting-ip': '203.0.113.9', 'x-forwarded-for': '10.0.0.1' },
         '127.0.0.1'

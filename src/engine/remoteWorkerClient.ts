@@ -1,10 +1,11 @@
+import { loadEarlyAccessPass } from '../storage/supabaseClient';
 import type { DetectedDefect, Project, TestRun } from '../types';
 import type { FastDefectReplayResult } from './playwrightRunner';
 import type { VerifySpecResult } from './specVerifier';
 
 function buildWorkerHeaders(workerAuthToken?: string): Record<string, string> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  const token = workerAuthToken?.trim();
+  const token = workerAuthToken?.trim() || loadEarlyAccessPass().trim();
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
@@ -95,8 +96,9 @@ export async function runRemoteWorkerAudit(
       const jobMeta = (await jobCreateRes.json()) as { jobId: string; streamUrl?: string };
       options.onLog(`Queued async worker job ${jobMeta.jobId}...`);
       const streamUrl = jobMeta.streamUrl || `${base}/jobs/${jobMeta.jobId}/stream`;
-      const streamHeaders: Record<string, string> = options.workerAuthToken?.trim()
-        ? { Authorization: `Bearer ${options.workerAuthToken.trim()}` }
+      const resolvedToken = options.workerAuthToken?.trim() || loadEarlyAccessPass().trim();
+      const streamHeaders: Record<string, string> = resolvedToken
+        ? { Authorization: `Bearer ${resolvedToken}` }
         : {};
       const streamRes = await fetchImpl(streamUrl, {
         headers: streamHeaders,

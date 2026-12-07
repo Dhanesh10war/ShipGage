@@ -81,6 +81,9 @@ export function Header({
               <span className="rounded border border-forge-border bg-forge-bg px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-forge-muted">
                 Verification Bench
               </span>
+              <span className="hidden rounded border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-amber-700 sm:inline-block dark:text-amber-300">
+                Early Access Demo
+              </span>
             </div>
             <p className="hidden text-xs text-forge-muted sm:block">
               2x Replay-Verified Bug Catcher &amp; Semantic Playwright Synthesizer

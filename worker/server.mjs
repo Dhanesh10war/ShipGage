@@ -316,6 +316,7 @@ export async function createWorkerServer(options = {}) {
           ready: true,
           service: 'qaforge-worker',
           version: '1.0.0',
+          launchMode: env.STRIPE_SECRET_KEY?.trim() ? 'paid-stripe' : 'limited-early-access',
           activeAudits,
           maxConcurrentAudits,
           queueStats: jobQueue.getStats(),
@@ -601,6 +602,12 @@ export async function createWorkerServer(options = {}) {
           });
           return;
         }
+        if (monthlyRunLimit > 0 && auditsTotalCount >= monthlyRunLimit) {
+          sendJson(res, 429, {
+            error: `Early access capacity limit reached (${auditsTotalCount}/${monthlyRunLimit}).`,
+          });
+          return;
+        }
         if (activeAudits >= maxConcurrentAudits) {
           sendJson(res, 429, { error: 'Worker concurrency capacity reached; retry shortly.' });
           return;
@@ -721,7 +728,11 @@ export async function createWorkerServer(options = {}) {
       }
 
       if (req.method === 'GET' && reqUrl.pathname === '/billing/plans') {
-        sendJson(res, 200, { plans: BILLING_PLANS });
+        sendJson(res, 200, {
+          launchMode: env.STRIPE_SECRET_KEY?.trim() ? 'paid-stripe' : 'limited-early-access',
+          stripeEnabled: Boolean(env.STRIPE_SECRET_KEY?.trim()),
+          plans: BILLING_PLANS,
+        });
         return;
       }
 

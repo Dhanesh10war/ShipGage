@@ -17,6 +17,29 @@ export interface SupabaseSession {
 
 const SUPABASE_CONFIG_KEY = 'qaforge_supabase_config_v1';
 const SUPABASE_SESSION_KEY = 'qaforge_supabase_session_v1';
+const EARLY_ACCESS_PASS_KEY = 'qaforge_early_access_pass_v1';
+
+export function loadEarlyAccessPass(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return window.sessionStorage?.getItem(EARLY_ACCESS_PASS_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveEarlyAccessPass(code: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (!code || !code.trim()) {
+      window.sessionStorage?.removeItem(EARLY_ACCESS_PASS_KEY);
+      return;
+    }
+    window.sessionStorage?.setItem(EARLY_ACCESS_PASS_KEY, code.trim());
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function hasWindowStorage(): boolean {
   return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
@@ -99,6 +122,7 @@ export function saveSupabaseSession(
 export function clearSupabaseStorage(): void {
   saveSupabaseSession(null);
   saveSupabaseConfig(null);
+  saveEarlyAccessPass(null);
 }
 
 function buildRestHeaders(

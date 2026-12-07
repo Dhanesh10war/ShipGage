@@ -28,7 +28,9 @@ import {
   inviteOrganizationMember,
   isHostedSupabaseEnvConfigured,
   listOrganizationApiKeys,
+  loadEarlyAccessPass,
   revokeOrganizationApiKey,
+  saveEarlyAccessPass,
   saveSupabaseConfig,
   saveSupabaseSession,
   signInToSupabase,
@@ -67,8 +69,12 @@ export function CloudSyncModal({
   onClose,
 }: CloudSyncModalProps) {
   const hostedEnv = isHostedSupabaseEnvConfigured();
+  const stripeBillingEnabled =
+    (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+      ?.VITE_ENABLE_STRIPE_BILLING === 'true';
   const existingConfig = getSupabaseConfig();
   const [activeTab, setActiveTab] = useState<ModalTab>('sync');
+  const [earlyAccessPass, setEarlyAccessPass] = useState(() => loadEarlyAccessPass());
   const [supabaseUrl, setSupabaseUrl] = useState(existingConfig?.url ?? '');
   const [anonKey, setAnonKey] = useState(existingConfig?.anonKey ?? '');
   const [email, setEmail] = useState(session?.email ?? '');
@@ -287,6 +293,20 @@ export function CloudSyncModal({
   };
 
   const handleUpgradePlan = async (planTier: 'growth' | 'enterprise') => {
+    if (!stripeBillingEnabled) {
+      const waitlistUrl = (
+        import.meta as unknown as { env?: Record<string, string | undefined> }
+      ).env?.VITE_EARLY_ACCESS_WAITLIST_URL?.trim();
+      if (waitlistUrl && typeof window !== 'undefined' && /^https?:\/\//i.test(waitlistUrl)) {
+        window.open(waitlistUrl, '_blank', 'noopener,noreferrer');
+      }
+      setStatusMessage({
+        ok: true,
+        text: `Reserved ${planTier.toUpperCase()} Early Access slot inquiry. Paid Stripe Checkout unlocks after founding partner validation.`,
+      });
+      return;
+    }
+
     const effectiveWorker =
       workerUrl?.trim() || (import.meta.env.VITE_QAFORGE_WORKER_URL as string | undefined)?.trim();
     if (!effectiveWorker || !session) {
@@ -772,6 +792,44 @@ export function CloudSyncModal({
 
           {activeTab === 'billing' && (
             <div className="space-y-4">
+              {!stripeBillingEnabled && (
+                <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-3.5 text-amber-800 dark:text-amber-200">
+                  <p className="font-semibold">
+                    Limited Early Access Preview · Self-Serve Billing Paused
+                  </p>
+                  <p className="mt-1 text-[11px] opacity-90">
+                    QAForge is launching as an invite-only preview first. Enter an Early Access
+                    Invite Code below for remote Playwright worker access; Stripe Checkout will
+                    activate once founding partners validate production value.
+                  </p>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    <input
+                      type="password"
+                      value={earlyAccessPass}
+                      onChange={(e) => setEarlyAccessPass(e.target.value)}
+                      placeholder="Enter Early Access Invite Code..."
+                      aria-label="Early Access Invite Code"
+                      className="h-8 min-w-[200px] flex-1 rounded-md border border-forge-border bg-forge-bg px-2.5 font-mono text-xs text-forge-ink outline-none focus:border-forge-accent"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        saveEarlyAccessPass(earlyAccessPass);
+                        setStatusMessage({
+                          ok: true,
+                          text: earlyAccessPass.trim()
+                            ? 'Early Access invite code saved for this browser session.'
+                            : 'Cleared Early Access invite code.',
+                        });
+                      }}
+                      className="inline-flex h-8 items-center rounded-md bg-forge-accent px-3 font-semibold text-white transition hover:opacity-90"
+                    >
+                      Save Access Code
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="rounded-lg border border-forge-border bg-forge-bg/60 p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -820,7 +878,7 @@ export function CloudSyncModal({
                     onClick={() => handleUpgradePlan('growth')}
                     className="mt-3 h-8 rounded-md bg-forge-accent px-3 font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
                   >
-                    Upgrade to Growth
+                    {stripeBillingEnabled ? 'Upgrade to Growth' : 'Request Founding Access'}
                   </button>
                 </div>
 
@@ -838,7 +896,7 @@ export function CloudSyncModal({
                     onClick={() => handleUpgradePlan('enterprise')}
                     className="mt-3 h-8 rounded-md border border-forge-border bg-forge-elevated px-3 font-semibold text-forge-ink transition hover:border-forge-accent disabled:opacity-60"
                   >
-                    Upgrade to Enterprise
+                    {stripeBillingEnabled ? 'Upgrade to Enterprise' : 'Request Pilot Slot'}
                   </button>
                 </div>
               </div>
