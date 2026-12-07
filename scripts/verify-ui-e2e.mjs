@@ -83,6 +83,32 @@ async function main() {
       throw new Error('QAForge /pricing page has horizontal overflow at 1366x900');
     }
 
+    // Verify Features (/features), Demo (/demo), and Legal (/terms, /privacy)
+    await page
+      .getByRole('link', { name: /^Features$/i })
+      .first()
+      .click();
+    await page
+      .getByText(/Zero-Flake 2\/2 Replay Verification Gate/i)
+      .first()
+      .waitFor({ timeout: 3_000 });
+    await page
+      .getByRole('link', { name: /Book a Demo/i })
+      .first()
+      .click();
+    await page
+      .getByText(/Request Pilot & Live Demo/i)
+      .first()
+      .waitFor({ timeout: 3_000 });
+    await page
+      .getByRole('link', { name: /^Terms$/i })
+      .first()
+      .click();
+    await page
+      .getByText(/Authorized Testing Scope/i)
+      .first()
+      .waitFor({ timeout: 3_000 });
+
     await page
       .getByRole('link', { name: /Start Free/i })
       .first()

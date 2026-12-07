@@ -590,4 +590,40 @@ describe('QAForge Public Marketing & Routing (Phase A)', () => {
     expect(window.location.pathname).toBe('/dashboard');
     expect(screen.getByLabelText(/Target Staging URL/i)).toBeInTheDocument();
   });
+
+  it('renders Features (/features), Book a Demo (/demo) lead capture, and Legal (/terms, /privacy) pages', () => {
+    render(<App />);
+
+    // Features page
+    fireEvent.click(screen.getAllByRole('link', { name: /^Features$/i })[0]);
+    expect(window.location.pathname).toBe('/features');
+    expect(screen.getByText(/Zero-Flake 2\/2 Replay Verification Gate/i)).toBeInTheDocument();
+    expect(screen.getByText(/Root-Cause Forensics Card/i)).toBeInTheDocument();
+    expect(screen.getByText(/Self-Healing Playwright Specs/i)).toBeInTheDocument();
+
+    // Demo page validation & submission
+    fireEvent.click(screen.getAllByRole('link', { name: /Book a Demo/i })[0]);
+    expect(window.location.pathname).toBe('/demo');
+    fireEvent.click(screen.getByRole('button', { name: /Book Pilot Demo/i }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/Please enter your full name/i);
+
+    fireEvent.change(screen.getByLabelText(/Full Name/i), { target: { value: 'Maya Lin' } });
+    fireEvent.change(screen.getByLabelText(/Work Email/i), {
+      target: { value: 'maya@acme.io' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Tomorrow · 3:00 PM UTC/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Book Pilot Demo/i }));
+    expect(screen.getByText(/Demo Request Recorded for Maya Lin/i)).toBeInTheDocument();
+
+    // Legal pages (/terms -> /privacy)
+    fireEvent.click(screen.getAllByRole('link', { name: /^Terms$/i })[0]);
+    expect(window.location.pathname).toBe('/terms');
+    expect(screen.getByText(/1\. Authorized Testing Scope/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole('link', { name: /^Privacy$/i })[0]);
+    expect(window.location.pathname).toBe('/privacy');
+    expect(
+      screen.getByText(/2\. Credential Vaulting & Zero Plaintext Storage/i)
+    ).toBeInTheDocument();
+  });
 });

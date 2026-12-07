@@ -547,3 +547,25 @@
 - `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed`).
 - `node scripts/verify-mock-targets.mjs`: **7/7 checks passed**.
 - `node scripts/verify-ui-e2e.mjs`: **Passed** (0 boot errors, 0 desktop/mobile overflow, `/ -> /pricing -> /dashboard -> 2/2 Replay Gate -> Editable .spec.ts`).
+
+---
+
+## Conversion & Compliance Pages (Phase B, 2026-12-07)
+
+### 1. What's Done
+
+- [x] **Features Page (`/features`):** Built [`src/pages/FeaturesPage.tsx`](src/pages/FeaturesPage.tsx) detailing QAForge's 3 core engineering pillars (`Zero-Flake 2/2 Replay Verification Gate`, `Root-Cause Forensics & Pixelmatch Heatmaps`, `Self-Healing Playwright Specs & Private-VPC Execution`) with alternating visual blocks and technical code/security summaries.
+- [x] **Book a Demo Page (`/demo`):** Built [`src/pages/DemoPage.tsx`](src/pages/DemoPage.tsx) split-screen layout pairing enterprise trust specs (AES-GCM-256 cookie/TOTP vault, SSRF guards, K8s/Docker runner, CI CLI) with a validated pilot lead capture form (`Full Name`, `Work Email`, `Company Size`, `Primary Use Case`, `Target Staging URL`, `Preferred Scheduling Window`).
+- [x] **Legal Pages (`/terms` & `/privacy`):** Built [`src/pages/LegalPage.tsx`](src/pages/LegalPage.tsx) long-form legal pages with direct tab navigation and policy alignment (`LegalModal` / `R2` presigned URLs / AES-GCM encryption / safe-action guardrails), wired into [`src/App.tsx`](src/App.tsx) and verified via [`tests/ui/dashboard.test.tsx`](tests/ui/dashboard.test.tsx) + [`scripts/verify-ui-e2e.mjs`](scripts/verify-ui-e2e.mjs).
+
+### 2. Verification Gate (Latest Run)
+
+- `npm run format:check`: **Passed** (`prettier --check .`).
+- `npm run lint`: **Passed** (`eslint .`, 0 errors, 0 warnings).
+- `npm run typecheck && npx tsc -p tsconfig.worker.json --noEmit`: **Passed**.
+- `npm run build` & `npm run build:worker`: **Passed**.
+- `npm test`: **14 test files, 62 tests passed** (`vitest run`).
+- `node scripts/verify-worker-e2e.mjs`: **Passed**.
+- `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed`).
+- `node scripts/verify-mock-targets.mjs`: **7/7 checks passed**.
+- `node scripts/verify-ui-e2e.mjs`: **Passed** (0 boot errors, 0 desktop/mobile overflow).

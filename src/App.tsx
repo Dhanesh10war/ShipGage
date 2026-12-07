@@ -1,7 +1,10 @@
 import { useEffect } from 'react';
 import { useTheme } from './hooks/useTheme';
 import { DashboardPage } from './pages/DashboardPage';
+import { DemoPage } from './pages/DemoPage';
+import { FeaturesPage } from './pages/FeaturesPage';
 import { HomePage } from './pages/HomePage';
+import { LegalPage } from './pages/LegalPage';
 import { PricingPage } from './pages/PricingPage';
 import { RoutePreviewPage } from './pages/RoutePreviewPage';
 import { navigate, useRouteLocation } from './router';
@@ -23,8 +26,24 @@ export default function App() {
     return <HomePage theme={theme} onToggleTheme={toggleTheme} />;
   }
 
+  if (pathname === '/features') {
+    return <FeaturesPage theme={theme} onToggleTheme={toggleTheme} />;
+  }
+
   if (pathname === '/pricing') {
     return <PricingPage theme={theme} onToggleTheme={toggleTheme} />;
+  }
+
+  if (pathname === '/demo') {
+    return <DemoPage theme={theme} onToggleTheme={toggleTheme} />;
+  }
+
+  if (pathname === '/terms') {
+    return <LegalPage topic="terms" theme={theme} onToggleTheme={toggleTheme} />;
+  }
+
+  if (pathname === '/privacy') {
+    return <LegalPage topic="privacy" theme={theme} onToggleTheme={toggleTheme} />;
   }
 
   if (pathname === '/dashboard') {
