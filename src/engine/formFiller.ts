@@ -38,6 +38,28 @@ export function generateSyntheticValue(node: A11yNode): string {
   ) {
     return 'enterprise analytics';
   }
+  if (descriptor.includes('cvc') || descriptor.includes('cvv')) {
+    return '424';
+  }
+  if (descriptor.includes('card') || descriptor.includes('credit')) {
+    return '4242424242424242';
+  }
+  if (descriptor.includes('zip') || descriptor.includes('postal')) {
+    return '94107';
+  }
+  if (
+    descriptor.includes('otp') ||
+    descriptor.includes('totp') ||
+    descriptor.includes('verification')
+  ) {
+    return '123456';
+  }
+  if (descriptor.includes('slug') || descriptor.includes('subdomain')) {
+    return 'acme-staging';
+  }
+  if (descriptor.includes('webhook')) {
+    return 'https://hooks.example.com/qaforge';
+  }
   if (
     descriptor.includes('coupon') ||
     descriptor.includes('promo') ||

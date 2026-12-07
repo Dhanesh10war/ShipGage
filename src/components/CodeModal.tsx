@@ -348,6 +348,28 @@ export function CodeModal({
                 />
                 <span>Semantic rationale comments</span>
               </label>
+              <label className="inline-flex items-center gap-1.5 text-forge-ink">
+                <input
+                  type="checkbox"
+                  checked={synthOpts.includeSelfHealingHelper ?? false}
+                  onChange={(e) =>
+                    handleRegenerate({ ...synthOpts, includeSelfHealingHelper: e.target.checked })
+                  }
+                  className="rounded border-forge-border accent-sky-600"
+                />
+                <span>Self-healing fallback helper</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 text-forge-ink">
+                <input
+                  type="checkbox"
+                  checked={synthOpts.useTestSteps ?? false}
+                  onChange={(e) =>
+                    handleRegenerate({ ...synthOpts, useTestSteps: e.target.checked })
+                  }
+                  className="rounded border-forge-border accent-sky-600"
+                />
+                <span>test.step() structure</span>
+              </label>
             </div>
             <button
               type="button"

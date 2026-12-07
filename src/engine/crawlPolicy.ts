@@ -82,11 +82,31 @@ export function evaluateClickableActionCandidate(params: {
   return { execute: true };
 }
 
+const HIGH_VALUE_ACTION_PATTERN =
+  /\b(checkout|pay|submit|save|create|continue|next|confirm|generate|export|sync|upgrade|subscribe|start|buy|trial|sign\s*(?:in|up))\b/i;
+
 /**
- * Returns enabled clickable elements up to the action limit per page.
+ * Scores interactive nodes so high-impact revenue, checkout, and state-mutating CTAs
+ * are audited before secondary navigation/footer links.
+ */
+export function scoreClickablePriority(node: A11yNode): number {
+  let score = 0;
+  if (node.role === 'button') score += 50;
+  else if (node.role === 'tab') score += 35;
+  else if (node.role === 'link') score += 20;
+
+  if (HIGH_VALUE_ACTION_PATTERN.test(node.name)) score += 100;
+  if (!node.inGlobalNav) score += 25;
+  if (node.isAlreadyActive) score -= 60;
+  return score;
+}
+
+/**
+ * Returns enabled clickable elements sorted by conversion/regression priority up to page budget.
  */
 export function selectClickableNodesForPage(nodes: A11yNode[], maxActions = 8): A11yNode[] {
   return nodes
     .filter((n) => (n.role === 'button' || n.role === 'tab' || n.role === 'link') && !n.disabled)
+    .sort((a, b) => scoreClickablePriority(b) - scoreClickablePriority(a))
     .slice(0, maxActions);
 }

@@ -37,6 +37,12 @@ function seedWorkspaceWithRuns() {
         failingLocator: "page.getByRole('button', { name: 'Complete Checkout' })",
         httpStatus: 500,
         endpointUrl: 'https://checkout-demo.qaforge.local/api/pay',
+        rootCause: {
+          category: 'Server Exception (HTTP 500+)',
+          suspectedCause: 'Unhandled exception on POST /api/pay returned HTTP 500.',
+          suggestedFix: 'Inspect server logs for /api/pay and validate request payload schema.',
+          confidenceScore: 95,
+        },
         reproductionSteps: [
           {
             stepIndex: 1,
@@ -146,10 +152,19 @@ describe('QAForge Verification Bench UI (Phases 3 & 4)', () => {
     render(<App />);
 
     expect(screen.getByTestId('bounding-box-primary')).toBeInTheDocument();
+    expect(screen.getByText(/Root Cause: Server Exception \(HTTP 500\+\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/95% Confidence/i)).toBeInTheDocument();
+    expect(screen.getByText(/Suggested Fix:/i)).toBeInTheDocument();
 
-    // Open editable CodeModal, test Controls toggle + Edit + Undo + Escape close
+    // Open editable CodeModal, test Controls toggles (including self-healing + test.step) + Edit + Undo + Escape close
     fireEvent.click(screen.getByRole('button', { name: /Edit & Export \.spec\.ts/i }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Controls/i }));
+    fireEvent.click(screen.getByLabelText(/Self-healing fallback helper/i));
+    expect(screen.getByRole('dialog').textContent).toContain('resolveResilient');
+    fireEvent.click(screen.getByLabelText(/test\.step\(\) structure/i));
+    expect(screen.getByRole('dialog').textContent).toContain('test.step(');
 
     fireEvent.click(screen.getByRole('button', { name: /Edit Script/i }));
     const editor = screen.getByLabelText(

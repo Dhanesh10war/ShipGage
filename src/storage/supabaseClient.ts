@@ -502,6 +502,7 @@ export async function syncTestRunToSupabase(params: {
       http_status: d.httpStatus ?? null,
       endpoint_url: d.endpointUrl ?? null,
       gemini_vision_report: d.geminiVisionReport ?? null,
+      root_cause: d.rootCause ?? null,
       baseline_screenshot_url: d.baselineScreenshotUrl?.startsWith('http')
         ? d.baselineScreenshotUrl
         : null,

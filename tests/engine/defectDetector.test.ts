@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { buildFallbackLocators, detectActiveSpinnerInDocument } from '../../src/engine/a11yParser';
-import { evaluateClickableActionCandidate, normalizeCrawlUrl } from '../../src/engine/crawlPolicy';
+import {
+  evaluateClickableActionCandidate,
+  normalizeCrawlUrl,
+  selectClickableNodesForPage,
+} from '../../src/engine/crawlPolicy';
 import {
   detectA11yViolations,
   detectConsoleDefects,
@@ -8,6 +12,7 @@ import {
   detectNetworkDefects,
   detectVisualOverlaps,
 } from '../../src/engine/defectDetector';
+import { generateSyntheticValue } from '../../src/engine/formFiller';
 import { verifyDefectWithReplayGate } from '../../src/engine/replayGate';
 import type { A11yNode, ActionStep } from '../../src/types';
 
@@ -299,5 +304,79 @@ describe('Multi-Vector Defect Detector & Replay Gate (Days 4 & 5)', () => {
         clickedGlobalNavLocators: clickedNav,
       }).execute
     ).toBe(false);
+  });
+
+  it('materializes root-cause forensics, prioritizes revenue CTAs, and fills SaaS checkout tokens', async () => {
+    const candidate = detectConsoleDefects({
+      consoleEvents: [
+        {
+          level: 'error',
+          message:
+            "Uncaught TypeError: Cannot read properties of undefined (reading 'serializeReport')",
+          timestamp: '2026-12-07T08:00:00.000Z',
+        },
+      ],
+      pageUrl: 'https://app.test/export',
+      failingLocator: "page.getByRole('button', { name: 'Generate Export' })",
+      reproductionSteps: sampleSteps,
+      snapshots: [],
+    })[0];
+
+    expect(candidate).toBeDefined();
+
+    const verified = await verifyDefectWithReplayGate({
+      candidate,
+      testRunId: 'run-forensics-1',
+      defectId: 'def-forensics-1',
+      requiredPasses: 2,
+      replayExecutor: async () => ({ reproduced: true }),
+    });
+
+    expect(verified.defect?.rootCause?.category).toBe('Runtime Null / Undefined Dereference');
+    expect(verified.defect?.rootCause?.confidenceScore).toBeGreaterThan(80);
+    expect(verified.defect?.rootCause?.suggestedFix).toMatch(/optional chaining|\?\./i);
+
+    const secondaryNav: A11yNode = {
+      id: 'nav-about',
+      role: 'link',
+      name: 'About Us',
+      semanticLocator: "page.getByRole('link', { name: 'About Us' })",
+      tagName: 'a',
+      disabled: false,
+      inGlobalNav: true,
+      destructiveBlocked: false,
+      boundingBox: { x: 0, y: 0, width: 80, height: 20 },
+    };
+    const revenueBtn: A11yNode = {
+      id: 'cta-pay',
+      role: 'button',
+      name: 'Complete Checkout',
+      semanticLocator: "page.getByRole('button', { name: 'Complete Checkout' })",
+      tagName: 'button',
+      disabled: false,
+      inGlobalNav: false,
+      destructiveBlocked: false,
+      boundingBox: { x: 0, y: 100, width: 150, height: 40 },
+    };
+
+    const prioritized = selectClickableNodesForPage([secondaryNav, revenueBtn], 1);
+    expect(prioritized[0].id).toBe('cta-pay');
+
+    expect(
+      generateSyntheticValue({
+        ...revenueBtn,
+        role: 'textbox',
+        name: 'Postal Code',
+        tagName: 'input',
+      })
+    ).toBe('94107');
+    expect(
+      generateSyntheticValue({
+        ...revenueBtn,
+        role: 'textbox',
+        name: 'CVC Security Code',
+        tagName: 'input',
+      })
+    ).toBe('424');
   });
 });

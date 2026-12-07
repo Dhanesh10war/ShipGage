@@ -436,3 +436,26 @@
 - `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed`).
 - `node scripts/verify-mock-targets.mjs`: **7/7 checks passed**.
 - `node scripts/verify-ui-e2e.mjs`: **Passed**.
+
+---
+
+## 10x Core Engine Upgrade (2026-12-07)
+
+### 1. What's Done
+
+- [x] **Deterministic Root-Cause Forensics & Suggested Fixes:** Created [`src/engine/rootCauseAnalyzer.ts`](src/engine/rootCauseAnalyzer.ts) (`analyzeDefectRootCause`), extended [`DetectedDefect`](src/types/index.ts) with `RootCauseInsight` (`category`, `suspectedCause`, `suggestedFix`, `confidenceScore`), and automatically materialized diagnostics inside [`src/engine/defectDetector.ts`](src/engine/defectDetector.ts).
+- [x] **Revenue-First Crawling & SaaS Checkout/2FA Synthetic Tokens:** Added `scoreClickablePriority` inside [`src/engine/crawlPolicy.ts`](src/engine/crawlPolicy.ts) so high-value conversion/checkout CTAs survive crawl budget truncation ahead of secondary chrome links, and expanded `generateSyntheticValue` in [`src/engine/formFiller.ts`](src/engine/formFiller.ts) for `cvc`/`cvv`, `card`, `zip`/`postal`, `otp`/`totp`, `slug`/`subdomain`, and `webhook` inputs.
+- [x] **Resilient Self-Healing & `test.step()` `.spec.ts` Synthesis:** Upgraded [`src/engine/scriptSynthesizer.ts`](src/engine/scriptSynthesizer.ts) with optional `resolveResilient(...)` multi-locator fallback helpers (`includeSelfHealingHelper`), `await test.step(...)` blocks (`useTestSteps`), and embedded root-cause diagnostics while keeping default `.spec.ts` emission intact.
+- [x] **Dashboard Forensics, Persistence & Tracker Surfacing:** Added Root-Cause & Suggested Fix cards in [`src/components/DefectEvidencePane.tsx`](src/components/DefectEvidencePane.tsx), self-healing/`test.step()` generator toggles in [`src/components/CodeModal.tsx`](src/components/CodeModal.tsx), `root_cause JSONB` persistence in [`supabase/schema.sql`](supabase/schema.sql) & [`src/storage/supabaseClient.ts`](src/storage/supabaseClient.ts), and root-cause sections in [`src/utils/issueFormatter.ts`](src/utils/issueFormatter.ts), [`src/engine/linearClient.ts`](src/engine/linearClient.ts), and [`worker/githubWebhook.mjs`](worker/githubWebhook.mjs).
+
+### 2. Verification Gate (Latest Run)
+
+- `npm run format:check`: **Passed** (`prettier --check .`).
+- `npm run lint`: **Passed** (`eslint .`, 0 errors, 0 warnings).
+- `npm run typecheck && npx tsc -p tsconfig.worker.json --noEmit`: **Passed**.
+- `npm run build` & `npm run build:worker`: **Passed**.
+- `npm test`: **14 test files, 56 tests passed** (`vitest run`).
+- `node scripts/verify-worker-e2e.mjs`: **Passed** (`/health`, `/readyz`, `/audit` -> `2` defects + `4.4KB` WebM artifact, `/audit/stream`, `POST /jobs -> stream`, `POST /replay-defect`, `/billing/plans`, SSRF guards, `/webhooks/github`).
+- `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed`).
+- `node scripts/verify-mock-targets.mjs`: **7/7 checks passed**.
+- `node scripts/verify-ui-e2e.mjs`: **Passed** (0 boot errors, 0 desktop/mobile overflow, Light/Dark theme, OnboardingHero -> 2/2 Replay Gate -> Editable `.spec.ts`).

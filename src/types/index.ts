@@ -222,10 +222,18 @@ export interface DetectedDefect {
   baselineScreenshotUrl?: string;
   geminiVisionReport?: string;
   visualEvidence?: VisualOverlapEvidence;
+  rootCause?: RootCauseInsight;
   reproductionSteps: ActionStep[];
   snapshots: SnapshotFrame[];
   createdAt: string;
   scriptId?: string;
+}
+
+export interface RootCauseInsight {
+  category: string;
+  suspectedCause: string;
+  suggestedFix: string;
+  confidenceScore: number;
 }
 
 export interface PlaywrightScript {

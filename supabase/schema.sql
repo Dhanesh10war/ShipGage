@@ -81,6 +81,7 @@ CREATE TABLE IF NOT EXISTS detected_defects (
     http_status INT,
     endpoint_url VARCHAR(500),
     visual_evidence JSONB,
+    root_cause JSONB,
     gemini_vision_report TEXT,
     baseline_screenshot_url TEXT,
     stack_trace TEXT,

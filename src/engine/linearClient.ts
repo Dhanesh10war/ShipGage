@@ -26,6 +26,9 @@ export function formatDefectDescriptionForTracker(
     `**URL:** ${defect.pageUrl}`,
     `**Failing Locator:** \`${defect.failingLocator}\``,
     defect.healedToLocator ? `**Self-Healed Selector:** \`${defect.healedToLocator}\`` : '',
+    defect.rootCause
+      ? `**Root Cause (${defect.rootCause.confidenceScore}%):** ${defect.rootCause.category} — ${defect.rootCause.suspectedCause}\n**Suggested Fix:** ${defect.rootCause.suggestedFix}`
+      : '',
     '',
     `### Error`,
     `\`\`\``,

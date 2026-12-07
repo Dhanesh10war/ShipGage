@@ -136,6 +136,11 @@ export function formatPullRequestCommentMarkdown({ run, targetUrl }) {
       lines.push(
         `- **${def.type} (${def.severity})**: \`${def.errorMessage}\` on \`${def.failingLocator}\` (${def.reproductionCount}/2 replays)`
       );
+      if (def.rootCause?.suggestedFix) {
+        lines.push(
+          `  - *Root Cause (${def.rootCause.confidenceScore}%):* ${def.rootCause.category} — *Fix:* ${def.rootCause.suggestedFix}`
+        );
+      }
     }
   }
 

@@ -238,6 +238,23 @@ export function DefectEvidencePane({
             )}
           </div>
 
+          {activeDefect.rootCause && (
+            <div className="rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold text-forge-ink">
+                  Root Cause: {activeDefect.rootCause.category}
+                </p>
+                <span className="tabular-metrics rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                  {activeDefect.rootCause.confidenceScore}% Confidence
+                </span>
+              </div>
+              <p className="mt-1 text-forge-muted">{activeDefect.rootCause.suspectedCause}</p>
+              <p className="mt-1.5 rounded border border-forge-border bg-forge-bg/80 px-2.5 py-1.5 font-mono text-[11px] text-forge-ink">
+                <strong>Suggested Fix:</strong> {activeDefect.rootCause.suggestedFix}
+              </p>
+            </div>
+          )}
+
           <div>
             <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-forge-muted">
               Reproduction Steps

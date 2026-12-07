@@ -27,6 +27,9 @@ export function buildGitHubIssueMarkdown(
     defect.httpStatus
       ? `- **HTTP Status:** \`${defect.httpStatus}\` (${defect.endpointUrl ?? ''})`
       : null,
+    defect.rootCause
+      ? `- **Root Cause (${defect.rootCause.confidenceScore}% Confidence):** **${defect.rootCause.category}** — ${defect.rootCause.suspectedCause}\n- **Suggested Fix:** ${defect.rootCause.suggestedFix}`
+      : null,
     ``,
     `### Error Summary`,
     `\`\`\``,

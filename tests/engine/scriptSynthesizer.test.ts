@@ -83,5 +83,40 @@ describe('Self-Healing Playwright Code Synthesizer (Day 6)', () => {
       },
     });
     expect(transpiled.diagnostics ?? []).toEqual([]);
+
+    const resilientDefect: DetectedDefect = {
+      ...defect,
+      rootCause: {
+        category: 'Backend Server Failure (HTTP 500)',
+        suspectedCause: 'POST /api/pay crashed',
+        suggestedFix: 'Handle timeout retry cleanly.',
+        confidenceScore: 98,
+      },
+      reproductionSteps: [
+        ...defect.reproductionSteps.slice(0, 2),
+        {
+          ...defect.reproductionSteps[2],
+          fallbackLocators: ["page.getByTestId('checkout-btn')"],
+        },
+      ],
+    };
+    const enhanced = synthesizePlaywrightScript(
+      resilientDefect,
+      { name: 'Checkout', baseUrl: 'https://checkout-demo.qaforge.local' },
+      { includeSelfHealingHelper: true, useTestSteps: true }
+    );
+    expect(enhanced.codeContent).toContain('resolveResilient(page,');
+    expect(enhanced.codeContent).toContain('await test.step(');
+    expect(enhanced.codeContent).toContain('Root Cause (98%)');
+
+    const enhancedDiag = ts.transpileModule(enhanced.codeContent, {
+      reportDiagnostics: true,
+      compilerOptions: {
+        target: ts.ScriptTarget.ES2020,
+        module: ts.ModuleKind.ESNext,
+        strict: true,
+      },
+    });
+    expect(enhancedDiag.diagnostics ?? []).toEqual([]);
   });
 });

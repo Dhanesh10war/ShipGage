@@ -11,6 +11,7 @@ import {
   type SnapshotFrame,
   type VisualOverlapEvidence,
 } from '../types';
+import { analyzeDefectRootCause } from './rootCauseAnalyzer';
 
 export const DEFAULT_NETWORK_IDLE_DEBOUNCE_MS = 500;
 export const DEFAULT_DEAD_END_TIMEOUT_MS = 1000;
@@ -365,6 +366,20 @@ export function materializeDefect(
     [...candidate.snapshots].reverse().find((s) => Boolean(s.screenshotDataUrl))
       ?.screenshotDataUrl ?? undefined;
 
+  const rootCause = analyzeDefectRootCause({
+    type: candidate.type,
+    errorMessage: candidate.errorMessage,
+    pageUrl: candidate.pageUrl,
+    failingLocator: candidate.failingLocator,
+    stackTrace: candidate.stackTrace,
+    httpStatus: candidate.httpStatus,
+    endpointUrl: candidate.endpointUrl,
+    responseBody: candidate.responseBody,
+    visualEvidence: candidate.visualEvidence,
+    verificationStatus: params.verificationStatus,
+    reproductionCount: params.reproductionCount,
+  });
+
   return {
     id: params.id,
     testRunId: params.testRunId,
@@ -387,6 +402,7 @@ export function materializeDefect(
     responseBody: candidate.responseBody,
     screenshotUrl: latestScreenshot,
     visualEvidence: candidate.visualEvidence,
+    rootCause,
     reproductionSteps: candidate.reproductionSteps,
     snapshots: candidate.snapshots,
     createdAt: new Date().toISOString(),
