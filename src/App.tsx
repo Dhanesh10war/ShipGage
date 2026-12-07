@@ -6,6 +6,7 @@ import { CommandPalette, type CommandPaletteAction } from './components/CommandP
 import { DefectInspector } from './components/DefectInspector';
 import { GitHubIssueModal } from './components/GitHubIssueModal';
 import { Header } from './components/Header';
+import { LegalModal, type LegalTopic } from './components/LegalModal';
 import { MetricsBar } from './components/MetricsBar';
 import { OnboardingHero } from './components/OnboardingHero';
 import { ProjectConfigModal } from './components/ProjectConfigModal';
@@ -114,6 +115,7 @@ export default function App() {
   const [vaultUnlockInput, setVaultUnlockInput] = useState('');
   const [playwrightBridgeAvailable, setPlaywrightBridgeAvailable] = useState(false);
   const [cloudModalOpen, setCloudModalOpen] = useState(false);
+  const [legalTopic, setLegalTopic] = useState<LegalTopic | null>(null);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [supabaseSession, setSupabaseSession] = useState<SupabaseSession | null>(() =>
     loadSupabaseSession()
@@ -731,6 +733,42 @@ export default function App() {
         actions={commandActions}
         onClose={() => setCommandPaletteOpen(false)}
       />
+
+      <LegalModal topic={legalTopic} onClose={() => setLegalTopic(null)} />
+
+      <footer className="border-t border-forge-border bg-forge-surface/60 px-4 py-4 text-[11px] text-forge-muted sm:px-5">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2">
+          <span>
+            QAForge Verification Bench · Autonomous 2x Replay Gate &amp; Playwright Synthesizer
+          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setLegalTopic('security')}
+              className="hover:text-forge-ink"
+            >
+              Security
+            </button>
+            <button
+              type="button"
+              onClick={() => setLegalTopic('privacy')}
+              className="hover:text-forge-ink"
+            >
+              Privacy
+            </button>
+            <button
+              type="button"
+              onClick={() => setLegalTopic('terms')}
+              className="hover:text-forge-ink"
+            >
+              Terms
+            </button>
+            <code className="rounded border border-forge-border bg-forge-bg px-1.5 py-0.5 font-mono text-[10px]">
+              npx qaforge-agent --url ...
+            </code>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

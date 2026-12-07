@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { formatRunAsJunitXml } from '../../src/engine/junitFormatter';
+import { createLinearIssue } from '../../src/engine/linearClient';
 import { verifyStripeWebhookSignature } from '../../worker/billing.mjs';
 import {
   extractPullRequestAuditTarget,
@@ -288,5 +290,74 @@ describe('QAForge Production Worker Modules', () => {
     expect(
       verifyStripeWebhookSignature(rawBody, `t=${nowSec},v1=deadbeef`, secret, nowSec + 10)
     ).toBe(false);
+  });
+
+  it('exports JUnit XML reports in enterprise VPC agent and creates Linear GraphQL issues', async () => {
+    const xml = formatRunAsJunitXml({
+      targetUrl: 'https://internal.corp',
+      pagesCrawledCount: 2,
+      durationMs: 1500,
+      defects: [
+        {
+          id: 'd-junit-1',
+          testRunId: 'r-junit-1',
+          type: 'Network500',
+          prdType: 'NETWORK_FAILURE',
+          severity: 'CRITICAL',
+          verificationStatus: 'VERIFIED_DEFECT',
+          reproducedSuccessfully: true,
+          errorMessage: 'HTTP 500 on /api/checkout',
+          pageUrl: 'https://internal.corp/checkout',
+          failingLocator: "page.getByRole('button', { name: 'Pay' })",
+          reproductionCount: 2,
+          reproductionSteps: [],
+          snapshots: [],
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    });
+    expect(xml).toContain('<testsuite');
+    expect(xml).toContain('failures="1"');
+    expect(xml).toContain('HTTP 500 on /api/checkout');
+
+    const linearIssue = await createLinearIssue({
+      apiKey: 'lin_api_test',
+      teamId: 'team-eng',
+      projectName: 'Internal Checkout',
+      defect: {
+        id: 'd-lin',
+        testRunId: 'r-1',
+        type: 'Network500',
+        prdType: 'NETWORK_FAILURE',
+        severity: 'CRITICAL',
+        verificationStatus: 'VERIFIED_DEFECT',
+        reproductionCount: 2,
+        reproducedSuccessfully: true,
+        errorMessage: 'HTTP 500',
+        pageUrl: 'https://internal.corp/checkout',
+        failingLocator: "page.getByRole('button', { name: 'Pay' })",
+        reproductionSteps: [],
+        snapshots: [],
+        createdAt: new Date().toISOString(),
+      },
+      fetchFn: async () =>
+        new Response(
+          JSON.stringify({
+            data: {
+              issueCreate: {
+                success: true,
+                issue: {
+                  id: 'lin-1',
+                  identifier: 'ENG-42',
+                  url: 'https://linear.app/acme/issue/ENG-42',
+                },
+              },
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        ),
+    });
+    expect(linearIssue.identifier).toBe('ENG-42');
+    expect(linearIssue.url).toContain('ENG-42');
   });
 });

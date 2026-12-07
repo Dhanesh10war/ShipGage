@@ -4,6 +4,9 @@
   "version": "1.0.0",
   "description": "QAForge — Autonomous Web QA & Regression Testing Agent",
   "type": "module",
+  "bin": {
+    "qaforge-agent": "./scripts/qaforge-agent.mjs"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

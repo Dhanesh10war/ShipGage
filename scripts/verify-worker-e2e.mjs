@@ -237,6 +237,10 @@ async function main() {
     if (!readyRes.ready) {
       throw new Error(`Expected /readyz { ready: true }, got ${JSON.stringify(readyRes)}`);
     }
+    const metricsText = await fetch(`${workerBase}/metrics`).then((r) => r.text());
+    if (!metricsText.includes('qaforge_audits_total')) {
+      throw new Error(`Expected Prometheus /metrics output, got: ${metricsText}`);
+    }
     const plansRes = await fetch(`${workerBase}/billing/plans`, {
       headers: { Authorization: 'Bearer worker-e2e-secret' },
     }).then((r) => r.json());

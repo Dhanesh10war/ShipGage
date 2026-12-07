@@ -7,6 +7,8 @@ export {
   dispatchSlackAlert,
 } from './slackNotifier';
 export { publishGitHubIssue, isValidGitHubRepoSlug } from './githubClient';
+export { createLinearIssue } from './linearClient';
+export { formatRunAsJunitXml } from './junitFormatter';
 export {
   validateExternalWebhookUrl,
   validateCrawlTargetUrl,

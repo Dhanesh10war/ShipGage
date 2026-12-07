@@ -235,6 +235,12 @@ describe('QAForge Verification Bench UI (Phases 3 & 4)', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
+    // Legal & Security compliance modal from footer
+    fireEvent.click(screen.getByRole('button', { name: /^Security$/i }));
+    expect(screen.getByText(/Security & Infrastructure Controls/i)).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
     // Edit & Create target project
     fireEvent.change(screen.getByLabelText(/Select Target Project/i), {
       target: { value: 'proj-mock-network-500' },

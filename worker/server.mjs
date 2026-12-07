@@ -161,6 +161,8 @@ export async function createWorkerServer(options = {}) {
     env.NODE_ENV !== 'production' || env.QAFORGE_ALLOW_PRIVATE_TARGETS === 'true';
   const rateBuckets = new Map();
   let activeAudits = 0;
+  let auditsTotalCount = 0;
+  let verifiedDefectsTotalCount = 0;
 
   /**
    * @param {string} rawUrl
@@ -210,6 +212,8 @@ export async function createWorkerServer(options = {}) {
    * @param {string} hostOrigin
    */
   const persistArtifacts = async (run, hostOrigin) => {
+    auditsTotalCount += 1;
+    verifiedDefectsTotalCount += Number(run?.defectsCount || 0);
     const r2Config = engine.buildR2ConfigFromEnv(env);
     if (r2Config) {
       const uploaded = await engine.uploadRunArtifactsToR2({ run, config: r2Config });
@@ -281,6 +285,28 @@ export async function createWorkerServer(options = {}) {
     const clientIp = resolveClientIp(req.headers, req.socket?.remoteAddress);
 
     try {
+      if (req.method === 'GET' && reqUrl.pathname === '/metrics') {
+        const stats = jobQueue.getStats();
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
+        res.end(
+          [
+            `# TYPE qaforge_audits_active gauge`,
+            `qaforge_audits_active ${activeAudits}`,
+            `# TYPE qaforge_audits_total counter`,
+            `qaforge_audits_total ${auditsTotalCount}`,
+            `# TYPE qaforge_defects_verified_total counter`,
+            `qaforge_defects_verified_total ${verifiedDefectsTotalCount}`,
+            `# TYPE qaforge_queue_retained_jobs gauge`,
+            `qaforge_queue_retained_jobs ${stats.retainedJobs}`,
+            `# TYPE qaforge_quota_runs_metered counter`,
+            `qaforge_quota_runs_metered ${stats.totalRunsMetered}`,
+            '',
+          ].join('\n')
+        );
+        return;
+      }
+
       if (
         req.method === 'GET' &&
         (reqUrl.pathname === '/health' || reqUrl.pathname === '/readyz')
@@ -823,6 +849,29 @@ export async function createWorkerServer(options = {}) {
         return;
       }
 
+      if (req.method === 'POST' && reqUrl.pathname === '/linear-issue') {
+        const rawBody = await readRawBody(req);
+        const { teamId, projectName, defect, script, apiKey } = JSON.parse(
+          rawBody.toString('utf8') || '{}'
+        );
+        const effectiveKey = (apiKey || env.LINEAR_API_KEY || '').trim();
+        if (!effectiveKey || !teamId || !defect) {
+          sendJson(res, 400, {
+            error: 'Missing teamId, defect, or Linear API key (LINEAR_API_KEY)',
+          });
+          return;
+        }
+        const issue = await engine.createLinearIssue({
+          apiKey: effectiveKey,
+          teamId,
+          projectName: projectName || 'QAForge Target',
+          defect,
+          script,
+        });
+        sendJson(res, 200, issue);
+        return;
+      }
+
       if (req.method === 'POST' && reqUrl.pathname === '/cron/nightly') {
         const rawBody = await readRawBody(req);
         const parsedCron = JSON.parse(rawBody.toString('utf8') || '{}');
@@ -856,9 +905,54 @@ export async function createWorkerServer(options = {}) {
 
       sendJson(res, 404, { error: 'Not Found' });
     } catch (err) {
+      if (env.QAFORGE_JSON_LOGS === 'true') {
+        console.error(
+          JSON.stringify({
+            ts: new Date().toISOString(),
+            level: 'error',
+            path: reqUrl.pathname,
+            error: err instanceof Error ? err.message : String(err),
+          })
+        );
+      }
       sendJson(res, 500, { error: err instanceof Error ? err.message : String(err) });
     }
   });
+
+  const cronIntervalMs = Number(env.QAFORGE_CRON_INTERVAL_MS || 0);
+  if (cronIntervalMs >= 60_000 && supabaseCfg) {
+    const cronTimer = setInterval(async () => {
+      try {
+        const scheduled = await listScheduledProjectsFromSupabase(supabaseCfg);
+        const safe = [];
+        for (const p of scheduled) {
+          if (!p?.baseUrl) continue;
+          const check = await assertSafeTargetUrl(p.baseUrl);
+          if (check.valid) safe.push(p);
+        }
+        if (safe.length > 0) {
+          await runScheduledAudits({
+            projects: safe,
+            runAuditFn: (/** @type {any} */ proj, /** @type {{ triggerType: string }} */ opts) =>
+              engine.runPlaywrightAudit(proj, {
+                ...opts,
+                workerSecret: resolveWorkerSecretFromEnv(env),
+                allowPrivateTargets,
+                geminiApiKey: env.GEMINI_API_KEY,
+              }),
+            persistArtifactsFn: (/** @type {any} */ run) =>
+              persistArtifacts(run, 'http://127.0.0.1'),
+            notifySlackFn: ({ webhookUrl, defect, project }) =>
+              engine.dispatchSlackAlert({ webhookUrl, defect, project }),
+          });
+        }
+      } catch {
+        // Keep background cron loop resilient
+      }
+    }, cronIntervalMs);
+    cronTimer.unref();
+    server.on('close', () => clearInterval(cronTimer));
+  }
 
   return server;
 }
