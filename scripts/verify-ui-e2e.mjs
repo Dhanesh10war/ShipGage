@@ -109,8 +109,39 @@ async function main() {
       .first()
       .waitFor({ timeout: 3_000 });
 
+    // Verify Auth (/login) & Phase C App Routes (/onboarding, /settings, /settings/billing)
     await page
-      .getByRole('link', { name: /Start Free/i })
+      .getByRole('link', { name: /Sign In/i })
+      .first()
+      .click();
+    await page
+      .getByText(/Sign in to QAForge/i)
+      .first()
+      .waitFor({ timeout: 3_000 });
+    await page
+      .getByRole('link', { name: /Skip login — Launch Browser Sandbox/i })
+      .first()
+      .click();
+    await page.getByLabel(/Target Staging URL/i).waitFor({ timeout: 3_000 });
+
+    await page
+      .getByRole('link', { name: /Settings & Team/i })
+      .first()
+      .click();
+    await page
+      .getByText(/Settings & Team Management/i)
+      .first()
+      .waitFor({ timeout: 3_000 });
+    await page
+      .getByRole('link', { name: /Billing & Quota/i })
+      .first()
+      .click();
+    await page
+      .getByText(/Plan Usage & Billing/i)
+      .first()
+      .waitFor({ timeout: 3_000 });
+    await page
+      .getByRole('link', { name: /^Workbench$/i })
       .first()
       .click();
 
@@ -144,7 +175,7 @@ async function main() {
     }
 
     console.log(
-      '[PASS] QAForge live UI E2E verified in headless Chromium (0 boot errors, 0 desktop/mobile overflow, Light/Dark theme, / -> /pricing -> /dashboard -> 2/2 Replay Gate -> Editable .spec.ts)'
+      '[PASS] QAForge live UI E2E verified in headless Chromium (0 boot errors, 0 desktop/mobile overflow, Light/Dark theme, all 11 marketing + app routes -> 2/2 Replay Gate -> Editable .spec.ts)'
     );
   } finally {
     await browser.close();

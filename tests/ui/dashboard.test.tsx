@@ -627,3 +627,70 @@ describe('QAForge Public Marketing & Routing (Phase A)', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('QAForge Authenticated App Pages & Shell (Phase C)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it('supports Auth (/login, /signup), 3-step Onboarding (/onboarding), Sidebar Collapse, and Help & Feedback widget', () => {
+    window.history.pushState({}, '', '/login');
+    render(<App />);
+    expect(screen.getByText(/Sign in to QAForge/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Continue with GitHub/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: /Create account/i }));
+    expect(window.location.pathname).toBe('/signup');
+    expect(screen.getByText(/Create your QAForge workspace/i)).toBeInTheDocument();
+
+    // Jump into Onboarding 3-step wizard
+    window.history.pushState({}, '', '/onboarding');
+    fireEvent(window, new PopStateEvent('popstate'));
+    expect(screen.getByText(/Configure Target Workspace/i)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Target Name/i), { target: { value: 'Pilot Store' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Continue$/i }));
+    expect(screen.getByText(/Execution Worker & Safety/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Continue$/i }));
+    expect(screen.getByText(/Run Your First 2\/2 Replay Audit/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Save Target & Open Workbench/i }));
+    expect(window.location.pathname).toBe('/dashboard');
+    expect(screen.getByDisplayValue(/Pilot Store/i)).toBeInTheDocument();
+
+    // Sidebar collapse & floating Help & Feedback widget
+    fireEvent.click(screen.getByRole('button', { name: /Collapse sidebar/i }));
+    expect(screen.getByRole('button', { name: /Expand sidebar/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Help and Feedback/i }));
+    fireEvent.change(screen.getByLabelText(/Send Product Feedback/i), {
+      target: { value: 'Love the 2/2 replay gate!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Submit Feedback/i }));
+    expect(screen.getByText(/Feedback Saved/i)).toBeInTheDocument();
+  });
+
+  it('supports Settings & Team (/settings) and Plan Billing (/settings/billing)', () => {
+    window.history.pushState({}, '', '/settings');
+    render(<App />);
+
+    expect(screen.getByText(/Settings & Team Management/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Team & CI API Keys/i }));
+    fireEvent.change(screen.getByLabelText(/Teammate email or user ID/i), {
+      target: { value: 'eng@acme.dev' },
+    });
+    fireEvent.change(screen.getByLabelText(/Member role/i), { target: { value: 'ADMIN' } });
+    fireEvent.click(screen.getByRole('button', { name: /Send Invite/i }));
+    expect(screen.getByText(/Added eng@acme.dev \(ADMIN\)/i)).toBeInTheDocument();
+
+    // Navigate to Billing page
+    fireEvent.click(screen.getByRole('link', { name: /Manage Plan & Billing/i }));
+    expect(window.location.pathname).toBe('/settings/billing');
+    expect(screen.getByText(/Plan Usage & Billing/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Open Stripe Customer Portal/i })
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Early Access Invite Code'), {
+      target: { value: 'pilot-2026' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Save Access Code/i }));
+    expect(screen.getByText(/Early Access invite code saved/i)).toBeInTheDocument();
+  });
+});

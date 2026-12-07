@@ -1,0 +1,146 @@
+import { useState, type ReactNode } from 'react';
+import {
+  ArrowUpRight,
+  Compass,
+  CreditCard,
+  Home,
+  LayoutDashboard,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings,
+} from 'lucide-react';
+import { loadTestRuns } from '../../storage/persistence';
+import { AppLink } from '../AppLink';
+import { HelpWidget } from './HelpWidget';
+
+interface AppShellProps {
+  currentPath: string;
+  runsCount?: number;
+  monthlyLimit?: number;
+  children: ReactNode;
+}
+
+const APP_NAV_ITEMS = [
+  { to: '/dashboard', label: 'Workbench', icon: LayoutDashboard },
+  { to: '/onboarding', label: 'Setup Wizard', icon: Compass },
+  { to: '/settings', label: 'Settings & Team', icon: Settings },
+  { to: '/settings/billing', label: 'Billing & Quota', icon: CreditCard },
+  { to: '/', label: 'Public Site', icon: Home },
+] as const;
+
+export function AppShell({ currentPath, runsCount, monthlyLimit = 150, children }: AppShellProps) {
+  const [collapsed, setCollapsed] = useState(false);
+  const usedRuns = runsCount ?? loadTestRuns().length;
+  const pct = Math.min(100, Math.round((usedRuns / Math.max(1, monthlyLimit)) * 100));
+
+  return (
+    <div className="flex min-h-screen bg-forge-bg text-forge-ink">
+      {/* Desktop Collapsible Sidebar */}
+      <aside
+        aria-label="Workspace navigation"
+        className={`hidden shrink-0 flex-col justify-between border-r border-forge-border bg-forge-surface/80 transition-[width] duration-150 lg:flex ${
+          collapsed ? 'w-16' : 'w-56'
+        }`}
+      >
+        <div>
+          <div className="flex h-14 items-center justify-between border-b border-forge-border px-3.5">
+            {!collapsed && (
+              <AppLink to="/" className="text-xs font-bold tracking-tight text-forge-ink">
+                Workspace <span className="font-mono font-normal text-forge-muted">Nav</span>
+              </AppLink>
+            )}
+            <button
+              type="button"
+              onClick={() => setCollapsed((v) => !v)}
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="btn-press inline-flex h-8 w-8 items-center justify-center rounded-md text-forge-muted hover:bg-forge-elevated hover:text-forge-ink"
+            >
+              {collapsed ? (
+                <PanelLeftOpen className="h-4 w-4" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+
+          <nav className="space-y-1 p-2.5">
+            {APP_NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = currentPath === item.to;
+              return (
+                <AppLink
+                  key={item.to}
+                  to={item.to}
+                  title={collapsed ? item.label : undefined}
+                  className={`btn-press flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium ${
+                    active
+                      ? 'bg-sky-500/10 text-forge-ink'
+                      : 'text-forge-muted hover:bg-forge-elevated hover:text-forge-ink'
+                  }`}
+                >
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${active ? 'text-forge-accent' : 'text-forge-muted'}`}
+                  />
+                  {!collapsed && <span className="truncate">{item.label}</span>}
+                </AppLink>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Bottom Quota & Upgrade Prompt */}
+        {!collapsed && (
+          <div className="p-3">
+            <div className="panel-inset space-y-2 p-3 text-[11px]">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-forge-ink">Starter Plan</span>
+                <span className="tabular-metrics font-mono text-forge-muted">
+                  {usedRuns}/{monthlyLimit}
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-forge-border">
+                <div className="h-full bg-forge-accent" style={{ width: `${pct}%` }} />
+              </div>
+              <AppLink
+                to="/settings/billing"
+                className="inline-flex items-center gap-1 font-semibold text-forge-accent hover:underline"
+              >
+                <span>Upgrade / Book Demo</span>
+                <ArrowUpRight className="h-3 w-3" />
+              </AppLink>
+            </div>
+          </div>
+        )}
+      </aside>
+
+      {/* Main Content Area + Compact Mobile App Switcher */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <nav
+          aria-label="Mobile workspace links"
+          className="flex items-center gap-1.5 overflow-x-auto border-b border-forge-border bg-forge-surface px-4 py-2 text-[11px] lg:hidden"
+        >
+          {APP_NAV_ITEMS.map((item) => {
+            const active = currentPath === item.to;
+            return (
+              <AppLink
+                key={item.to}
+                to={item.to}
+                className={`shrink-0 rounded-md border px-2.5 py-1 font-medium ${
+                  active
+                    ? 'border-forge-accent bg-sky-500/10 text-forge-ink'
+                    : 'border-forge-border bg-forge-bg text-forge-muted'
+                }`}
+              >
+                {item.label}
+              </AppLink>
+            );
+          })}
+        </nav>
+
+        <div className="min-w-0 flex-1">{children}</div>
+      </div>
+
+      <HelpWidget />
+    </div>
+  );
+}

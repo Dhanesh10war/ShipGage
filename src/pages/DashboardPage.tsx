@@ -12,6 +12,7 @@ import { OnboardingHero } from '../components/OnboardingHero';
 import { ProjectConfigModal } from '../components/ProjectConfigModal';
 import { TestRunsQueue } from '../components/TestRunsQueue';
 import { ToastStack, type ToastNotice } from '../components/ToastStack';
+import { AppShell } from '../components/app/AppShell';
 import { setSessionVaultPassphrase } from '../engine/authInjector';
 import { runBrowserSandboxAudit } from '../engine/browserRunner';
 import { runRemoteWorkerAudit } from '../engine/remoteWorkerClient';
@@ -681,226 +682,230 @@ export function DashboardPage({ theme: propTheme, onToggleTheme }: DashboardPage
   ];
 
   return (
-    <div className="min-h-screen bg-forge-bg text-forge-ink">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-forge-accent focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
-      >
-        Skip to verification workbench
-      </a>
+    <AppShell currentPath="/dashboard" runsCount={runs.length}>
+      <div className="min-h-screen bg-forge-bg text-forge-ink">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-forge-accent focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+        >
+          Skip to verification workbench
+        </a>
 
-      <div className="sr-only" aria-live="polite">
-        {liveStatusAnnouncement}
-      </div>
+        <div className="sr-only" aria-live="polite">
+          {liveStatusAnnouncement}
+        </div>
 
-      <Header
-        projects={projects}
-        selectedProjectId={selectedProject?.id ?? ''}
-        onSelectProject={setSelectedProjectId}
-        onRunAudit={() => {
-          if (selectedProject) void executeAuditForProject(selectedProject);
-        }}
-        onAbortAudit={handleAbortAudit}
-        onOpenConfig={(mode) => setConfigModalState({ open: true, mode })}
-        onOpenCloudSync={() => setCloudModalOpen(true)}
-        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        cloudConnected={Boolean(supabaseSession)}
-        isRunning={runningCount > 0}
-        runningCount={runningCount}
-        playwrightBridgeAvailable={playwrightBridgeAvailable}
-        remoteWorkerConfigured={Boolean(effectiveRemoteWorkerUrl)}
-        workerHealth={activeWorkerHealth}
-      />
-
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="mx-auto max-w-[1480px] space-y-4 px-4 py-5 outline-none sm:px-6"
-      >
-        {selectedProject?.storageStateLocked && (
-          <form
-            onSubmit={handleUnlockVault}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200"
-          >
-            <div className="flex items-center gap-2">
-              <Lock className="h-4 w-4 shrink-0 text-amber-500" />
-              <span>
-                Auth storage state for <strong>{selectedProject.name}</strong> is encrypted with a
-                passphrase. Unlock to inject session cookies into audits:
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <input
-                type="password"
-                value={vaultUnlockInput}
-                onChange={(e) => setVaultUnlockInput(e.target.value)}
-                placeholder="Vault passphrase..."
-                aria-label="Dashboard vault passphrase"
-                className="h-8 rounded-md border border-forge-border bg-forge-bg px-3 text-xs text-forge-ink outline-none focus:border-forge-accent"
-              />
-              <button
-                type="submit"
-                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-amber-500 px-3 font-semibold text-slate-950 transition hover:bg-amber-400"
-              >
-                <Unlock className="h-3.5 w-3.5" />
-                <span>Unlock Vault</span>
-              </button>
-            </div>
-          </form>
-        )}
-
-        {auditError && (
-          <div
-            role="alert"
-            className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-700 dark:text-rose-200"
-          >
-            <strong>Audit Execution Notice:</strong> {auditError}
-          </div>
-        )}
-
-        <OnboardingHero
+        <Header
           projects={projects}
-          hasRuns={runs.length > 0}
+          selectedProjectId={selectedProject?.id ?? ''}
+          onSelectProject={setSelectedProjectId}
+          onRunAudit={() => {
+            if (selectedProject) void executeAuditForProject(selectedProject);
+          }}
+          onAbortAudit={handleAbortAudit}
+          onOpenConfig={(mode) => setConfigModalState({ open: true, mode })}
+          onOpenCloudSync={() => setCloudModalOpen(true)}
+          onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          cloudConnected={Boolean(supabaseSession)}
+          isRunning={runningCount > 0}
+          runningCount={runningCount}
           playwrightBridgeAvailable={playwrightBridgeAvailable}
           remoteWorkerConfigured={Boolean(effectiveRemoteWorkerUrl)}
-          isRunning={runningCount > 0}
-          onRunUrlAudit={handleRunUrlAudit}
-          onRunScenarioProject={handleRunScenarioProject}
-          onOpenWorkerConfig={() => setConfigModalState({ open: true, mode: 'edit' })}
+          workerHealth={activeWorkerHealth}
         />
 
-        <MetricsBar
-          runs={runs}
-          verifiedSpecCount={verifiedScriptIds.length}
-          onJumpToNextBlocker={handleJumpToNextBlocker}
-        />
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto max-w-[1480px] space-y-4 px-4 py-5 outline-none sm:px-6"
+        >
+          {selectedProject?.storageStateLocked && (
+            <form
+              onSubmit={handleUnlockVault}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200"
+            >
+              <div className="flex items-center gap-2">
+                <Lock className="h-4 w-4 shrink-0 text-amber-500" />
+                <span>
+                  Auth storage state for <strong>{selectedProject.name}</strong> is encrypted with a
+                  passphrase. Unlock to inject session cookies into audits:
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="password"
+                  value={vaultUnlockInput}
+                  onChange={(e) => setVaultUnlockInput(e.target.value)}
+                  placeholder="Vault passphrase..."
+                  aria-label="Dashboard vault passphrase"
+                  className="h-8 rounded-md border border-forge-border bg-forge-bg px-3 text-xs text-forge-ink outline-none focus:border-forge-accent"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-amber-500 px-3 font-semibold text-slate-950 transition hover:bg-amber-400"
+                >
+                  <Unlock className="h-3.5 w-3.5" />
+                  <span>Unlock Vault</span>
+                </button>
+              </div>
+            </form>
+          )}
 
-        <TestRunsQueue
-          runs={runs}
-          selectedRunId={selectedRun?.id ?? null}
-          onSelectRun={setSelectedRunId}
-          onDeleteRun={handleDeleteRun}
-          statusFilterOverride={statusFilterOverride}
-          onStatusFilterChange={setStatusFilterOverride}
-        />
+          {auditError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-700 dark:text-rose-200"
+            >
+              <strong>Audit Execution Notice:</strong> {auditError}
+            </div>
+          )}
 
-        <DefectInspector
-          key={selectedRun?.id ?? 'none'}
-          run={selectedRun}
+          <OnboardingHero
+            projects={projects}
+            hasRuns={runs.length > 0}
+            playwrightBridgeAvailable={playwrightBridgeAvailable}
+            remoteWorkerConfigured={Boolean(effectiveRemoteWorkerUrl)}
+            isRunning={runningCount > 0}
+            onRunUrlAudit={handleRunUrlAudit}
+            onRunScenarioProject={handleRunScenarioProject}
+            onOpenWorkerConfig={() => setConfigModalState({ open: true, mode: 'edit' })}
+          />
+
+          <MetricsBar
+            runs={runs}
+            verifiedSpecCount={verifiedScriptIds.length}
+            onJumpToNextBlocker={handleJumpToNextBlocker}
+          />
+
+          <TestRunsQueue
+            runs={runs}
+            selectedRunId={selectedRun?.id ?? null}
+            onSelectRun={setSelectedRunId}
+            onDeleteRun={handleDeleteRun}
+            statusFilterOverride={statusFilterOverride}
+            onStatusFilterChange={setStatusFilterOverride}
+          />
+
+          <DefectInspector
+            key={selectedRun?.id ?? 'none'}
+            run={selectedRun}
+            project={projects.find((p) => p.id === selectedRun?.projectId) ?? selectedProject}
+            playwrightBridgeAvailable={playwrightBridgeAvailable}
+            baselineScreenshotUrl={baselineScreenshotUrl}
+            onOpenCodeModal={(script, defect) => setActiveCodePayload({ script, defect })}
+            onOpenGitHubModal={(defect, script) => setActiveGitHubPayload({ defect, script })}
+            onNotify={(title, detail) => pushToast({ tone: 'info', title, detail })}
+          />
+        </main>
+
+        {configModalState.open && (
+          <ProjectConfigModal
+            key={`${configModalState.mode}-${selectedProject?.id ?? 'new'}`}
+            isOpen={configModalState.open}
+            mode={configModalState.mode}
+            initialProject={selectedProject}
+            onClose={() => setConfigModalState((prev) => ({ ...prev, open: false }))}
+            onSave={handleSaveProject}
+            onDelete={handleDeleteProject}
+            onDuplicate={handleSaveProject}
+          />
+        )}
+
+        <CodeModal
+          key={activeCodePayload?.script.id ?? 'code-closed'}
+          script={activeCodePayload?.script ?? null}
+          defect={activeCodePayload?.defect ?? null}
           project={projects.find((p) => p.id === selectedRun?.projectId) ?? selectedProject}
           playwrightBridgeAvailable={playwrightBridgeAvailable}
-          baselineScreenshotUrl={baselineScreenshotUrl}
-          onOpenCodeModal={(script, defect) => setActiveCodePayload({ script, defect })}
-          onOpenGitHubModal={(defect, script) => setActiveGitHubPayload({ defect, script })}
-          onNotify={(title, detail) => pushToast({ tone: 'info', title, detail })}
-        />
-      </main>
-
-      {configModalState.open && (
-        <ProjectConfigModal
-          key={`${configModalState.mode}-${selectedProject?.id ?? 'new'}`}
-          isOpen={configModalState.open}
-          mode={configModalState.mode}
-          initialProject={selectedProject}
-          onClose={() => setConfigModalState((prev) => ({ ...prev, open: false }))}
-          onSave={handleSaveProject}
-          onDelete={handleDeleteProject}
-          onDuplicate={handleSaveProject}
-        />
-      )}
-
-      <CodeModal
-        key={activeCodePayload?.script.id ?? 'code-closed'}
-        script={activeCodePayload?.script ?? null}
-        defect={activeCodePayload?.defect ?? null}
-        project={projects.find((p) => p.id === selectedRun?.projectId) ?? selectedProject}
-        playwrightBridgeAvailable={playwrightBridgeAvailable}
-        onSaveEditedScript={handleSaveEditedScript}
-        onVerifiedSpec={(scriptId, passed) => {
-          if (passed) {
-            setVerifiedScriptIds((prev) => (prev.includes(scriptId) ? prev : [...prev, scriptId]));
-          }
-        }}
-        onClose={() => setActiveCodePayload(null)}
-      />
-
-      <GitHubIssueModal
-        defect={activeGitHubPayload?.defect ?? null}
-        project={projects.find((p) => p.id === selectedRun?.projectId) ?? selectedProject}
-        script={activeGitHubPayload?.script}
-        playwrightBridgeAvailable={playwrightBridgeAvailable}
-        onClose={() => setActiveGitHubPayload(null)}
-      />
-
-      <CloudSyncModal
-        isOpen={cloudModalOpen}
-        session={supabaseSession}
-        projects={projects}
-        runs={runs}
-        workerUrl={effectiveRemoteWorkerUrl}
-        onSessionChange={setSupabaseSession}
-        onMergeRemoteProjects={(remoteProjects) => {
-          if (remoteProjects.length === 0) return;
-          setProjects((prev) => {
-            const byId = new Map(prev.map((p) => [p.id, p]));
-            for (const rp of remoteProjects) {
-              byId.set(rp.id, { ...byId.get(rp.id), ...rp });
+          onSaveEditedScript={handleSaveEditedScript}
+          onVerifiedSpec={(scriptId, passed) => {
+            if (passed) {
+              setVerifiedScriptIds((prev) =>
+                prev.includes(scriptId) ? prev : [...prev, scriptId]
+              );
             }
-            const merged = Array.from(byId.values());
-            saveProjects(merged);
-            return merged;
-          });
-        }}
-        onClearRuns={() => {
-          setRuns([]);
-          setSelectedRunId(null);
-        }}
-        onClose={() => setCloudModalOpen(false)}
-      />
+          }}
+          onClose={() => setActiveCodePayload(null)}
+        />
 
-      <CommandPalette
-        isOpen={commandPaletteOpen}
-        theme={theme}
-        actions={commandActions}
-        onClose={() => setCommandPaletteOpen(false)}
-      />
+        <GitHubIssueModal
+          defect={activeGitHubPayload?.defect ?? null}
+          project={projects.find((p) => p.id === selectedRun?.projectId) ?? selectedProject}
+          script={activeGitHubPayload?.script}
+          playwrightBridgeAvailable={playwrightBridgeAvailable}
+          onClose={() => setActiveGitHubPayload(null)}
+        />
 
-      <LegalModal topic={legalTopic} onClose={() => setLegalTopic(null)} />
-      <ToastStack toasts={toasts} onDismiss={dismissToast} />
+        <CloudSyncModal
+          isOpen={cloudModalOpen}
+          session={supabaseSession}
+          projects={projects}
+          runs={runs}
+          workerUrl={effectiveRemoteWorkerUrl}
+          onSessionChange={setSupabaseSession}
+          onMergeRemoteProjects={(remoteProjects) => {
+            if (remoteProjects.length === 0) return;
+            setProjects((prev) => {
+              const byId = new Map(prev.map((p) => [p.id, p]));
+              for (const rp of remoteProjects) {
+                byId.set(rp.id, { ...byId.get(rp.id), ...rp });
+              }
+              const merged = Array.from(byId.values());
+              saveProjects(merged);
+              return merged;
+            });
+          }}
+          onClearRuns={() => {
+            setRuns([]);
+            setSelectedRunId(null);
+          }}
+          onClose={() => setCloudModalOpen(false)}
+        />
 
-      <footer className="border-t border-forge-border bg-forge-surface/60 px-4 py-4 text-[11px] text-forge-muted sm:px-6">
-        <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-2">
-          <span>QAForge · 2x Replay Verification &amp; Playwright Exporter</span>
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setLegalTopic('security')}
-              className="hover:text-forge-ink"
-            >
-              Security
-            </button>
-            <button
-              type="button"
-              onClick={() => setLegalTopic('privacy')}
-              className="hover:text-forge-ink"
-            >
-              Privacy
-            </button>
-            <button
-              type="button"
-              onClick={() => setLegalTopic('terms')}
-              className="hover:text-forge-ink"
-            >
-              Terms
-            </button>
-            <code className="rounded border border-forge-border bg-forge-bg px-1.5 py-0.5 font-mono text-[10px]">
-              npx qaforge-agent --url ...
-            </code>
+        <CommandPalette
+          isOpen={commandPaletteOpen}
+          theme={theme}
+          actions={commandActions}
+          onClose={() => setCommandPaletteOpen(false)}
+        />
+
+        <LegalModal topic={legalTopic} onClose={() => setLegalTopic(null)} />
+        <ToastStack toasts={toasts} onDismiss={dismissToast} />
+
+        <footer className="border-t border-forge-border bg-forge-surface/60 px-4 py-4 text-[11px] text-forge-muted sm:px-6">
+          <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-2">
+            <span>QAForge · 2x Replay Verification &amp; Playwright Exporter</span>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setLegalTopic('security')}
+                className="hover:text-forge-ink"
+              >
+                Security
+              </button>
+              <button
+                type="button"
+                onClick={() => setLegalTopic('privacy')}
+                className="hover:text-forge-ink"
+              >
+                Privacy
+              </button>
+              <button
+                type="button"
+                onClick={() => setLegalTopic('terms')}
+                className="hover:text-forge-ink"
+              >
+                Terms
+              </button>
+              <code className="rounded border border-forge-border bg-forge-bg px-1.5 py-0.5 font-mono text-[10px]">
+                npx qaforge-agent --url ...
+              </code>
+            </div>
           </div>
-        </div>
-      </footer>
-    </div>
+        </footer>
+      </div>
+    </AppShell>
   );
 }

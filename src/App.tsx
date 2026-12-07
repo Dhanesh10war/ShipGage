@@ -1,12 +1,15 @@
 import { useEffect } from 'react';
 import { useTheme } from './hooks/useTheme';
+import { AuthPage } from './pages/AuthPage';
+import { BillingPage } from './pages/BillingPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { DemoPage } from './pages/DemoPage';
 import { FeaturesPage } from './pages/FeaturesPage';
 import { HomePage } from './pages/HomePage';
 import { LegalPage } from './pages/LegalPage';
+import { OnboardingPage } from './pages/OnboardingPage';
 import { PricingPage } from './pages/PricingPage';
-import { RoutePreviewPage } from './pages/RoutePreviewPage';
+import { SettingsPage } from './pages/SettingsPage';
 import { navigate, useRouteLocation } from './router';
 
 export default function App() {
@@ -46,9 +49,29 @@ export default function App() {
     return <LegalPage topic="privacy" theme={theme} onToggleTheme={toggleTheme} />;
   }
 
+  if (pathname === '/login') {
+    return <AuthPage mode="login" theme={theme} onToggleTheme={toggleTheme} />;
+  }
+
+  if (pathname === '/signup') {
+    return <AuthPage mode="signup" theme={theme} onToggleTheme={toggleTheme} />;
+  }
+
+  if (pathname === '/onboarding') {
+    return <OnboardingPage />;
+  }
+
+  if (pathname === '/settings') {
+    return <SettingsPage theme={theme} onToggleTheme={toggleTheme} />;
+  }
+
+  if (pathname === '/settings/billing') {
+    return <BillingPage />;
+  }
+
   if (pathname === '/dashboard') {
     return <DashboardPage theme={theme} onToggleTheme={toggleTheme} />;
   }
 
-  return <RoutePreviewPage pathname={pathname} theme={theme} onToggleTheme={toggleTheme} />;
+  return <HomePage theme={theme} onToggleTheme={toggleTheme} />;
 }

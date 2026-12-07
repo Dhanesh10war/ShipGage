@@ -569,3 +569,26 @@
 - `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed`).
 - `node scripts/verify-mock-targets.mjs`: **7/7 checks passed**.
 - `node scripts/verify-ui-e2e.mjs`: **Passed** (0 boot errors, 0 desktop/mobile overflow).
+
+---
+
+## Authenticated App Shell, Onboarding, Settings, Billing & Help (Phase C, 2026-12-07)
+
+### 1. What's Done
+
+- [x] **Auth (`/login` & `/signup`):** Built [`src/pages/AuthPage.tsx`](src/pages/AuthPage.tsx) supporting Email/Password and GitHub/Google OAuth (`signInToSupabase`, `buildSupabaseOAuthUrl`), optional self-hosted Supabase setup, and friction-free sandbox entry (`/dashboard`).
+- [x] **3-Step Onboarding Wizard (`/onboarding`):** Built [`src/pages/OnboardingPage.tsx`](src/pages/OnboardingPage.tsx) (`Configure Target Workspace` -> `Execution Worker & Safety` -> `Run Your First 2/2 Replay Audit`).
+- [x] **Collapsible App Shell & Floating Help Widget:** Built [`src/components/app/AppShell.tsx`](src/components/app/AppShell.tsx) (collapsible desktop sidebar, mobile navigation strip, quota & upgrade prompt) + [`src/components/app/HelpWidget.tsx`](src/components/app/HelpWidget.tsx) (CLI quick start, keyboard shortcut reference, feedback submission drawer), wrapping [`DashboardPage.tsx`](src/pages/DashboardPage.tsx), [`SettingsPage.tsx`](src/pages/SettingsPage.tsx), [`BillingPage.tsx`](src/pages/BillingPage.tsx), and [`OnboardingPage.tsx`](src/pages/OnboardingPage.tsx).
+- [x] **Settings & Team (`/settings`) & Billing (`/settings/billing`):** Built tabbed [`src/pages/SettingsPage.tsx`](src/pages/SettingsPage.tsx) (`Profile`, `Workspace Preferences`, `Team & CI API Keys` with Admin/Member invite flow + SHA-256 CI keys) and [`src/pages/BillingPage.tsx`](src/pages/BillingPage.tsx) (monthly quota meter, Early Access Invite Code save, Upgrade cards, and Stripe Customer Portal action), wiring all 11 routes inside [`src/App.tsx`](src/App.tsx).
+
+### 2. Verification Gate (Latest Run)
+
+- `npm run format:check`: **Passed** (`prettier --check .`).
+- `npm run lint`: **Passed** (`eslint .`, 0 errors, 0 warnings).
+- `npm run typecheck && npx tsc -p tsconfig.worker.json --noEmit`: **Passed**.
+- `npm run build` & `npm run build:worker`: **Passed**.
+- `npm test`: **14 test files, 64 tests passed** (`vitest run`).
+- `node scripts/verify-worker-e2e.mjs`: **Passed**.
+- `node scripts/verify-synthesized-spec.mjs`: **Passed** (`1 passed`).
+- `node scripts/verify-mock-targets.mjs`: **7/7 checks passed**.
+- `node scripts/verify-ui-e2e.mjs`: **Passed** (0 boot errors, 0 desktop/mobile overflow across all 11 routes).
