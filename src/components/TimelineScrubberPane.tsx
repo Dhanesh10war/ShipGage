@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { toSafeMediaUrl } from '../lib/safeUrl';
 import {
   ChevronLeft,
   ChevronRight,
@@ -62,13 +63,13 @@ function VisualViewportOverlay({ snapshot }: { snapshot: SnapshotFrame }) {
 
   return (
     <div
-      className="relative mt-2.5 w-full overflow-hidden rounded-lg border border-forge-border bg-forge-bg"
+      className="relative mt-2.5 w-full overflow-hidden rounded-[4px] border border-forge-border bg-forge-bg"
       style={{ aspectRatio: `${vpW} / ${Math.min(vpH, Math.round(vpW * 0.72))}` }}
       aria-label={`Visual viewport preview (${vpW}x${vpH})`}
     >
-      {snapshot.screenshotDataUrl ? (
+      {toSafeMediaUrl(snapshot.screenshotDataUrl) ? (
         <img
-          src={snapshot.screenshotDataUrl}
+          src={toSafeMediaUrl(snapshot.screenshotDataUrl)}
           alt={`Snapshot at step ${snapshot.stepIndex} (${snapshot.url})`}
           className="h-full w-full object-cover object-top"
         />
@@ -98,7 +99,7 @@ function VisualViewportOverlay({ snapshot }: { snapshot: SnapshotFrame }) {
             height: toPct(snapshot.highlightedBox.height, vpH),
           }}
         >
-          <span className="absolute -top-4 left-0 rounded bg-rose-600 px-1 text-[9px] font-bold text-white shadow">
+          <span className="absolute -top-4 left-0 rounded-[2px] bg-rose-700 px-1 text-[9px] font-bold text-white">
             Failing Element
           </span>
         </div>
@@ -148,7 +149,7 @@ function SnapshotCard({
       {snapshot && <VisualViewportOverlay snapshot={snapshot} />}
 
       {snapshot?.highlightedBox && (
-        <div className="tabular-metrics mt-2 rounded-md border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 font-mono text-[11px] text-rose-700 dark:text-rose-300">
+        <div className="tabular-metrics mt-2 rounded-[3px] border border-rose-700/30 bg-rose-500/10 px-2.5 py-1.5 font-mono text-[11px] text-rose-800 dark:text-rose-300">
           Highlighted Box: x={snapshot.highlightedBox.x}, y={snapshot.highlightedBox.y}, w=
           {snapshot.highlightedBox.width}, h={snapshot.highlightedBox.height}
         </div>
@@ -159,7 +160,7 @@ function SnapshotCard({
           {snapshot.consoleEvents.slice(-2).map((evt, idx) => (
             <div
               key={idx}
-              className="rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-1 font-mono text-[11px] text-rose-700 dark:text-rose-300"
+              className="rounded-[3px] border border-rose-700/30 bg-rose-500/10 px-2 py-1 font-mono text-[11px] text-rose-800 dark:text-rose-300"
             >
               [console.{evt.level}] {evt.message}
             </div>
@@ -172,7 +173,7 @@ function SnapshotCard({
           {snapshot.networkEvents.slice(-2).map((net, idx) => (
             <div
               key={idx}
-              className={`tabular-metrics rounded-md border px-2 py-1 font-mono text-[11px] ${
+              className={`tabular-metrics rounded-[3px] border px-2 py-1 font-mono text-[11px] ${
                 net.status >= 400
                   ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
                   : 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
@@ -207,12 +208,15 @@ export function TimelineScrubberPane({
   const [diffPct, setDiffPct] = useState(50);
   const currentStep = timelineSteps[effectiveCursor] ?? null;
 
-  const compareBeforeUrl =
+  const compareBeforeUrl = toSafeMediaUrl(
     baselineScreenshotUrl ||
-    currentStep?.snapshotBefore?.baselineScreenshotUrl ||
-    currentStep?.snapshotBefore?.screenshotDataUrl;
-  const compareAfterUrl =
-    currentStep?.snapshotAfter?.screenshotDataUrl || currentStep?.snapshotBefore?.screenshotDataUrl;
+      currentStep?.snapshotBefore?.baselineScreenshotUrl ||
+      currentStep?.snapshotBefore?.screenshotDataUrl
+  );
+  const compareAfterUrl = toSafeMediaUrl(
+    currentStep?.snapshotAfter?.screenshotDataUrl || currentStep?.snapshotBefore?.screenshotDataUrl
+  );
+  const safeReplayVideoUrl = toSafeMediaUrl(replayVideoUrl);
   const hasVisualDiff = Boolean(compareBeforeUrl && compareAfterUrl);
   const hasHeatmap = Boolean(currentStep?.snapshotAfter?.heatmapDataUrl || hasVisualDiff);
 
@@ -222,7 +226,7 @@ export function TimelineScrubberPane({
     'before',
     ...(hasVisualDiff ? (['diff'] as const) : []),
     ...(hasHeatmap ? (['heatmap'] as const) : []),
-    ...(replayVideoUrl ? (['video'] as const) : []),
+    ...(safeReplayVideoUrl ? (['video'] as const) : []),
   ] as const;
 
   const effectiveViewMode = (availableModes as readonly string[]).includes(viewMode)
@@ -243,16 +247,16 @@ export function TimelineScrubberPane({
           )}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <div className="mr-1 flex items-center rounded-lg border border-forge-border bg-forge-bg p-0.5 text-[11px]">
+          <div className="mr-1 flex items-center rounded-[4px] border border-forge-border bg-forge-bg p-0.5 text-[11px]">
             <Eye className="mx-1.5 h-3 w-3 text-forge-muted" />
             {availableModes.map((mode) => (
               <button
                 key={mode}
                 type="button"
                 onClick={() => setViewMode(mode)}
-                className={`btn-press rounded-md px-2 py-0.5 capitalize ${
+                className={`btn-press rounded-[3px] px-2 py-0.5 capitalize ${
                   effectiveViewMode === mode
-                    ? 'bg-forge-accent text-white shadow-sm'
+                    ? 'bg-forge-accent text-white'
                     : 'text-forge-muted hover:text-forge-ink'
                 }`}
               >
@@ -261,11 +265,12 @@ export function TimelineScrubberPane({
             ))}
           </div>
 
-          {traceUrl && (
+          {toSafeMediaUrl(traceUrl) && (
             <a
-              href={traceUrl}
+              href={toSafeMediaUrl(traceUrl)}
               download="qaforge-trace.zip"
-              className="btn-press inline-flex h-7 items-center gap-1 rounded-lg border border-forge-border bg-forge-elevated px-2.5 text-[11px] font-medium text-forge-ink hover:border-forge-accent"
+              rel="noopener noreferrer"
+              className="btn-press inline-flex h-7 items-center gap-1 rounded-[4px] border border-forge-border bg-forge-elevated px-2.5 text-[11px] font-medium text-forge-ink hover:border-forge-accent"
               title="Download Playwright trace.zip for trace.playwright.dev inspection"
             >
               <Download className="h-3 w-3" />
@@ -279,7 +284,7 @@ export function TimelineScrubberPane({
               aria-label="Previous step"
               disabled={effectiveCursor <= 0}
               onClick={onPrevStep}
-              className="btn-press rounded-lg border border-forge-border bg-forge-bg p-1.5 text-forge-ink hover:border-forge-accent disabled:opacity-40"
+              className="btn-press rounded-[4px] border border-forge-border bg-forge-bg p-1.5 text-forge-ink hover:border-forge-accent disabled:opacity-40"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
             </button>
@@ -288,7 +293,7 @@ export function TimelineScrubberPane({
               aria-label={isPlaying ? 'Pause replay' : 'Play replay'}
               disabled={timelineSteps.length <= 1}
               onClick={onTogglePlay}
-              className="btn-press inline-flex h-7 items-center gap-1 rounded-lg border border-forge-border bg-forge-elevated px-2.5 text-xs font-medium text-forge-ink hover:border-forge-accent disabled:opacity-40"
+              className="btn-press inline-flex h-7 items-center gap-1 rounded-[4px] border border-forge-border bg-forge-elevated px-2.5 text-xs font-medium text-forge-ink hover:border-forge-accent disabled:opacity-40"
             >
               {isPlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
               <span>{isPlaying ? 'Pause' : 'Replay'}</span>
@@ -298,7 +303,7 @@ export function TimelineScrubberPane({
               aria-label="Next step"
               disabled={effectiveCursor >= timelineSteps.length - 1}
               onClick={onNextStep}
-              className="btn-press rounded-lg border border-forge-border bg-forge-bg p-1.5 text-forge-ink hover:border-forge-accent disabled:opacity-40"
+              className="btn-press rounded-[4px] border border-forge-border bg-forge-bg p-1.5 text-forge-ink hover:border-forge-accent disabled:opacity-40"
             >
               <ChevronRight className="h-3.5 w-3.5" />
             </button>
@@ -310,10 +315,10 @@ export function TimelineScrubberPane({
         <div
           role="status"
           aria-live="polite"
-          className="mb-3 flex items-center gap-2 rounded-lg border border-sky-500/35 bg-sky-500/10 px-3 py-2 text-xs text-sky-700 dark:text-sky-300"
+          className="mb-3 flex items-center gap-2 rounded-[4px] border border-sky-700/35 bg-sky-500/10 px-3 py-2 text-xs text-sky-800 dark:text-sky-300"
         >
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          <span>Live audit running — capturing route steps and 2x replay proof...</span>
+          <span>Live audit running: capturing route steps and 2x replay proof...</span>
         </div>
       )}
 
@@ -325,9 +330,9 @@ export function TimelineScrubberPane({
                 key={`${st.stepIndex}-${idx}`}
                 type="button"
                 onClick={() => onSelectStep(idx)}
-                className={`btn-press flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs ${
+                className={`btn-press flex shrink-0 items-center gap-1.5 rounded-[4px] border px-2.5 py-1.5 text-xs ${
                   idx === effectiveCursor
-                    ? 'border-forge-accent bg-sky-500/10 text-forge-ink shadow-sm'
+                    ? 'border-forge-accent bg-forge-accent/10 text-forge-ink'
                     : 'border-forge-border bg-forge-bg text-forge-muted hover:text-forge-ink'
                 }`}
               >
@@ -336,7 +341,7 @@ export function TimelineScrubberPane({
                 </span>
                 <StepBadge actionType={st.actionType} />
                 <span className="max-w-[130px] truncate">{st.targetLabel}</span>
-                <span className="tabular-metrics font-mono text-[10px] text-forge-muted/75">
+                <span className="tabular-metrics font-mono text-[10px] text-forge-muted">
                   {st.durationMs}ms
                 </span>
               </button>
@@ -362,27 +367,28 @@ export function TimelineScrubberPane({
                 )}
               </div>
 
-              {effectiveViewMode === 'video' && replayVideoUrl ? (
-                <div className="code-surface rounded-lg border border-forge-border p-3">
+              {effectiveViewMode === 'video' && safeReplayVideoUrl ? (
+                <div className="code-surface rounded-[4px] border border-forge-border p-3">
                   <div className="mb-2 flex items-center justify-between text-xs">
                     <span className="inline-flex items-center gap-1.5 font-medium text-slate-200">
                       <Film className="h-3.5 w-3.5 text-sky-400" />
                       Recorded Playwright WebM Replay
                     </span>
                     <a
-                      href={replayVideoUrl}
+                      href={safeReplayVideoUrl}
                       download="qaforge-replay.webm"
-                      className="btn-press inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] text-slate-200 hover:text-white"
+                      rel="noopener noreferrer"
+                      className="btn-press inline-flex items-center gap-1 rounded-[3px] border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] text-slate-200 hover:text-white"
                     >
                       <Download className="h-3 w-3" />
                       <span>Download .webm</span>
                     </a>
                   </div>
                   <video
-                    src={replayVideoUrl}
+                    src={safeReplayVideoUrl}
                     controls
                     playsInline
-                    className="w-full rounded-md border border-slate-800 bg-black"
+                    className="w-full rounded-[3px] border border-slate-800 bg-black"
                   />
                 </div>
               ) : effectiveViewMode === 'diff' && compareBeforeUrl && compareAfterUrl ? (
@@ -405,7 +411,7 @@ export function TimelineScrubberPane({
                     aria-label="Visual comparison slider"
                     className="mb-2.5 w-full accent-forge-accent"
                   />
-                  <div className="relative overflow-hidden rounded-md border border-forge-border bg-black">
+                  <div className="relative overflow-hidden rounded-[3px] border border-forge-border bg-black">
                     <img
                       src={compareAfterUrl}
                       alt="Current step after screenshot"
@@ -423,7 +429,7 @@ export function TimelineScrubberPane({
                     </div>
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute bottom-0 top-0 w-0.5 bg-white shadow"
+                      className="pointer-events-none absolute bottom-0 top-0 w-0.5 bg-stone-200"
                       style={{ left: `${diffPct}%` }}
                     />
                   </div>
@@ -432,13 +438,13 @@ export function TimelineScrubberPane({
                 <div className="panel-inset p-3">
                   <div className="mb-2 flex items-center justify-between text-[11px] text-forge-muted">
                     <span>Pixelmatch Visual Regression Heatmap</span>
-                    <span className="tabular-metrics rounded bg-rose-500/15 px-1.5 py-0.5 font-mono font-semibold text-rose-700 dark:text-rose-300">
+                    <span className="tabular-metrics rounded-[3px] bg-rose-500/15 px-1.5 py-0.5 font-mono font-semibold text-rose-800 dark:text-rose-300">
                       {currentStep.snapshotAfter?.pixelMismatchPct !== undefined
                         ? `${currentStep.snapshotAfter.pixelMismatchPct}% pixel delta`
                         : 'Baseline Comparison'}
                     </span>
                   </div>
-                  <div className="relative overflow-hidden rounded-md border border-forge-border bg-black">
+                  <div className="relative overflow-hidden rounded-[3px] border border-forge-border bg-black">
                     <img
                       src={
                         currentStep.snapshotAfter?.heatmapDataUrl ||
@@ -482,7 +488,7 @@ export function TimelineScrubberPane({
       )}
 
       {logs.length > 0 && (
-        <div className="code-surface mt-4 rounded-lg border border-forge-border p-3">
+        <div className="code-surface mt-4 rounded-[4px] border border-forge-border p-3">
           <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">
             <Terminal className="h-3.5 w-3.5" />
             <span>Execution Telemetry Stream</span>

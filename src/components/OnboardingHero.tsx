@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowRight, Play, Server, ShieldCheck, Terminal } from 'lucide-react';
+import { ArrowRight, Play, Server, Terminal } from 'lucide-react';
+import { BRAND } from '../config/brand';
 import type { Project } from '../types';
 
 interface OnboardingHeroProps {
@@ -73,65 +74,66 @@ export function OnboardingHero({
   // Compact Quick-Launch Command Strip once user already has audit runs
   if (hasRuns) {
     return (
-      <section aria-label="Quick Audit Launcher" className="panel-surface px-4 py-3 sm:px-5">
-        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-          <form onSubmit={handleSubmit} className="flex flex-1 flex-col gap-2 sm:flex-row">
+      <section aria-label="Quick Audit Launcher" className="panel-surface">
+        <div className="px-4 py-3 sm:px-5">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-2 sm:flex-row">
             <label htmlFor="quick-target-url" className="sr-only">
               Target Staging URL
             </label>
-            <div className="relative flex-1">
+            <div className="relative min-w-0 flex-1">
               <input
                 id="quick-target-url"
                 type="text"
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
-                placeholder="https://staging.yourapp.com — enter URL to audit"
-                className="h-9 w-full rounded-lg border border-forge-border bg-forge-bg px-3 font-mono text-xs text-forge-ink placeholder:text-forge-muted outline-none transition-colors focus:border-forge-accent"
+                placeholder="https://staging.yourapp.com"
+                className="h-9 w-full rounded-[2px] border border-forge-border bg-forge-bg px-3 font-mono text-xs text-forge-ink placeholder:text-forge-muted outline-none transition-colors focus:border-forge-accent"
               />
             </div>
             <button
               type="submit"
               disabled={isRunning}
-              className="btn-press inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-forge-accent px-3.5 text-xs font-semibold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+              className="btn-press inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-[2px] bg-forge-accent px-4 text-xs font-semibold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Play className="h-3 w-3 fill-current" />
               <span>Audit Live URL</span>
             </button>
           </form>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-0.5 text-[10px] font-semibold uppercase tracking-wider text-forge-muted">
-              Scenarios:
-            </span>
-            {visibleScenarios.map((scenario) => (
-              <button
-                key={scenario.id}
-                type="button"
-                disabled={isRunning}
-                onClick={() => onRunScenarioProject(scenario.id)}
-                className="btn-press inline-flex h-8 items-center gap-1 rounded-md border border-forge-border bg-forge-elevated px-2 text-[11px] font-medium text-forge-ink hover:border-forge-accent/70 disabled:opacity-50"
-              >
-                <Play className="h-2.5 w-2.5 text-forge-accent" />
-                <span>{scenario.label}</span>
-              </button>
-            ))}
-            {!canAuditExternal && (
-              <button
-                type="button"
-                onClick={onOpenWorkerConfig}
-                className="btn-press inline-flex h-8 items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/10 px-2 text-[11px] font-medium text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
-              >
-                <Server className="h-3 w-3" />
-                <span>Connect Worker</span>
-              </button>
-            )}
-          </div>
+          {urlError && (
+            <p role="alert" className="mt-2 text-xs text-rose-700 dark:text-rose-400">
+              {urlError}
+            </p>
+          )}
         </div>
-        {urlError && (
-          <p role="alert" className="mt-2 text-xs text-rose-600 dark:text-rose-400">
-            {urlError}
-          </p>
-        )}
+
+        <div className="flex flex-wrap items-center gap-2 border-t border-forge-border bg-forge-bg px-4 py-2 sm:px-5">
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-forge-muted">
+            Scenarios:
+          </span>
+          {visibleScenarios.map((scenario) => (
+            <button
+              key={scenario.id}
+              type="button"
+              disabled={isRunning}
+              onClick={() => onRunScenarioProject(scenario.id)}
+              className="btn-press inline-flex h-7 items-center gap-1 rounded-[2px] border border-forge-border bg-forge-surface px-2.5 text-[11px] font-medium text-forge-ink hover:border-forge-accent disabled:opacity-50"
+            >
+              <Play className="h-2.5 w-2.5 text-forge-accent" />
+              <span>{scenario.label}</span>
+            </button>
+          ))}
+          {!canAuditExternal && (
+            <button
+              type="button"
+              onClick={onOpenWorkerConfig}
+              className="btn-press inline-flex h-7 items-center gap-1 rounded-[2px] border border-amber-700/35 bg-amber-500/10 px-2.5 text-[11px] font-medium text-amber-800 hover:bg-amber-500/20 dark:text-amber-300"
+            >
+              <Server className="h-3 w-3" />
+              <span>Connect Worker</span>
+            </button>
+          )}
+        </div>
       </section>
     );
   }
@@ -140,46 +142,45 @@ export function OnboardingHero({
   return (
     <section
       aria-label="Quick Audit Launcher"
-      className="panel-surface relative overflow-hidden border-forge-border"
+      className="border border-forge-border bg-forge-surface"
     >
-      <div className="bg-gradient-to-b from-sky-500/[0.06] via-transparent to-transparent p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
-              <ShieldCheck className="h-3 w-3" />
-              <span>2x Replay-Verified Assertions · Chromium &amp; DOM Runner</span>
-            </div>
-            <h2 className="mt-2.5 text-lg font-bold tracking-tight text-forge-ink sm:text-xl">
-              Point QAForge at a live staging build — catch real bugs &amp; export a verified{' '}
-              <code className="font-mono text-forge-accent">.spec.ts</code>
-            </h2>
-            <p className="mt-1 text-xs leading-relaxed text-forge-muted sm:text-sm">
-              Every candidate defect is replayed across 2 isolated contexts, diagnosed with probable
-              root cause, and compiled into a self-healing Playwright regression test.
-            </p>
+      <div className="p-6 sm:p-7">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-forge-border pb-3">
+          <div className="ledger-kicker">
+            <span className="h-2 w-2 bg-forge-passed" />
+            <span>2x Replay-Verified Assertions · Chromium &amp; DOM Runner</span>
           </div>
 
-          <div className="flex items-center gap-2 text-xs">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-medium ${
-                canAuditExternal
-                  ? 'border-emerald-600/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                  : 'border-amber-600/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-              }`}
-            >
-              <Server className="h-3.5 w-3.5" />
-              <span>
-                {playwrightBridgeAvailable
-                  ? 'Local Chromium Ready'
-                  : remoteWorkerConfigured
-                    ? 'Remote Worker Connected'
-                    : 'Local Sandbox Mode (Remote Worker Offline)'}
-              </span>
+          <span
+            className={`inline-flex items-center gap-1.5 font-mono text-[11px] font-medium ${
+              canAuditExternal
+                ? 'text-emerald-800 dark:text-emerald-300'
+                : 'text-amber-800 dark:text-amber-300'
+            }`}
+          >
+            <Server className="h-3 w-3" />
+            <span>
+              {playwrightBridgeAvailable
+                ? 'Local Chromium Ready'
+                : remoteWorkerConfigured
+                  ? 'Remote Worker Connected'
+                  : 'Local Sandbox Mode (Remote Worker Offline)'}
             </span>
-          </div>
+          </span>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-2.5 sm:flex-row">
+        <div className="mt-5 max-w-3xl">
+          <h2 className="font-display text-xl font-semibold tracking-[-0.015em] text-forge-ink sm:text-2xl sm:leading-[1.2]">
+            Point {BRAND.name} at a live staging build to catch regressions and export a verified{' '}
+            <code className="font-mono text-[0.9em] text-forge-accent">.spec.ts</code>
+          </h2>
+          <p className="mt-2 max-w-[60ch] text-sm leading-relaxed text-forge-muted">
+            Every candidate defect is replayed across 2 isolated contexts, diagnosed with probable
+            root cause, and compiled into a self-healing Playwright regression test.
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-2.5 sm:flex-row">
           <label htmlFor="quick-target-url" className="sr-only">
             Target Staging URL
           </label>
@@ -189,63 +190,69 @@ export function OnboardingHero({
             value={urlInput}
             onChange={(e) => setUrlInput(e.target.value)}
             placeholder="https://staging.yourapp.com"
-            className="h-11 flex-1 rounded-lg border border-forge-border bg-forge-bg px-3.5 font-mono text-sm text-forge-ink placeholder:text-forge-muted outline-none transition-colors focus:border-forge-accent"
+            className="h-11 flex-1 rounded-[2px] border border-forge-border bg-forge-bg px-3.5 font-mono text-sm text-forge-ink placeholder:text-forge-muted outline-none transition-colors focus:border-forge-accent"
           />
           <button
             type="submit"
             disabled={isRunning}
-            className="btn-press inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-forge-accent px-5 text-xs font-semibold text-white shadow-sm hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
+            className="btn-press inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-[2px] bg-forge-accent px-6 text-sm font-semibold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Play className="h-3.5 w-3.5 fill-current" />
             <span>Audit Live URL</span>
-            <ArrowRight className="h-3.5 w-3.5" />
+            <ArrowRight className="h-4 w-4" />
           </button>
         </form>
 
         {urlError && (
-          <p role="alert" className="mt-2 text-xs text-rose-600 dark:text-rose-400">
+          <p role="alert" className="mt-2 text-xs text-rose-700 dark:text-rose-400">
             {urlError}
           </p>
         )}
 
         {!canAuditExternal && (
-          <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-200">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-y border-amber-700/35 py-2.5 text-xs text-amber-900 dark:text-amber-200">
             <div className="flex items-start gap-2">
               <Terminal className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>
                 Running as a static bundle without Chromium. Connect a self-hosted{' '}
                 <code className="font-mono">worker/server.mjs</code> endpoint or run{' '}
-                <code className="font-mono">npm run dev</code> to audit external HTTPS URLs — or run
-                any interactive bug sandbox below right now:
+                <code className="font-mono">npm run dev</code> to audit external HTTPS URLs, or test
+                one of the sandbox fixtures below:
               </span>
             </div>
             <button
               type="button"
               onClick={onOpenWorkerConfig}
-              className="btn-press shrink-0 rounded-md border border-amber-600/40 bg-amber-500/20 px-2.5 py-1 font-medium hover:bg-amber-500/30"
+              className="btn-press shrink-0 border-b border-amber-700/60 pb-0.5 font-mono text-[11px] font-semibold hover:border-forge-accent"
             >
               Connect Worker
             </button>
           </div>
         )}
+      </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-2.5 border-t border-forge-border/80 pt-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Flush 4-cell failing fixture bar (zero floating mini-cards) */}
+      <div className="border-t border-forge-border">
+        <p className="border-b border-forge-border bg-forge-bg px-6 py-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-forge-muted sm:px-7">
+          Or evaluate immediately against a local failing fixture
+        </p>
+        <div className="grid grid-cols-1 divide-y divide-forge-border sm:grid-cols-2 sm:divide-x lg:grid-cols-4 lg:divide-y-0">
           {visibleScenarios.map((scenario) => (
             <button
               key={scenario.id}
               type="button"
               disabled={isRunning}
               onClick={() => onRunScenarioProject(scenario.id)}
-              className="btn-press group flex items-center justify-between gap-2 rounded-lg border border-forge-border bg-forge-elevated/80 px-3.5 py-2.5 text-left hover:border-forge-accent/70 hover:bg-forge-elevated disabled:opacity-50"
+              className="group flex items-center justify-between gap-2 bg-forge-bg px-4 py-3 text-left hover:bg-forge-elevated disabled:opacity-50"
             >
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-forge-ink">
-                  <Play className="h-3 w-3 shrink-0 text-forge-accent transition-transform group-hover:translate-x-0.5" />
+                <div className="flex items-center gap-1.5 text-xs font-medium text-forge-ink">
+                  <Play className="h-2.5 w-2.5 shrink-0 text-forge-accent transition-transform group-hover:translate-x-0.5" />
                   <span className="truncate">{scenario.label}</span>
                 </div>
                 <p className="mt-0.5 font-mono text-[10px] text-forge-muted">{scenario.tag}</p>
               </div>
-              <ShieldCheck className="h-4 w-4 shrink-0 text-forge-muted/60 group-hover:text-forge-accent" />
+              <ArrowRight className="h-3 w-3 shrink-0 text-forge-muted group-hover:text-forge-accent" />
             </button>
           ))}
         </div>

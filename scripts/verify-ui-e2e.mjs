@@ -89,7 +89,7 @@ async function main() {
       .first()
       .click();
     await page
-      .getByText(/Zero-Flake 2\/2 Replay Verification Gate/i)
+      .getByText(/Deterministic 2\/2 Replay Verification Gate/i)
       .first()
       .waitFor({ timeout: 3_000 });
     await page
@@ -115,11 +115,11 @@ async function main() {
       .first()
       .click();
     await page
-      .getByText(/Sign in to QAForge/i)
+      .getByText(/Sign in to ShipGage/i)
       .first()
       .waitFor({ timeout: 3_000 });
     await page
-      .getByRole('link', { name: /Skip login — Launch Browser Sandbox/i })
+      .getByRole('link', { name: /Skip login: Launch Browser Sandbox/i })
       .first()
       .click();
     await page.getByLabel(/Target Staging URL/i).waitFor({ timeout: 3_000 });

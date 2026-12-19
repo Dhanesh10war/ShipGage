@@ -1,5 +1,6 @@
 import type { ActionStep, DetectedDefect, VerificationStatus } from '../types';
 import { materializeDefect, type CandidateDefect } from './defectDetector';
+import { determineReplayPolicy, type RouteFlakeInput } from './flakeMemory';
 
 export const DEFAULT_REQUIRED_REPLAY_PASSES = 2;
 
@@ -19,24 +20,33 @@ export interface ReplayGateResult {
   reproductionCount: number;
   requiredPasses: number;
   reproducedSuccessfully: boolean;
+  flakeScore?: number;
+  sampleSize?: number;
   defect: DetectedDefect;
 }
 
 /**
  * Replay Verification Gate (Zero False-Positive Engine):
  * Re-executes the exact action sequence in a fresh isolated context.
- * A defect is only promoted to VERIFIED_DEFECT if it reproduces across
- * `requiredPasses` consecutive runs (default: 2). Otherwise it is logged
- * as INTERMITTENT_WARNING so engineers are never spammed with flaky alerts.
+ * Consults `flakeMemory` when route statistics are provided: routes above the Wilson
+ * lower-bound threshold automatically escalate to 3/3 isolated confirmations instead of 2/2.
  */
 export async function verifyDefectWithReplayGate(params: {
   candidate: CandidateDefect;
   testRunId: string;
   defectId: string;
+  projectId?: string;
   replayExecutor: ReplayExecutor;
   requiredPasses?: number;
+  routeStats?: RouteFlakeInput | null;
 }): Promise<ReplayGateResult> {
-  const requiredPasses = Math.max(1, params.requiredPasses ?? DEFAULT_REQUIRED_REPLAY_PASSES);
+  const policy = params.routeStats
+    ? determineReplayPolicy({ routeStats: params.routeStats })
+    : null;
+  const requiredPasses = Math.max(
+    1,
+    params.requiredPasses ?? policy?.requiredPasses ?? DEFAULT_REQUIRED_REPLAY_PASSES
+  );
   let successfulReplays = 0;
 
   for (let attempt = 1; attempt <= requiredPasses; attempt++) {
@@ -50,9 +60,12 @@ export async function verifyDefectWithReplayGate(params: {
       const defect = materializeDefect(params.candidate, {
         id: params.defectId,
         testRunId: params.testRunId,
+        projectId: params.projectId,
         verificationStatus: 'INTERMITTENT_WARNING',
         reproductionCount: successfulReplays,
         reproducedSuccessfully: false,
+        flakeScore: policy?.flakeScore,
+        flakeSampleSize: policy?.sampleSize,
       });
 
       return {
@@ -60,6 +73,8 @@ export async function verifyDefectWithReplayGate(params: {
         reproductionCount: successfulReplays,
         requiredPasses,
         reproducedSuccessfully: false,
+        flakeScore: policy?.flakeScore,
+        sampleSize: policy?.sampleSize,
         defect,
       };
     }
@@ -70,9 +85,12 @@ export async function verifyDefectWithReplayGate(params: {
   const defect = materializeDefect(params.candidate, {
     id: params.defectId,
     testRunId: params.testRunId,
+    projectId: params.projectId,
     verificationStatus: 'VERIFIED_DEFECT',
     reproductionCount: successfulReplays,
     reproducedSuccessfully: true,
+    flakeScore: policy?.flakeScore,
+    flakeSampleSize: policy?.sampleSize,
   });
 
   return {
@@ -80,6 +98,8 @@ export async function verifyDefectWithReplayGate(params: {
     reproductionCount: successfulReplays,
     requiredPasses,
     reproducedSuccessfully: true,
+    flakeScore: policy?.flakeScore,
+    sampleSize: policy?.sampleSize,
     defect,
   };
 }

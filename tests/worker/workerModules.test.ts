@@ -1,7 +1,4 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { formatRunAsJunitXml } from '../../src/engine/junitFormatter';
 import { createLinearIssue } from '../../src/engine/linearClient';
@@ -97,16 +94,30 @@ describe('QAForge Production Worker Modules', () => {
     expect(notifySlack).toHaveBeenCalledTimes(1);
   });
 
-  it('serves /health, enforces bearer auth, and writes local artifacts on /audit', async () => {
-    const tmpArtifacts = fs.mkdtempSync(path.join(os.tmpdir(), 'qaforge-worker-test-'));
+  it('serves /health, /readyz, enforces bearer auth, and uploads artifacts to R2 on /audit', async () => {
     const server = await createWorkerServer({
-      artifactDir: tmpArtifacts,
-      env: { QAFORGE_WORKER_SECRET: 'worker-token-1' },
+      env: {
+        QAFORGE_WORKER_SECRET: 'worker-token-1',
+        R2_ACCOUNT_ID: 'acct-1',
+        R2_ACCESS_KEY_ID: 'key-1',
+        R2_SECRET_ACCESS_KEY: 'secret-1',
+        R2_BUCKET: 'qaforge-test',
+        R2_PUBLIC_URL: 'https://r2.qaforge.dev',
+      },
       engine: {
-        buildR2ConfigFromEnv: () => null,
-        uploadRunArtifactsToR2: async () => {
-          throw new Error('not expected');
-        },
+        buildR2ConfigFromEnv: () => ({
+          accountId: 'acct-1',
+          accessKeyId: 'key-1',
+          secretAccessKey: 'secret-1',
+          bucket: 'qaforge-test',
+          publicBaseUrl: 'https://r2.qaforge.dev',
+        }),
+        uploadRunArtifactsToR2: async ({ run }: { run: { id: string } }) => ({
+          run: {
+            ...run,
+            replayVideoUrl: `https://r2.qaforge.dev/runs/${run.id}/replay.webm`,
+          },
+        }),
         isValidGitHubRepoSlug: (r: string) => /.+\/.+/.test(r),
         runPlaywrightAudit: async (proj: { id: string; name: string; baseUrl: string }) => ({
           id: 'run-http-1',
@@ -148,46 +159,82 @@ describe('QAForge Production Worker Modules', () => {
       });
       expect(auditRes.status).toBe(200);
       const runPayload = (await auditRes.json()) as { replayVideoUrl?: string };
-      expect(runPayload.replayVideoUrl).toMatch(
-        new RegExp(`^http://127\\.0\\.0\\.1:${port}/artifacts/run-http-1/replay\\.webm$`)
-      );
-
-      const videoRes = await fetch(runPayload.replayVideoUrl!);
-      expect(videoRes.status).toBe(200);
-      expect(videoRes.headers.get('content-type')).toBe('video/webm');
+      expect(runPayload.replayVideoUrl).toBe('https://r2.qaforge.dev/runs/run-http-1/replay.webm');
     } finally {
       server.close();
-      fs.rmSync(tmpArtifacts, { recursive: true, force: true });
     }
   });
 
-  it('queues bounded async jobs, streams live logs, and enforces monthly quotas', async () => {
-    const events: Array<{ type: string; line?: string; run?: unknown }> = [];
+  it('delegates jobQueue shim calls cleanly to the durable Broker interface', async () => {
+    const enqueueMock = vi.fn(async () => ({ jobId: 'job-broker-1', deduped: false }));
+    const getJobMock = vi.fn(async (id: string) => ({
+      id,
+      orgId: 'org-1',
+      projectId: 'proj-1',
+      status: 'succeeded',
+      attempt: 0,
+      maxAttempts: 3,
+      leaseOwner: null,
+      leaseVersion: 1,
+      leaseExpiresAt: null,
+      cancelRequestedAt: null,
+      run: { id: 'run-q-1', status: 'PASSED', defectsCount: 0 },
+      error: null,
+      createdAt: new Date().toISOString(),
+      startedAt: new Date().toISOString(),
+      completedAt: new Date().toISOString(),
+    }));
     const queue = createWorkerJobQueue({
-      maxConcurrent: 1,
-      maxRetainedJobs: 20,
-      monthlyRunLimit: 1,
-      executeJobFn: async ({ onLog }) => {
-        onLog('Scanning page...');
-        return { id: 'run-q-1', status: 'PASSED', defectsCount: 0 };
+      broker: {
+        enqueue: enqueueMock,
+        claim: async () => null,
+        heartbeat: async () => ({ ok: true, cancelRequested: false }),
+        complete: async () => true,
+        fail: async () => true,
+        markCancelled: async () => true,
+        releaseLeaseOnShutdown: async () => true,
+        requestCancel: async () => ({ found: true, cancelRequested: true }),
+        appendEvent: async () => 1,
+        getJob: getJobMock,
+        listEventsAfter: async () => [],
+        subscribeEvents: async (_jobId, listener) => {
+          listener({
+            jobId: 'job-broker-1',
+            seq: 1,
+            ts: new Date().toISOString(),
+            level: 'info',
+            type: 'result',
+            data: { run: { id: 'run-q-1' } },
+          });
+          return async () => {};
+        },
+        waitForWork: async () => {},
+        recordArtifact: async () => {},
+        getQueueDepth: async () => 2,
+        reapExpiredLeases: async () => ({ reclaimed: 0, deadLettered: 0 }),
+        close: async () => {},
       },
     });
 
-    const first = queue.enqueue({ project: { name: 'App' } });
+    const first = await queue.enqueue({
+      orgId: 'org-1',
+      project: { id: 'proj-1', name: 'App' },
+      idempotencyKey: 'repo:sha:preview',
+    });
     expect(first.accepted).toBe(true);
-    if (!first.accepted) return;
+    expect(first.jobId).toBe('job-broker-1');
+    expect(enqueueMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orgId: 'org-1',
+        projectId: 'proj-1',
+        idempotencyKey: 'repo:sha:preview',
+      })
+    );
 
-    queue.subscribe(first.jobId, (evt) => events.push(evt));
-    await new Promise((r) => setTimeout(r, 25));
-
-    const job = queue.getJob(first.jobId);
-    expect(job?.status).toBe('COMPLETED');
-    expect(job?.logs).toContain('Scanning page...');
-    expect(events.some((e) => e.type === 'result')).toBe(true);
-
-    const quotaExceeded = queue.enqueue({ project: { name: 'App 2' } });
-    expect(quotaExceeded.accepted).toBe(false);
-    expect(queue.getStats().totalRunsMetered).toBe(1);
+    const job = await queue.getJob('job-broker-1');
+    expect(job?.status).toBe('succeeded');
+    const stats = await queue.getStats();
+    expect(stats.queuedCount).toBe(2);
   });
 
   it('formats PR markdown verdicts and posts comments via GitHub REST API', async () => {

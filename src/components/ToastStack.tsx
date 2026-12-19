@@ -19,7 +19,7 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
     <div
       aria-live="polite"
       aria-label="Notifications"
-      className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0"
+      className="pointer-events-none fixed bottom-4 left-4 z-50 flex w-full max-w-xs flex-col gap-2 lg:bottom-16 lg:w-[200px]"
     >
       {toasts.map((toast) => {
         const Icon =
@@ -41,7 +41,7 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
           <div
             key={toast.id}
             role="status"
-            className={`modal-panel-enter panel-surface pointer-events-auto flex items-start gap-2.5 border p-3 shadow-lg ${toneBorder}`}
+            className={`modal-panel-enter panel-surface pointer-events-auto flex items-start gap-2.5 border p-3 ${toneBorder}`}
           >
             <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${iconColor}`} />
             <div className="min-w-0 flex-1">

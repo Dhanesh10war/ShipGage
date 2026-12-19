@@ -26,7 +26,7 @@ export const MOCK_TARGETS: MockTargetSpec[] = [
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>AcmeSaaS — Workspace Portal</title>
+  <title>Workspace Portal: Staging</title>
   <style>
     body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 24px; }
     .card { max-width: 440px; margin: 0 auto; background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; }
@@ -49,7 +49,7 @@ export const MOCK_TARGETS: MockTargetSpec[] = [
       <label for="work-email">Work Email</label>
       <input id="work-email" name="email" type="email" placeholder="you@company.com" />
       <label for="org-name">Workspace Name</label>
-      <input id="org-name" name="workspace" type="text" placeholder="Acme Corp" />
+      <input id="org-name" name="workspace" type="text" placeholder="Platform Corp" />
       <button type="submit" id="save-workspace-btn">Save Workspace</button>
     </form>
     <div id="result-banner"></div>
@@ -63,7 +63,7 @@ export const MOCK_TARGETS: MockTargetSpec[] = [
         e.preventDefault();
         var email = document.getElementById('work-email').value || 'member@example.com';
         banner.className = 'status';
-        banner.textContent = 'Workspace saved for ' + email + ' — All checks healthy.';
+        banner.textContent = 'Workspace saved for ' + email + '. All checks healthy.';
       });
       navSettings.addEventListener('click', function (e) {
         e.preventDefault();
@@ -87,13 +87,13 @@ export const MOCK_TARGETS: MockTargetSpec[] = [
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Analytics Studio — Export</title>
+  <title>Analytics Studio: Export</title>
   <style>
     body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 24px; }
-    .card { max-width: 440px; margin: 0 auto; background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; }
+    .card { max-width: 440px; margin: 0 auto; background: #1e293b; border: 1px solid #334155; border-radius: 4px; padding: 20px; }
     label { display: block; font-size: 13px; color: #cbd5e1; margin-top: 12px; }
-    input { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 9px 11px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; }
-    button { margin-top: 16px; padding: 10px 16px; border-radius: 8px; border: none; background: #8b5cf6; color: #ffffff; font-weight: 600; cursor: pointer; }
+    input { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 9px 11px; border-radius: 4px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; }
+    button { margin-top: 16px; padding: 10px 16px; border-radius: 4px; border: none; background: #0f4c81; color: #f8fafc; font-weight: 600; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -127,13 +127,13 @@ export const MOCK_TARGETS: MockTargetSpec[] = [
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>CloudPay — Checkout</title>
+  <title>Checkout Fixture</title>
   <style>
     body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 24px; }
-    .card { max-width: 440px; margin: 0 auto; background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; }
+    .card { max-width: 440px; margin: 0 auto; background: #1e293b; border: 1px solid #334155; border-radius: 4px; padding: 20px; }
     label { display: block; font-size: 13px; color: #cbd5e1; margin-top: 12px; }
-    input { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 9px 11px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; }
-    button { margin-top: 16px; padding: 10px 16px; border-radius: 8px; border: none; background: #3b82f6; color: #ffffff; font-weight: 600; cursor: pointer; }
+    input { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 9px 11px; border-radius: 4px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; }
+    button { margin-top: 16px; padding: 10px 16px; border-radius: 4px; border: none; background: #0f4c81; color: #f8fafc; font-weight: 600; cursor: pointer; }
     .err { margin-top: 12px; color: #fda4af; font-size: 13px; }
   </style>
 </head>
@@ -186,7 +186,7 @@ export const MOCK_TARGETS: MockTargetSpec[] = [
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Storefront — Product Review</title>
+  <title>Storefront: Product Review</title>
   <style>
     body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 24px; }
     .card { max-width: 440px; margin: 0 auto; background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; }
@@ -224,7 +224,7 @@ export const MOCK_TARGETS: MockTargetSpec[] = [
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Pricing — Mobile Layout</title>
+  <title>Pricing: Mobile Layout</title>
   <style>
     body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 16px; }
     .pricing-box { position: relative; width: 320px; height: 140px; background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 16px; }

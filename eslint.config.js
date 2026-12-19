@@ -29,5 +29,34 @@ export default tseslint.config(
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
       ],
     },
+  },
+  {
+    files: ['worker/**/*.mjs'],
+    ignores: ['worker/executor/scratch.mjs'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'fs',
+              message: 'Only worker/executor/scratch.mjs may touch local disk.',
+            },
+            {
+              name: 'node:fs',
+              message: 'Only worker/executor/scratch.mjs may touch local disk.',
+            },
+            {
+              name: 'fs/promises',
+              message: 'Only worker/executor/scratch.mjs may touch local disk.',
+            },
+            {
+              name: 'node:fs/promises',
+              message: 'Only worker/executor/scratch.mjs may touch local disk.',
+            },
+          ],
+        },
+      ],
+    },
   }
 );

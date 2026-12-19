@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   collectDomA11ySnapshot,
+  detectActiveSpinnerInDocument,
   INTERACTIVE_SELECTOR,
   isDestructiveActionLabel,
   isUrlWithinDomainBounds,
@@ -132,5 +133,28 @@ describe('Semantic A11y Parser, Form Filler & PageGraph (Day 3)', () => {
     const nodes = parseA11yTree(document);
     expect(nodes.find((n) => n.id === 'nav-help')?.inGlobalNav).toBe(true);
     expect(nodes.find((n) => n.id === 'main-submit')?.inGlobalNav).toBe(false);
+  });
+
+  it('pierces open shadow DOM roots to inspect buttons and infinite spinners', () => {
+    document.body.innerHTML = '<div id="shadow-host"></div>';
+    const host = document.getElementById('shadow-host')!;
+    const sr = host.attachShadow({ mode: 'open' });
+    sr.innerHTML = `
+      <button id="shadow-pay" type="button">Shadow Pay</button>
+      <div role="progressbar" aria-busy="true">Loading...</div>
+    `;
+
+    const snap = collectDomA11ySnapshot({
+      selector: INTERACTIVE_SELECTOR,
+      requireVisibleBounds: false,
+      rootDocument: document,
+    });
+    expect(snap.hasActiveSpinner).toBe(true);
+    expect(detectActiveSpinnerInDocument(document)).toBe(true);
+
+    const nodes = normalizeRawA11yItems(snap.items);
+    const btn = nodes.find((n) => n.name === 'Shadow Pay');
+    expect(btn).toBeDefined();
+    expect(btn?.inShadowDom).toBe(true);
   });
 });

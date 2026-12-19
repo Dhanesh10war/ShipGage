@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { ArrowRight, Check, ChevronDown, Minus, ShieldCheck } from 'lucide-react';
+import { ArrowRight, ChevronDown } from 'lucide-react';
 import { AppLink } from '../components/AppLink';
 import { MarketingLayout } from '../components/marketing/MarketingLayout';
+import { BRAND } from '../config/brand';
 
 interface PricingPageProps {
   theme: 'dark' | 'light';
@@ -10,7 +11,7 @@ interface PricingPageProps {
 
 const FAQS = [
   {
-    q: 'How does QAForge eliminate flaky test alerts?',
+    q: `How does ${BRAND.name} eliminate flaky test alerts?`,
     a: 'Every candidate defect discovered during exploration is replayed across two fresh, isolated browser contexts. Only issues reproduced 2/2 times become blocking VERIFIED_DEFECT alerts and synthesized specs.',
   },
   {
@@ -18,21 +19,25 @@ const FAQS = [
     a: 'Playwright storageState JSON and TOTP secrets are encrypted with AES-GCM-256 (client passphrase vault or envelope KMS key wrapping) and never stored in plaintext localStorage or Postgres columns.',
   },
   {
-    q: 'Can we run QAForge against internal VPC staging URLs?',
-    a: 'Yes. Growth and Enterprise teams can deploy the stateless worker via Docker, Fly.io, or Kubernetes, or run npx qaforge-agent directly inside private CI runners with JUnit XML output.',
+    q: `Can we run ${BRAND.name} against internal VPC staging URLs?`,
+    a: `Yes. Growth and Enterprise teams can deploy the stateless worker via Docker, Fly.io, or Kubernetes, or run npx ${BRAND.cliBin} directly inside private CI runners with JUnit XML output.`,
   },
   {
-    q: 'Do synthesized Playwright tests lock us into QAForge?',
+    q: `Do synthesized Playwright tests lock us into ${BRAND.name}?`,
     a: 'No. Every generated .spec.ts uses standard @playwright/test imports and semantic ARIA locators with zero proprietary runtime dependencies.',
   },
   {
-    q: 'Why is Growth currently Invite Preview?',
-    a: 'We are onboarding founding engineering teams with hands-on pilot support before opening self-serve Stripe billing. You can still test the full engine immediately on Starter ($0/mo).',
+    q: 'How are Compute Units (CUs) metered on each plan?',
+    a: 'A fast single-viewport check up to 5 pages without video uses 1 CU. Each additional block of 5 crawled pages, extra responsive viewport, or WebM session recording adds 1 CU. Idempotent retries and rejected requests never double-charge.',
+  },
+  {
+    q: 'Why is Growth currently Early Access?',
+    a: 'We are onboarding founding engineering teams with direct pilot support before opening self-serve billing. You can test the full engine immediately on Starter ($0/mo).',
   },
 ] as const;
 
 const COMPARISON_ROWS = [
-  { label: 'Monthly Audit Runs', starter: '150', growth: '2,000', enterprise: '25,000+' },
+  { label: 'Monthly Compute Units (CUs)', starter: '150', growth: '2,000', enterprise: '25,000+' },
   { label: 'Concurrent Chromium Runners', starter: '1', growth: '4', enterprise: '16+' },
   {
     label: '2/2 Replay Gate & Root-Cause Forensics',
@@ -61,9 +66,13 @@ function CellValue({ val }: { val: string | boolean }) {
     return <span className="tabular-metrics font-mono text-xs text-forge-ink">{val}</span>;
   }
   return val ? (
-    <Check className="mx-auto h-4 w-4 text-emerald-500" aria-label="Included" />
+    <span className="font-mono text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+      Included
+    </span>
   ) : (
-    <Minus className="mx-auto h-4 w-4 text-forge-muted/50" aria-label="Not included" />
+    <span className="font-mono text-[11px] text-forge-muted" aria-label="Not included">
+      --
+    </span>
   );
 }
 
@@ -76,30 +85,32 @@ export function PricingPage({ theme, onToggleTheme }: PricingPageProps) {
 
   return (
     <MarketingLayout currentPath="/pricing" theme={theme} onToggleTheme={onToggleTheme}>
-      <section className="px-4 py-14 sm:px-6">
+      <section className="px-4 py-14 sm:px-6 lg:py-16">
         <div className="mx-auto max-w-6xl">
-          <div className="mx-auto max-w-2xl text-center">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-forge-border bg-forge-surface px-3 py-1 text-[11px] font-medium text-forge-muted">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-              <span>Predictable Monthly Runs · Zero Per-Seat Traps</span>
+          <div className="flex flex-col justify-between gap-6 border-b border-forge-border pb-8 md:flex-row md:items-end">
+            <div className="max-w-2xl">
+              <div className="ledger-kicker border-b border-forge-border pb-2.5">
+                <span className="h-2 w-2 bg-forge-passed" aria-hidden="true" />
+                <span>Usage-Based Runners · Zero Per-Seat Pricing</span>
+              </div>
+              <h1 className="mt-5 font-display text-4xl font-semibold tracking-[-0.025em] text-forge-ink sm:text-5xl">
+                Simple pricing built for shipping teams
+              </h1>
+              <p className="mt-3 text-sm leading-relaxed text-forge-muted sm:text-base">
+                Run browser audits in the free sandbox, then add concurrent Chromium capacity or a
+                private VPC deployment as CI volume grows.
+              </p>
             </div>
-            <h1 className="mt-4 text-3xl font-bold tracking-tight text-forge-ink sm:text-4xl">
-              Simple pricing built for shipping teams
-            </h1>
-            <p className="mt-2 text-sm text-forge-muted">
-              Start free in the interactive workbench, or scale autonomous Chromium PR gates across
-              your CI pipelines.
-            </p>
 
-            {/* Billing Interval Toggle */}
-            <div className="mt-6 inline-flex items-center rounded-lg border border-forge-border bg-forge-surface p-1 text-xs">
+            {/* Clean Underlined Billing Interval Tabs (Zero Pill Toggle) */}
+            <div className="flex w-fit items-center gap-6 border-b border-forge-border text-xs">
               <button
                 type="button"
                 onClick={() => setAnnual(false)}
-                className={`btn-press rounded-md px-3.5 py-1.5 font-medium ${
+                className={`-mb-px border-b-2 pb-2.5 font-medium transition-colors ${
                   !annual
-                    ? 'bg-forge-accent text-white shadow-sm'
-                    : 'text-forge-muted hover:text-forge-ink'
+                    ? 'border-forge-accent text-forge-ink'
+                    : 'border-transparent text-forge-muted hover:text-forge-ink'
                 }`}
               >
                 Monthly
@@ -107,167 +118,191 @@ export function PricingPage({ theme, onToggleTheme }: PricingPageProps) {
               <button
                 type="button"
                 onClick={() => setAnnual(true)}
-                className={`btn-press inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 font-medium ${
+                className={`-mb-px inline-flex items-baseline gap-2 border-b-2 pb-2.5 font-medium transition-colors ${
                   annual
-                    ? 'bg-forge-accent text-white shadow-sm'
-                    : 'text-forge-muted hover:text-forge-ink'
+                    ? 'border-forge-accent text-forge-ink'
+                    : 'border-transparent text-forge-muted hover:text-forge-ink'
                 }`}
               >
                 <span>Annual</span>
-                <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
+                <span className="font-mono text-[10px] font-semibold text-emerald-800 dark:text-emerald-300">
                   -20%
                 </span>
               </button>
             </div>
           </div>
 
-          {/* 3 Pricing Cards */}
-          <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-3">
-            {/* Starter */}
-            <div className="panel-surface flex flex-col justify-between p-6">
-              <div>
-                <h2 className="text-base font-semibold text-forge-ink">Starter</h2>
-                <p className="mt-1 text-xs text-forge-muted">
-                  Verify staging builds manually and export clean Playwright specs.
+          {/* Unified Architectural Rate Sheet (Aligned Left/Right Padding & Dividers) */}
+          <div className="mt-10 grid grid-cols-1 divide-y divide-forge-border border-y border-forge-border lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+            {/* Managed Cloud (Starter -> Growth metered capacity) */}
+            <div className="flex flex-col lg:col-span-7">
+              <div className="border-b border-forge-border px-4 py-5 lg:px-6">
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-forge-accent">
+                  Deployment Option A · Managed Cloud Workbench
                 </p>
-                <div className="mt-5 flex items-baseline gap-1">
-                  <span className="tabular-metrics text-3xl font-bold text-forge-ink">$0</span>
-                  <span className="text-xs text-forge-muted">/ month</span>
-                </div>
-                <ul className="mt-6 space-y-2.5 text-xs text-forge-ink">
-                  <li className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-emerald-500" />
-                    <span>150 audits/month · 1 concurrent runner</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-emerald-500" />
-                    <span>5-vector bug detection &amp; 2/2 Replay Gate</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-emerald-500" />
-                    <span>Root-Cause Forensics &amp; editable .spec.ts</span>
-                  </li>
-                </ul>
+                <h2 className="mt-1 font-display text-2xl font-semibold text-forge-ink">
+                  Hosted Verification Runners
+                </h2>
               </div>
-              <AppLink
-                to="/dashboard"
-                className="btn-press mt-7 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-forge-border bg-forge-elevated text-xs font-semibold text-forge-ink hover:border-forge-accent"
-              >
-                <span>Start Free</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </AppLink>
+
+              <div className="flex flex-1 flex-col divide-y divide-forge-border">
+                <div className="flex flex-col justify-between gap-4 px-4 py-6 sm:flex-row sm:items-center lg:px-6">
+                  <div className="max-w-md">
+                    <div className="flex items-baseline gap-2.5">
+                      <h3 className="text-sm font-semibold text-forge-ink">Starter Sandbox</h3>
+                      <span className="font-mono text-[11px] uppercase tracking-wider text-forge-muted">
+                        Included
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-forge-muted">
+                      150 CUs/mo · 1 concurrent runner · 2/2 Replay Gate &amp; .spec.ts export
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center justify-between gap-4 sm:min-w-[228px] sm:justify-end">
+                    <div className="text-left sm:text-right">
+                      <span className="tabular-metrics font-mono text-2xl font-bold text-forge-ink">
+                        $0
+                      </span>
+                      <span className="block font-mono text-[10px] text-forge-muted">forever</span>
+                    </div>
+                    <AppLink
+                      to="/dashboard"
+                      className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[2px] border border-forge-border bg-transparent px-3.5 text-xs font-medium text-forge-ink hover:border-forge-accent hover:bg-forge-surface"
+                    >
+                      <span>Start Free</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </AppLink>
+                  </div>
+                </div>
+
+                <div className="flex flex-1 flex-col justify-between gap-4 bg-forge-surface px-4 py-6 sm:flex-row sm:items-center lg:px-6">
+                  <div className="max-w-md">
+                    <div className="flex items-baseline gap-2.5">
+                      <h3 className="text-base font-semibold text-forge-ink">Growth CI Pool</h3>
+                      <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-forge-accent">
+                        PR Gates + Artifacts
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-forge-muted">
+                      2,000 CUs/mo · 4 concurrent runners · WebM, trace.zip, Pixel Heatmaps,
+                      GitHub/Linear/Slack, AES-GCM TOTP vault
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center justify-between gap-4 sm:min-w-[228px] sm:justify-end">
+                    <div className="text-left sm:text-right">
+                      <span className="tabular-metrics font-mono text-3xl font-bold tracking-tight text-forge-ink">
+                        ${growthMonthlyPrice}
+                      </span>
+                      <span className="block font-mono text-[10px] text-forge-muted">
+                        /mo {annual ? 'billed annually' : 'monthly'}
+                      </span>
+                    </div>
+                    <AppLink
+                      to={stripeEnabled ? '/settings/billing' : '/demo'}
+                      className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[2px] bg-forge-accent px-4 text-xs font-semibold text-white hover:brightness-110"
+                    >
+                      <span>{stripeEnabled ? 'Upgrade' : 'Request Access'}</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </AppLink>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            {/* Growth */}
-            <div className="panel-surface relative flex flex-col justify-between border-forge-accent/60 p-6">
-              <div>
-                <div className="flex items-center justify-between">
-                  <h2 className="text-base font-semibold text-forge-ink">Growth</h2>
-                  <span className="rounded border border-sky-500/35 bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-700 dark:text-sky-300">
-                    Most Popular
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-forge-muted">
-                  Automated PR check runs, visual heatmaps, and CI/CD telemetry for product teams.
+            {/* Dedicated VPC / Self-Hosted Option */}
+            <div className="flex flex-col lg:col-span-5">
+              <div className="border-b border-forge-border px-4 py-5 lg:px-6">
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-forge-accent">
+                  Deployment Option B · Dedicated VPC
                 </p>
-                <div className="mt-5 flex items-baseline gap-1">
-                  <span className="tabular-metrics text-3xl font-bold text-forge-ink">
-                    ${growthMonthlyPrice}
-                  </span>
-                  <span className="text-xs text-forge-muted">
-                    / month {annual ? '(billed annually)' : ''}
-                  </span>
-                </div>
-                <ul className="mt-6 space-y-2.5 text-xs text-forge-ink">
-                  <li className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-emerald-500" />
-                    <span>2,000 audits/month · 4 concurrent runners</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-emerald-500" />
-                    <span>WebM replay, trace.zip &amp; Pixelmatch heatmaps</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-emerald-500" />
-                    <span>GitHub PR Gates, Linear GraphQL &amp; Slack webhooks</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-emerald-500" />
-                    <span>Encrypted TOTP 2FA &amp; storageState injection</span>
-                  </li>
-                </ul>
+                <h2 className="mt-1 font-display text-2xl font-semibold text-forge-ink">
+                  Enterprise &amp; Private-VPC Runner
+                </h2>
               </div>
-              <AppLink
-                to={stripeEnabled ? '/settings/billing' : '/demo'}
-                className="btn-press mt-7 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-forge-accent text-xs font-semibold text-white shadow-sm hover:brightness-110"
-              >
-                <span>{stripeEnabled ? 'Upgrade to Growth' : 'Request Early Access'}</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </AppLink>
-            </div>
 
-            {/* Enterprise */}
-            <div className="panel-surface flex flex-col justify-between p-6">
-              <div>
-                <h2 className="text-base font-semibold text-forge-ink">Enterprise</h2>
-                <p className="mt-1 text-xs text-forge-muted">
-                  Dedicated Kubernetes runners, private-VPC CLI execution, and SLA guarantees.
+              <div className="flex-1 px-4 py-6 lg:px-6">
+                <p className="text-xs leading-relaxed text-forge-muted">
+                  Run stateless control and Playwright executor replicas behind your firewall with
+                  Redis Streams, Kubernetes HPA, NGINX rate guards, and JUnit XML reporting.
                 </p>
-                <div className="mt-5 flex items-baseline gap-1">
-                  <span className="tabular-metrics text-3xl font-bold text-forge-ink">Custom</span>
-                  <span className="text-xs text-forge-muted">/ from $999/mo</span>
-                </div>
-                <ul className="mt-6 space-y-2.5 text-xs text-forge-ink">
-                  <li className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-emerald-500" />
-                    <span>25,000+ audits/month · 16+ concurrent runners</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-emerald-500" />
-                    <span>Private-VPC npx qaforge-agent &amp; JUnit XML</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-emerald-500" />
-                    <span>K8s Helm/HPA, NGINX gateway &amp; Redis quotas</span>
-                  </li>
-                </ul>
+
+                <dl className="mt-5 divide-y divide-forge-border border-y border-forge-border text-xs">
+                  <div className="flex justify-between py-2.5">
+                    <dt className="text-forge-muted">Monthly Capacity</dt>
+                    <dd className="tabular-metrics font-mono text-forge-ink">25,000+ CUs/mo</dd>
+                  </div>
+                  <div className="flex justify-between py-2.5">
+                    <dt className="text-forge-muted">Concurrency</dt>
+                    <dd className="tabular-metrics font-mono text-forge-ink">16+ Chromium pods</dd>
+                  </div>
+                  <div className="flex justify-between py-2.5">
+                    <dt className="text-forge-muted">CLI &amp; Deployment</dt>
+                    <dd className="font-mono text-forge-ink">npx qaforge-agent · K8s</dd>
+                  </div>
+                </dl>
               </div>
-              <AppLink
-                to="/demo"
-                className="btn-press mt-7 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-forge-border bg-forge-elevated text-xs font-semibold text-forge-ink hover:border-forge-accent"
-              >
-                <span>Book a Demo</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </AppLink>
+
+              <div className="flex items-center justify-between gap-4 border-t border-forge-border px-4 py-5 lg:px-6">
+                <div>
+                  <span className="tabular-metrics font-mono text-2xl font-bold text-forge-ink">
+                    Custom
+                  </span>
+                  <span className="block font-mono text-[10px] text-forge-muted">from $999/mo</span>
+                </div>
+                <AppLink
+                  to="/demo"
+                  className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[2px] border border-forge-border bg-transparent px-4 text-xs font-semibold text-forge-ink hover:border-forge-accent hover:bg-forge-surface"
+                >
+                  <span>Book a Demo</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </AppLink>
+              </div>
             </div>
           </div>
 
-          {/* Feature Comparison Table */}
-          <div className="panel-surface mt-14 overflow-hidden">
-            <div className="border-b border-forge-border px-5 py-4">
-              <h2 className="text-sm font-semibold text-forge-ink">Plan Comparison</h2>
-            </div>
-            <div className="overflow-x-auto">
+          {/* Transparent Billing & Cancellation Disclosure */}
+          <div className="border-b border-forge-border py-4 text-xs text-forge-muted">
+            <strong className="text-forge-ink">Billing &amp; Cancellation Terms:</strong> Growth (
+            {annual ? '$159/mo billed annually at $1,908/yr' : '$199/mo billed monthly'}) and
+            Enterprise plans renew automatically until canceled. Applicable sales tax/VAT is
+            calculated at Stripe Checkout before charge. Cancel anytime in Stripe Customer Portal
+            (access continues through the end of the billing cycle). See{' '}
+            <AppLink to="/refunds" className="text-forge-accent underline">
+              Refund &amp; Cancellation Policy
+            </AppLink>{' '}
+            and{' '}
+            <AppLink to="/terms" className="text-forge-accent underline">
+              Terms of Service
+            </AppLink>
+            .
+          </div>
+
+          {/* Open Architectural Capability Matrix */}
+          <div className="mt-14">
+            <h2 className="font-display text-2xl font-semibold tracking-tight text-forge-ink">
+              Technical Capability Matrix
+            </h2>
+            <div className="mt-4 overflow-x-auto border-y border-forge-border">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-forge-border bg-forge-bg/70 text-[11px] uppercase tracking-wider text-forge-muted">
+                <thead className="border-b border-forge-border font-mono text-[11px] uppercase tracking-[0.12em] text-forge-muted">
                   <tr>
-                    <th className="px-5 py-3">Capability</th>
+                    <th className="py-3 pr-4">Capability</th>
                     <th className="px-4 py-3 text-center">Starter</th>
                     <th className="px-4 py-3 text-center">Growth</th>
-                    <th className="px-5 py-3 text-center">Enterprise</th>
+                    <th className="py-3 pl-4 text-center">Enterprise</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-forge-border/60">
+                <tbody className="divide-y divide-forge-border">
                   {COMPARISON_ROWS.map((row) => (
                     <tr key={row.label}>
-                      <td className="px-5 py-3 font-medium text-forge-ink">{row.label}</td>
-                      <td className="px-4 py-3 text-center">
+                      <td className="py-3.5 pr-4 font-medium text-forge-ink">{row.label}</td>
+                      <td className="px-4 py-3.5 text-center">
                         <CellValue val={row.starter} />
                       </td>
-                      <td className="px-4 py-3 text-center">
+                      <td className="px-4 py-3.5 text-center">
                         <CellValue val={row.growth} />
                       </td>
-                      <td className="px-5 py-3 text-center">
+                      <td className="py-3.5 pl-4 text-center">
                         <CellValue val={row.enterprise} />
                       </td>
                     </tr>
@@ -277,21 +312,26 @@ export function PricingPage({ theme, onToggleTheme }: PricingPageProps) {
             </div>
           </div>
 
-          {/* FAQ Accordion */}
-          <div className="mx-auto mt-14 max-w-3xl">
-            <h2 className="text-center text-xl font-bold tracking-tight text-forge-ink">
-              Frequently Asked Questions
-            </h2>
-            <div className="mt-6 space-y-2.5">
+          {/* Asymmetric 4/8 Editorial FAQ Split (Zero Enclosed Accordion Box) */}
+          <div className="mt-16 grid grid-cols-1 gap-8 lg:grid-cols-12">
+            <div className="lg:col-span-4">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-forge-accent">
+                Billing &amp; Isolation FAQ
+              </p>
+              <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight text-forge-ink">
+                Frequently Asked Questions
+              </h2>
+            </div>
+            <div className="divide-y divide-forge-border border-y border-forge-border lg:col-span-8">
               {FAQS.map((item, idx) => {
                 const isOpen = openFaqIdx === idx;
                 return (
-                  <div key={item.q} className="panel-surface overflow-hidden">
+                  <div key={item.q}>
                     <button
                       type="button"
                       aria-expanded={isOpen}
                       onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
-                      className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left text-xs font-semibold text-forge-ink sm:text-sm"
+                      className="flex w-full items-center justify-between gap-3 py-4 text-left text-xs font-semibold text-forge-ink sm:text-sm"
                     >
                       <span>{item.q}</span>
                       <ChevronDown
@@ -301,9 +341,7 @@ export function PricingPage({ theme, onToggleTheme }: PricingPageProps) {
                       />
                     </button>
                     {isOpen && (
-                      <div className="border-t border-forge-border/70 px-5 py-3 text-xs leading-relaxed text-forge-muted">
-                        {item.a}
-                      </div>
+                      <div className="pb-4 text-xs leading-relaxed text-forge-muted">{item.a}</div>
                     )}
                   </div>
                 );

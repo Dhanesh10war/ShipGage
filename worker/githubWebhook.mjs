@@ -9,7 +9,7 @@ import crypto from 'node:crypto';
  */
 export function verifyGitHubWebhookSignature(rawBody, signatureHeader, webhookSecret) {
   if (!webhookSecret || !webhookSecret.trim()) {
-    return true;
+    return false;
   }
   const header = Array.isArray(signatureHeader) ? signatureHeader[0] : signatureHeader;
   if (!header || !header.startsWith('sha256=')) {
@@ -60,6 +60,7 @@ export function extractPullRequestAuditTarget(eventName, payload) {
       triggerType: /** @type {const} */ ('CI_PULL_REQUEST'),
       repoFullName,
       prNumber: typeof pr?.number === 'number' ? pr.number : undefined,
+      prHeadBranch: typeof pr?.head?.ref === 'string' ? pr.head.ref : undefined,
       headSha: typeof pr?.head?.sha === 'string' ? pr.head.sha : undefined,
       project: {
         id: `gh-pr-${pr?.number ?? Date.now()}`,
@@ -116,7 +117,12 @@ export function formatPullRequestCommentMarkdown({ run, targetUrl }) {
   const verified = (run?.defects || []).filter(
     (/** @type {any} */ d) => d.verificationStatus === 'VERIFIED_DEFECT'
   );
-  const verdictIcon = run?.status === 'PASSED' ? 'PASS' : 'FAIL';
+  const verdictIcon =
+    run?.status === 'PASSED'
+      ? 'PASS'
+      : run?.status === 'COVERAGE_INCOMPLETE'
+        ? 'INCOMPLETE COVERAGE'
+        : 'FAIL';
   const lines = [
     QAFORGE_PR_COMMENT_MARKER,
     `### QAForge Verification Report — **${verdictIcon}**`,
@@ -141,6 +147,29 @@ export function formatPullRequestCommentMarkdown({ run, targetUrl }) {
           `  - *Root Cause (${def.rootCause.confidenceScore}%):* ${def.rootCause.category} — *Fix:* ${def.rootCause.suggestedFix}`
         );
       }
+      if (def.fixProposal?.diff) {
+        const reverifyText =
+          def.fixProposal.reverifyStatus === 'passed'
+            ? 'Verified fix'
+            : def.fixProposal.reverifyStatus === 'skipped'
+              ? 'Re-verify skipped (timeout)'
+              : 'Pending preview re-verify';
+        const prLinkText = def.fixProposal.prUrl
+          ? `[Open Fix PR](${def.fixProposal.prUrl})`
+          : def.fixProposal.missingPermissionsReason
+            ? `Missing permissions (${def.fixProposal.missingPermissionsReason})`
+            : 'Ready to Open Fix PR';
+        lines.push(
+          `  - *Patch Proposal (${def.fixProposal.strategy}, ${def.fixProposal.linesChanged} lines, ${reverifyText}):* ${prLinkText}`
+        );
+      }
+    }
+  }
+
+  if (Array.isArray(run?.coverageGaps) && run.coverageGaps.length > 0) {
+    lines.push('', '#### Coverage Gaps (Blind Spots)');
+    for (const gap of run.coverageGaps.slice(0, 5)) {
+      lines.push(`- \`${gap.type}\`: ${gap.reason}`);
     }
   }
 
@@ -249,9 +278,16 @@ export async function publishGitHubCheckRun({
     return { published: false, reason: 'Missing repo, headSha, or GITHUB_TOKEN' };
   }
   const verifiedCount = (run?.defects || []).filter(
-    (/** @type {any} */ d) => d.verificationStatus === 'VERIFIED_DEFECT'
+    (/** @type {any} */ d) => d.verificationStatus === 'VERIFIED_DEFECT' && !d.suppressedByPolicy
   ).length;
-  const conclusion = verifiedCount > 0 || run?.status === 'FAILED' ? 'failure' : 'success';
+  const isCoverageIncomplete = verifiedCount === 0 && run?.status === 'COVERAGE_INCOMPLETE';
+  const conclusion =
+    verifiedCount > 0 || run?.status === 'FAILED'
+      ? 'failure'
+      : isCoverageIncomplete
+        ? 'neutral'
+        : 'success';
+  const gapCount = Array.isArray(run?.coverageGaps) ? run.coverageGaps.length : 0;
   const res = await fetchFn(`https://api.github.com/repos/${repo}/check-runs`, {
     method: 'POST',
     headers: {
@@ -270,8 +306,10 @@ export async function publishGitHubCheckRun({
         title:
           verifiedCount > 0
             ? `${verifiedCount} Replay-Verified Blocker(s) Detected`
-            : 'All Crawled Flows Passed 2/2 Gate',
-        summary: `States mapped: ${run?.pagesCrawledCount ?? 0} | Actions: ${run?.actionsExecutedCount ?? 0} | Flakes Quarantined: ${run?.intermittentWarningsCount ?? 0}`,
+            : isCoverageIncomplete
+              ? `Coverage Incomplete (${gapCount} blind spot(s) detected)`
+              : 'All Crawled Flows Passed 2/2 Gate',
+        summary: `States mapped: ${run?.pagesCrawledCount ?? 0} | Actions: ${run?.actionsExecutedCount ?? 0} | Flakes Quarantined: ${run?.intermittentWarningsCount ?? 0} | Coverage Gaps: ${gapCount}`,
       },
     }),
   });

@@ -62,9 +62,9 @@ export function CommandPalette({ isOpen, theme, actions, onClose }: CommandPalet
       aria-modal="true"
       aria-label="Command Palette"
       onKeyDown={handleKeyDown}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-4 pt-16 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 p-4 pt-16"
     >
-      <div className="panel-surface w-full max-w-xl overflow-hidden border-forge-border shadow-2xl">
+      <div className="panel-surface w-full max-w-xl overflow-hidden border-forge-border">
         <div className="flex items-center gap-2.5 border-b border-forge-border px-4 py-3">
           <Search className="h-4 w-4 text-forge-muted" />
           <input
@@ -106,7 +106,7 @@ export function CommandPalette({ isOpen, theme, actions, onClose }: CommandPalet
                         onClose();
                         item.onSelect();
                       }}
-                      className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-accent ${
+                      className={`flex w-full items-center justify-between rounded-[3px] px-3 py-2 text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-accent ${
                         isActive ? 'bg-forge-elevated text-forge-ink' : 'hover:bg-forge-elevated/70'
                       }`}
                     >

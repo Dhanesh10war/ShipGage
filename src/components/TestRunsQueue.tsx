@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2, Clock3, ExternalLink, Loader2, Search, Trash2, XCircle } from 'lucide-react';
+import { Clock3, ExternalLink, Loader2, Search, Trash2, XCircle } from 'lucide-react';
 import type { TestRun, TestRunStatus } from '../types';
 
 interface TestRunsQueueProps {
@@ -25,7 +25,7 @@ function StatusBadge({ status }: { status: TestRunStatus }) {
   if (status === 'PASSED') {
     return (
       <span className="badge-passed">
-        <CheckCircle2 className="h-3.5 w-3.5" />
+        <span className="h-1.5 w-1.5 bg-forge-passed" />
         Passed
       </span>
     );
@@ -43,6 +43,14 @@ function StatusBadge({ status }: { status: TestRunStatus }) {
       <span className="badge-running">
         <Loader2 className="h-3.5 w-3.5 animate-spin" />
         Running
+      </span>
+    );
+  }
+  if (status === 'COVERAGE_INCOMPLETE') {
+    return (
+      <span className="badge-warning">
+        <Clock3 className="h-3.5 w-3.5" />
+        Incomplete
       </span>
     );
   }
@@ -87,7 +95,7 @@ export function TestRunsQueue({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-forge-border px-4 py-3 sm:px-5">
         <div className="flex flex-wrap items-center gap-2.5">
           <h2 className="text-sm font-semibold text-forge-ink">Test Runs Overview</h2>
-          <span className="tabular-metrics rounded-md border border-forge-border bg-forge-bg px-2 py-0.5 font-mono text-[10px] text-forge-muted">
+          <span className="tabular-metrics rounded-[3px] border border-forge-border bg-forge-bg px-2 py-0.5 font-mono text-[10px] text-forge-muted">
             {filteredRuns.length}/{runs.length}
           </span>
         </div>
@@ -101,27 +109,31 @@ export function TestRunsQueue({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter runs or URL..."
               aria-label="Filter test runs"
-              className="h-8 w-44 rounded-lg border border-forge-border bg-forge-bg pl-8 pr-2.5 text-xs text-forge-ink placeholder:text-forge-muted outline-none transition-colors focus:border-forge-accent sm:w-52"
+              className="h-8 w-44 rounded-[4px] border border-forge-border bg-forge-bg pl-8 pr-2.5 text-xs text-forge-ink placeholder:text-forge-muted outline-none transition-colors focus:border-forge-accent sm:w-52"
             />
           </div>
 
           <div
             role="group"
             aria-label="Filter runs by status"
-            className="flex rounded-lg border border-forge-border bg-forge-bg p-0.5 text-xs"
+            className="flex rounded-[4px] border border-forge-border bg-forge-bg p-0.5 text-xs"
           >
-            {(['ALL', 'PASSED', 'FAILED', 'RUNNING'] as const).map((tab) => (
+            {(['ALL', 'PASSED', 'FAILED', 'COVERAGE_INCOMPLETE', 'RUNNING'] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
                 onClick={() => setStatusFilter(tab)}
-                className={`btn-press rounded-md px-2.5 py-1 text-[11px] font-medium ${
+                className={`btn-press rounded-[3px] px-2.5 py-1 text-[11px] font-medium ${
                   statusFilter === tab
-                    ? 'bg-forge-accent text-white shadow-sm'
+                    ? 'bg-forge-accent text-white'
                     : 'text-forge-muted hover:text-forge-ink'
                 }`}
               >
-                {tab === 'ALL' ? 'All' : tab.charAt(0) + tab.slice(1).toLowerCase()}
+                {tab === 'ALL'
+                  ? 'All'
+                  : tab === 'COVERAGE_INCOMPLETE'
+                    ? 'Incomplete'
+                    : tab.charAt(0) + tab.slice(1).toLowerCase()}
               </button>
             ))}
           </div>
@@ -142,10 +154,8 @@ export function TestRunsQueue({
             return (
               <div
                 key={run.id}
-                className={`flex items-start justify-between gap-2 border-l-2 px-4 py-3 transition-colors ${
-                  isSelected
-                    ? 'border-l-forge-accent bg-sky-500/10'
-                    : 'border-l-transparent hover:bg-forge-elevated/60'
+                className={`flex items-start justify-between gap-2 px-4 py-3 transition-colors ${
+                  isSelected ? 'bg-forge-accent/10' : 'hover:bg-forge-elevated/60'
                 }`}
               >
                 <button
@@ -179,7 +189,7 @@ export function TestRunsQueue({
                     type="button"
                     aria-label={`Remove run ${run.id}`}
                     onClick={() => onDeleteRun(run.id)}
-                    className="btn-press rounded-md p-1.5 text-forge-muted hover:bg-rose-500/10 hover:text-rose-500"
+                    className="btn-press rounded-[3px] p-1.5 text-forge-muted hover:bg-rose-500/10 hover:text-rose-500"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -231,10 +241,8 @@ export function TestRunsQueue({
                         onSelectRun(run.id);
                       }
                     }}
-                    className={`cursor-pointer border-l-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-forge-accent ${
-                      isSelected
-                        ? 'border-l-forge-accent bg-sky-500/[0.08]'
-                        : 'border-l-transparent hover:bg-forge-elevated/55'
+                    className={`cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-forge-accent ${
+                      isSelected ? 'bg-forge-accent/10' : 'hover:bg-forge-elevated/55'
                     }`}
                   >
                     <td className="px-5 py-2.5 font-mono text-[11px] text-forge-ink">
@@ -275,7 +283,7 @@ export function TestRunsQueue({
                       {(run.durationMs / 1000).toFixed(2)}s
                     </td>
                     <td className="px-4 py-2.5">
-                      <span className="rounded-md border border-forge-border bg-forge-bg px-2 py-0.5 font-mono text-[10px] text-forge-muted">
+                      <span className="rounded-[3px] border border-forge-border bg-forge-bg px-2 py-0.5 font-mono text-[10px] text-forge-muted">
                         {run.triggerType}
                       </span>
                     </td>
@@ -290,7 +298,7 @@ export function TestRunsQueue({
                               e.stopPropagation();
                               onDeleteRun(run.id);
                             }}
-                            className="btn-press rounded-md p-1.5 text-forge-muted hover:bg-rose-500/10 hover:text-rose-500"
+                            className="btn-press rounded-[3px] p-1.5 text-forge-muted hover:bg-rose-500/10 hover:text-rose-500"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>

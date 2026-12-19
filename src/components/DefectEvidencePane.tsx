@@ -1,16 +1,18 @@
 import { useState } from 'react';
+import { toSafeHttpUrl } from '../lib/safeUrl';
 import {
   AlertTriangle,
   Check,
-  CheckCircle2,
   Code2,
   Copy,
   Eye,
+  GitPullRequest,
   Github,
   Lightbulb,
   MessageSquare,
   RotateCw,
   Send,
+  Share2,
   ShieldAlert,
   Wrench,
 } from 'lucide-react';
@@ -19,7 +21,16 @@ import type { FastDefectReplayResult } from '../engine/playwrightRunner';
 import { replaySingleDefectRemotely } from '../engine/remoteWorkerClient';
 import { dispatchSlackAlert, formatSlackAlertText } from '../engine/slackNotifier';
 import { trackProductEvent } from '../engine/telemetryEvents';
-import type { DetectedDefect, PlaywrightScript, Project, TestRun } from '../types';
+import { isFeatureEnabled } from '../lib/featureFlags';
+import type {
+  DefectDisposition,
+  DetectedDefect,
+  FixProposal,
+  PlaywrightScript,
+  Project,
+  ShareExpiryPreset,
+  TestRun,
+} from '../types';
 
 interface DefectEvidencePaneProps {
   run: TestRun;
@@ -30,6 +41,19 @@ interface DefectEvidencePaneProps {
   onOpenCodeModal: (script: PlaywrightScript) => void;
   onOpenGitHubModal: (defect: DetectedDefect, script?: PlaywrightScript) => void;
   onNotify?: (title: string, detail?: string) => void;
+  onApproveBaseline?: (defect: DetectedDefect) => Promise<void> | void;
+  onRejectBaseline?: (defect: DetectedDefect) => Promise<void> | void;
+  onOpenFixPr?: (defect: DetectedDefect, proposal: FixProposal) => Promise<void> | void;
+  onDispositionDefect?: (
+    defect: DetectedDefect,
+    disposition: DefectDisposition
+  ) => Promise<void> | void;
+  onCreateShareLink?: (
+    defect: DetectedDefect,
+    expiryPreset: ShareExpiryPreset,
+    script?: PlaywrightScript
+  ) => Promise<{ id: string; shareUrl: string; expiresAt: string }>;
+  onRevokeShareLink?: (shareId: string) => Promise<void> | void;
 }
 
 export function DefectEvidencePane({
@@ -41,16 +65,36 @@ export function DefectEvidencePane({
   onOpenCodeModal,
   onOpenGitHubModal,
   onNotify,
+  onApproveBaseline,
+  onRejectBaseline,
+  onOpenFixPr,
+  onDispositionDefect,
+  onCreateShareLink,
+  onRevokeShareLink,
 }: DefectEvidencePaneProps) {
   const [copiedSlack, setCopiedSlack] = useState(false);
-  const [copiedField, setCopiedField] = useState<'locator' | 'fix' | null>(null);
+  const [copiedField, setCopiedField] = useState<'locator' | 'fix' | 'diff' | 'share' | null>(null);
   const [slackStatus, setSlackStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [sendingSlack, setSendingSlack] = useState(false);
   const [replayingDefect, setReplayingDefect] = useState(false);
+  const [openingFixPr, setOpeningFixPr] = useState(false);
+  const [dispositionBusy, setDispositionBusy] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareExpiry, setShareExpiry] = useState<ShareExpiryPreset>('7d');
+  const [shareBusy, setShareBusy] = useState(false);
+  const [createdShare, setCreatedShare] = useState<{
+    id: string;
+    shareUrl: string;
+    expiresAt: string;
+  } | null>(null);
+  const [shareError, setShareError] = useState<string | null>(null);
+  const [baselineDecision, setBaselineDecision] = useState<'approved' | 'rejected' | null>(null);
   const [fastReplayState, setFastReplayState] = useState<{
     defectId: string;
     result: FastDefectReplayResult;
   } | null>(null);
+  const fixPatchesEnabled = isFeatureEnabled('FF_FIX_PATCHES');
+  const shareEnabled = isFeatureEnabled('FF_SHARE');
 
   const visibleFastReplay =
     activeDefect && fastReplayState?.defectId === activeDefect.id ? fastReplayState.result : null;
@@ -99,7 +143,11 @@ export function DefectEvidencePane({
     }
   };
 
-  const handleCopyText = async (field: 'locator' | 'fix', value: string, label: string) => {
+  const handleCopyText = async (
+    field: 'locator' | 'fix' | 'diff' | 'share',
+    value: string,
+    label: string
+  ) => {
     try {
       await navigator.clipboard.writeText(value);
       setCopiedField(field);
@@ -107,6 +155,77 @@ export function DefectEvidencePane({
       setTimeout(() => setCopiedField((prev) => (prev === field ? null : prev)), 1800);
     } catch {
       // Clipboard unavailable in restricted browser context
+    }
+  };
+
+  const handleOpenFixPrAction = async (proposal: FixProposal) => {
+    if (!activeDefect) return;
+    if (!onOpenFixPr) {
+      onNotify?.('Fix Patch Diff Ready', 'Copy the unified diff or connect GitHub App writes.');
+      return;
+    }
+    setOpeningFixPr(true);
+    try {
+      await onOpenFixPr(activeDefect, proposal);
+    } finally {
+      setOpeningFixPr(false);
+    }
+  };
+
+  const handleCreateShare = async () => {
+    if (!activeDefect) return;
+    setShareBusy(true);
+    setShareError(null);
+    try {
+      if (onCreateShareLink) {
+        const res = await onCreateShareLink(activeDefect, shareExpiry, activeScript);
+        setCreatedShare(res);
+      } else {
+        const base = project?.remoteWorkerUrl?.trim().replace(/\/+$/, '') || '';
+        const res = await fetch(`${base}/api/share`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            projectId: project?.id || run.projectId,
+            defect: activeDefect,
+            script: activeScript,
+            expiryPreset: shareExpiry,
+            shareBaseUrl: typeof window !== 'undefined' ? window.location.origin : '',
+          }),
+        });
+        if (!res.ok) {
+          const payload = (await res.json().catch(() => ({}))) as { error?: string };
+          throw new Error(payload.error || `Share creation failed (HTTP ${res.status})`);
+        }
+        const data = (await res.json()) as { id: string; shareUrl: string; expiresAt: string };
+        setCreatedShare(data);
+      }
+      onNotify?.('Share Link Created', 'Copy now: raw tokens are shown only once.');
+    } catch (err) {
+      setShareError(err instanceof Error ? err.message : 'Unable to create share link.');
+    } finally {
+      setShareBusy(false);
+    }
+  };
+
+  const handleRevokeShare = async () => {
+    if (!createdShare) return;
+    setShareBusy(true);
+    try {
+      if (onRevokeShareLink) {
+        await onRevokeShareLink(createdShare.id);
+      } else {
+        const base = project?.remoteWorkerUrl?.trim().replace(/\/+$/, '') || '';
+        await fetch(`${base}/api/share/${encodeURIComponent(createdShare.id)}/revoke`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ projectId: project?.id || run.projectId }),
+        });
+      }
+      setCreatedShare(null);
+      onNotify?.('Share Link Revoked', 'Subsequent visits return 404 immediately.');
+    } finally {
+      setShareBusy(false);
     }
   };
 
@@ -148,19 +267,54 @@ export function DefectEvidencePane({
   return (
     <div className="p-4 sm:p-5 lg:col-span-5">
       {!activeDefect ? (
-        <div className="flex h-full flex-col items-center justify-center rounded-xl border border-emerald-500/25 bg-emerald-500/[0.04] p-6 text-center">
-          <CheckCircle2 className="h-9 w-9 text-emerald-500" />
-          <h3 className="mt-3 text-base font-semibold text-forge-ink">All User Flows Healthy</h3>
-          <p className="mt-1 max-w-sm text-xs leading-relaxed text-forge-muted">
-            Zero unhandled console exceptions, HTTP 4xx/5xx failures, dead-end CTAs, or visual
-            overlaps were verified during this browser crawl.
-          </p>
-        </div>
+        run.status === 'COVERAGE_INCOMPLETE' ? (
+          <div className="flex h-full flex-col justify-center rounded-[4px] border border-amber-700/35 bg-amber-500/[0.06] p-5 text-left">
+            <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+              <span className="h-2 w-2 bg-amber-500" />
+              <span>Coverage Incomplete</span>
+            </div>
+            <h3 className="mt-2 font-display text-lg font-semibold text-forge-ink">
+              Blind Spots Prevented Full Verification
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-forge-muted">
+              Zero defects triggered on reachable nodes, but coverage gaps occurred during this run
+              so it was not marked as a clean pass.
+            </p>
+            {run.coverageGaps && run.coverageGaps.length > 0 && (
+              <ul className="mt-3 space-y-1.5 border-t border-amber-700/20 pt-2.5 text-[11px] text-forge-ink">
+                {run.coverageGaps.slice(0, 5).map((gap, idx) => (
+                  <li key={`${gap.type}-${idx}`} className="font-mono">
+                    [{gap.type}] {gap.reason}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : (
+          <div className="flex h-full flex-col items-center justify-center rounded-[4px] border border-emerald-700/30 bg-emerald-500/[0.04] p-6 text-center">
+            <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+              <span className="h-2 w-2 bg-forge-passed" />
+              <span>Verification Clear</span>
+            </div>
+            <h3 className="mt-3 font-display text-lg font-semibold text-forge-ink">
+              All User Flows Healthy
+            </h3>
+            <p className="mt-1 max-w-sm text-xs leading-relaxed text-forge-muted">
+              Zero unhandled console exceptions, HTTP 4xx/5xx failures, dead-end CTAs, or visual
+              overlaps were verified during this browser crawl.
+            </p>
+          </div>
+        )
       ) : (
         <div className="space-y-3.5">
           {/* Status Header */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            {activeDefect.verificationStatus === 'VERIFIED_DEFECT' ? (
+            {activeDefect.suppressedByPolicy ? (
+              <span className="badge-warning">
+                <ShieldAlert className="h-3.5 w-3.5" />
+                MUTED ({activeDefect.disposition || 'policy'})
+              </span>
+            ) : activeDefect.verificationStatus === 'VERIFIED_DEFECT' ? (
               <span className="badge-failed">
                 <AlertTriangle className="h-3.5 w-3.5" />
                 VERIFIED_DEFECT ({activeDefect.reproductionCount}/2 Replays)
@@ -171,13 +325,13 @@ export function DefectEvidencePane({
                 INTERMITTENT_WARNING (Flaky Blocked)
               </span>
             )}
-            <span className="rounded-md border border-forge-border bg-forge-bg px-2 py-0.5 font-mono text-[11px] text-forge-muted">
+            <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-forge-muted">
               {activeDefect.type} · {activeDefect.severity}
             </span>
           </div>
 
           {/* Error Evidence Banner */}
-          <div className="rounded-xl border border-rose-500/30 bg-rose-500/[0.08] p-3.5">
+          <div className="rounded-[4px] border border-rose-700/35 bg-rose-500/[0.08] p-3.5">
             <h3 className="text-sm font-semibold leading-snug text-rose-700 dark:text-rose-200">
               {activeDefect.errorMessage}
             </h3>
@@ -226,10 +380,94 @@ export function DefectEvidencePane({
                   </span>
                 </div>
               )}
+              {typeof activeDefect.flakeScore === 'number' && (
+                <div className="tabular-metrics">
+                  <span className="text-forge-muted">Route Stability: </span>
+                  <span className="font-mono text-forge-ink">
+                    Wilson {(activeDefect.flakeScore * 100).toFixed(1)}% (n ={' '}
+                    {activeDefect.flakeSampleSize ?? 0} runs)
+                  </span>
+                </div>
+              )}
             </div>
 
+            {(activeDefect.visualBaselineStatus || activeDefect.baselineScreenshotUrl) && (
+              <div className="mt-3 rounded-[4px] border border-forge-border bg-forge-surface p-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-forge-ink">
+                    Locked Visual Baseline ({activeDefect.visualBaselineStatus || 'candidate'})
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await onApproveBaseline?.(activeDefect);
+                        setBaselineDecision('approved');
+                        onNotify?.(
+                          'Baseline approved',
+                          activeDefect.routeKey || activeDefect.pageUrl
+                        );
+                      }}
+                      className="btn-press rounded-[3px] border border-emerald-700/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-500/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-forge-accent dark:text-emerald-300"
+                    >
+                      Approve baseline
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await onRejectBaseline?.(activeDefect);
+                        setBaselineDecision('rejected');
+                        onNotify?.(
+                          'Baseline rejected',
+                          activeDefect.routeKey || activeDefect.pageUrl
+                        );
+                      }}
+                      className="btn-press rounded-[3px] border border-rose-700/40 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-800 hover:bg-rose-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-forge-accent dark:text-rose-300"
+                    >
+                      Reject
+                    </button>
+                  </div>
+                </div>
+                {baselineDecision && (
+                  <p className="mt-1.5 text-[11px] font-medium text-forge-muted">
+                    Status updated:{' '}
+                    <span className="font-mono text-forge-ink">{baselineDecision}</span>
+                  </p>
+                )}
+                {(activeDefect.baselineScreenshotUrl ||
+                  activeDefect.snapshots[0]?.heatmapDataUrl) && (
+                  <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {activeDefect.baselineScreenshotUrl && (
+                      <div className="overflow-hidden rounded border border-forge-border bg-forge-bg p-1">
+                        <div className="mb-1 text-[10px] font-medium text-forge-muted">
+                          Approved
+                        </div>
+                        <img
+                          src={activeDefect.baselineScreenshotUrl}
+                          alt="Approved baseline screenshot"
+                          className="max-h-28 w-full object-contain"
+                        />
+                      </div>
+                    )}
+                    {activeDefect.snapshots[0]?.heatmapDataUrl && (
+                      <div className="overflow-hidden rounded border border-forge-border bg-forge-bg p-1">
+                        <div className="mb-1 text-[10px] font-medium text-forge-muted">
+                          Diff Heatmap
+                        </div>
+                        <img
+                          src={activeDefect.snapshots[0].heatmapDataUrl}
+                          alt="Masked visual regression heatmap"
+                          className="max-h-28 w-full object-contain"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             {activeDefect.stackTrace && (
-              <pre className="code-surface mt-3 max-h-32 overflow-auto rounded-lg border border-forge-border p-2.5 font-mono text-[11px] leading-relaxed text-rose-200">
+              <pre className="code-surface mt-3 max-h-32 overflow-auto rounded-[3px] border border-forge-border p-2.5 font-mono text-[11px] leading-relaxed text-rose-200">
                 {activeDefect.stackTrace}
               </pre>
             )}
@@ -237,20 +475,20 @@ export function DefectEvidencePane({
 
           {/* Root-Cause Forensics (Primary Triage Intelligence) */}
           {activeDefect.rootCause && (
-            <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/[0.06] p-3.5 text-xs">
+            <div className="rounded-[4px] border border-emerald-700/35 bg-emerald-500/[0.06] p-3.5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="inline-flex items-center gap-1.5 font-semibold text-forge-ink">
-                  <Lightbulb className="h-3.5 w-3.5 text-emerald-500" />
+                  <Lightbulb className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                   <span>Root Cause: {activeDefect.rootCause.category}</span>
                 </p>
-                <span className="tabular-metrics rounded-md bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                <span className="tabular-metrics rounded-[3px] bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-800 dark:text-emerald-300">
                   {activeDefect.rootCause.confidenceScore}% Confidence
                 </span>
               </div>
               <p className="mt-1.5 leading-relaxed text-forge-muted">
                 {activeDefect.rootCause.suspectedCause}
               </p>
-              <div className="mt-2 flex items-start justify-between gap-2 rounded-lg border border-forge-border/90 bg-forge-surface/90 px-2.5 py-2 font-mono text-[11px] leading-relaxed text-forge-ink">
+              <div className="mt-2 flex items-start justify-between gap-2 rounded-[3px] border border-forge-border bg-forge-surface px-2.5 py-2 font-mono text-[11px] leading-relaxed text-forge-ink">
                 <span>
                   <strong>Suggested Fix:</strong> {activeDefect.rootCause.suggestedFix}
                 </span>
@@ -260,7 +498,7 @@ export function DefectEvidencePane({
                     handleCopyText('fix', activeDefect.rootCause!.suggestedFix, 'Suggested Fix')
                   }
                   aria-label="Copy suggested fix"
-                  className="btn-press inline-flex shrink-0 items-center gap-1 rounded border border-forge-border bg-forge-bg px-1.5 py-0.5 font-sans text-[10px] font-medium text-forge-muted hover:text-forge-ink"
+                  className="btn-press inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-forge-border bg-forge-bg px-1.5 py-0.5 font-sans text-[10px] font-medium text-forge-muted hover:text-forge-ink"
                 >
                   {copiedField === 'fix' ? (
                     <Check className="h-3 w-3 text-emerald-500" />
@@ -279,10 +517,10 @@ export function DefectEvidencePane({
             <p className="mt-1 leading-relaxed text-forge-muted">
               {activeDefect.verificationStatus === 'VERIFIED_DEFECT'
                 ? `Reproduced identically across ${activeDefect.reproductionCount} isolated browser contexts. Synthesized test targets semantic ARIA roles rather than CSS classes.`
-                : 'Occurred once during exploration and did not reproduce across isolated replays — suppressed from regression failures.'}
+                : 'Occurred once during exploration and did not reproduce across isolated replays; suppressed from regression failures.'}
             </p>
             {activeDefect.healedToLocator && activeDefect.healedFromLocator && (
-              <div className="mt-2 flex items-start gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-amber-800 dark:text-amber-300">
+              <div className="mt-2 flex items-start gap-1.5 rounded-[3px] border border-amber-700/30 bg-amber-500/10 p-2 text-amber-800 dark:text-amber-300">
                 <Wrench className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>
                   <strong>Selector Self-Healed:</strong> Switched from{' '}
@@ -303,7 +541,7 @@ export function DefectEvidencePane({
               </p>
             )}
             {activeDefect.geminiVisionReport && (
-              <div className="mt-2 flex items-start gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 p-2 text-sky-700 dark:text-sky-300">
+              <div className="mt-2 flex items-start gap-1.5 rounded-[3px] border border-sky-700/30 bg-sky-500/10 p-2 text-sky-800 dark:text-sky-300">
                 <Eye className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>
                   <strong>Vision Inspection (Advisory):</strong> {activeDefect.geminiVisionReport}
@@ -350,10 +588,10 @@ export function DefectEvidencePane({
 
           {visibleFastReplay && (
             <div
-              className={`rounded-lg border px-3 py-2 text-xs ${
+              className={`rounded-[4px] border px-3 py-2 text-xs ${
                 visibleFastReplay.reproduced
-                  ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-                  : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                  ? 'border-rose-700/35 bg-rose-500/10 text-rose-800 dark:text-rose-300'
+                  : 'border-emerald-700/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300'
               }`}
             >
               <span className="font-semibold">
@@ -370,23 +608,165 @@ export function DefectEvidencePane({
 
           {slackStatus && (
             <div
-              className={`rounded-lg border px-3 py-2 text-xs ${
+              className={`rounded-[4px] border px-3 py-2 text-xs ${
                 slackStatus.ok
-                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                  : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                  ? 'border-emerald-700/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300'
+                  : 'border-rose-700/35 bg-rose-500/10 text-rose-800 dark:text-rose-300'
               }`}
             >
               {slackStatus.text}
             </div>
           )}
 
+          {fixPatchesEnabled && activeDefect.fixProposal && (
+            <div className="rounded-[4px] border border-forge-border bg-forge-elevated p-3.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-semibold text-forge-ink">
+                  <GitPullRequest className="h-3.5 w-3.5 text-forge-accent" />
+                  <span>
+                    Verified Patch Proposal ({activeDefect.fixProposal.strategy}
+                    {activeDefect.fixProposal.templateId
+                      ? ` · ${activeDefect.fixProposal.templateId}`
+                      : ''}
+                    )
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 font-mono text-[11px] tabular-metrics text-forge-muted">
+                  <span>{activeDefect.fixProposal.files.join(', ')}</span>
+                  <span>
+                    {activeDefect.fixProposal.linesChanged}{' '}
+                    {activeDefect.fixProposal.linesChanged === 1 ? 'line' : 'lines'}
+                  </span>
+                  <span
+                    className={`rounded-[3px] border px-1.5 py-0.5 ${
+                      activeDefect.fixProposal.reverifyStatus === 'passed'
+                        ? 'border-emerald-700/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300'
+                        : 'border-forge-border bg-forge-surface text-forge-muted'
+                    }`}
+                  >
+                    {activeDefect.fixProposal.reverifyStatus === 'passed'
+                      ? 'Verified fix'
+                      : activeDefect.fixProposal.reverifyStatus === 'skipped'
+                        ? 'Re-verify skipped'
+                        : 'Apply check: ' + activeDefect.fixProposal.applyCheck}
+                  </span>
+                </div>
+              </div>
+
+              {activeDefect.fixProposal.missingPermissionsReason && (
+                <p className="mt-2 rounded-[3px] border border-amber-700/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-800 dark:text-amber-300">
+                  {activeDefect.fixProposal.missingPermissionsReason}
+                </p>
+              )}
+
+              <pre className="mt-2.5 max-h-40 overflow-x-auto rounded-[3px] border border-forge-border bg-forge-surface p-2.5 font-mono text-[11px] text-forge-ink">
+                {activeDefect.fixProposal.diff}
+              </pre>
+
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleCopyText('diff', activeDefect.fixProposal!.diff, 'Unified Diff')
+                  }
+                  className="btn-press inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-forge-border bg-forge-surface px-2.5 text-xs font-medium text-forge-ink hover:border-forge-accent"
+                >
+                  {copiedField === 'diff' ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-500" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                  <span>{copiedField === 'diff' ? 'Copied Diff' : 'Copy Diff'}</span>
+                </button>
+
+                {toSafeHttpUrl(activeDefect.fixProposal.prUrl) ? (
+                  <a
+                    href={toSafeHttpUrl(activeDefect.fixProposal.prUrl)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-press inline-flex h-8 items-center gap-1.5 rounded-[4px] bg-forge-accent px-3 text-xs font-semibold text-white hover:brightness-110"
+                  >
+                    <GitPullRequest className="h-3.5 w-3.5" />
+                    <span>View Fix PR</span>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={openingFixPr}
+                    onClick={() => handleOpenFixPrAction(activeDefect.fixProposal!)}
+                    className="btn-press inline-flex h-8 items-center gap-1.5 rounded-[4px] bg-forge-accent px-3 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-60"
+                  >
+                    <GitPullRequest className="h-3.5 w-3.5" />
+                    <span>{openingFixPr ? 'Opening Fix PR...' : 'Open Fix PR'}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Triage Policy Disposition (Closed-Loop Learning) */}
+          {onDispositionDefect && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-forge-border bg-forge-surface px-3 py-2 text-xs">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-forge-muted">
+                Signature Policy:{' '}
+                <span className="text-forge-ink">{activeDefect.disposition || 'open'}</span>
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {activeDefect.suppressedByPolicy ? (
+                  <button
+                    type="button"
+                    disabled={dispositionBusy}
+                    onClick={async () => {
+                      setDispositionBusy(true);
+                      try {
+                        await onDispositionDefect(activeDefect, 'open');
+                      } finally {
+                        setDispositionBusy(false);
+                      }
+                    }}
+                    className="btn-press rounded-[3px] border border-forge-border bg-forge-elevated px-2 py-1 text-[11px] font-medium text-forge-ink hover:border-forge-accent disabled:opacity-60"
+                  >
+                    Reopen Blocker
+                  </button>
+                ) : (
+                  <>
+                    {(
+                      [
+                        { id: 'false_positive', label: 'False Positive' },
+                        { id: 'third_party_noise', label: '3rd-Party Noise' },
+                        { id: 'accepted_risk', label: 'Accept Risk' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        disabled={dispositionBusy}
+                        onClick={async () => {
+                          setDispositionBusy(true);
+                          try {
+                            await onDispositionDefect(activeDefect, opt.id);
+                          } finally {
+                            setDispositionBusy(false);
+                          }
+                        }}
+                        className="btn-press rounded-[3px] border border-forge-border bg-forge-elevated px-2 py-1 text-[11px] font-medium text-forge-muted hover:border-forge-accent hover:text-forge-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-accent disabled:opacity-60"
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Action Bar */}
-          <div className="flex flex-wrap gap-2 border-t border-forge-border/80 pt-3">
+          <div className="flex flex-wrap gap-2 border-t border-forge-border pt-3">
             {activeScript && (
               <button
                 type="button"
                 onClick={() => onOpenCodeModal(activeScript)}
-                className="btn-press inline-flex h-9 items-center gap-1.5 rounded-lg bg-forge-accent px-3.5 text-xs font-semibold text-white shadow-sm hover:brightness-110"
+                className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[4px] bg-forge-accent px-3.5 text-xs font-semibold text-white hover:brightness-110"
               >
                 <Code2 className="h-3.5 w-3.5" />
                 <span>Edit &amp; Export .spec.ts</span>
@@ -397,7 +777,7 @@ export function DefectEvidencePane({
               type="button"
               onClick={handleFastReVerify}
               disabled={replayingDefect}
-              className="btn-press inline-flex h-9 items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 text-xs font-semibold text-sky-700 hover:bg-sky-500/25 disabled:opacity-60 dark:text-sky-200"
+              className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[4px] border border-sky-700/40 bg-sky-500/15 px-3 text-xs font-semibold text-sky-800 hover:bg-sky-500/25 disabled:opacity-60 dark:text-sky-200"
             >
               <RotateCw className={`h-3.5 w-3.5 ${replayingDefect ? 'animate-spin' : ''}`} />
               <span>{replayingDefect ? 'Re-Verifying...' : 'Re-Verify Defect (<5s)'}</span>
@@ -406,7 +786,7 @@ export function DefectEvidencePane({
             <button
               type="button"
               onClick={() => onOpenGitHubModal(activeDefect, activeScript)}
-              className="btn-press inline-flex h-9 items-center gap-1.5 rounded-lg border border-forge-border bg-forge-elevated px-3 text-xs font-medium text-forge-ink hover:border-forge-accent"
+              className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[4px] border border-forge-border bg-forge-elevated px-3 text-xs font-medium text-forge-ink hover:border-forge-accent"
             >
               <Github className="h-3.5 w-3.5" />
               <span>Create GitHub Issue</span>
@@ -417,7 +797,7 @@ export function DefectEvidencePane({
                 type="button"
                 onClick={handleSendSlackWebhook}
                 disabled={sendingSlack}
-                className="btn-press inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-600/40 bg-emerald-500/15 px-3 text-xs font-medium text-emerald-700 hover:bg-emerald-500/25 disabled:opacity-60 dark:text-emerald-200"
+                className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[4px] border border-emerald-700/40 bg-emerald-500/15 px-3 text-xs font-medium text-emerald-800 hover:bg-emerald-500/25 disabled:opacity-60 dark:text-emerald-200"
               >
                 <Send className="h-3.5 w-3.5" />
                 <span>{sendingSlack ? 'Sending...' : 'Send Slack Alert'}</span>
@@ -427,7 +807,7 @@ export function DefectEvidencePane({
             <button
               type="button"
               onClick={handleCopySlackAlert}
-              className="btn-press inline-flex h-9 items-center gap-1.5 rounded-lg border border-forge-border bg-forge-elevated px-3 text-xs font-medium text-forge-ink hover:border-forge-accent"
+              className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[4px] border border-forge-border bg-forge-elevated px-3 text-xs font-medium text-forge-ink hover:border-forge-accent"
             >
               {copiedSlack ? (
                 <Check className="h-3.5 w-3.5 text-emerald-500" />
@@ -436,7 +816,96 @@ export function DefectEvidencePane({
               )}
               <span>{copiedSlack ? 'Copied Slack Alert!' : 'Copy Slack Alert'}</span>
             </button>
+
+            {shareEnabled && (
+              <button
+                type="button"
+                onClick={() => setShareOpen((prev) => !prev)}
+                className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[4px] border border-forge-border bg-forge-elevated px-3 text-xs font-medium text-forge-ink hover:border-forge-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-accent"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                <span>Share</span>
+              </button>
+            )}
           </div>
+
+          {shareEnabled && shareOpen && (
+            <div className="rounded-[4px] border border-forge-border bg-forge-elevated p-3 text-xs space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold text-forge-ink">
+                  Create Read-Only Share Replay Link
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {(['24h', '7d', '30d'] as ShareExpiryPreset[]).map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setShareExpiry(preset)}
+                      aria-pressed={shareExpiry === preset}
+                      className={`tabular-metrics btn-press h-7 rounded-[3px] border px-2 font-mono text-[11px] ${
+                        shareExpiry === preset
+                          ? 'border-forge-accent bg-forge-accent/15 text-forge-ink'
+                          : 'border-forge-border bg-forge-surface text-forge-muted'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    disabled={shareBusy}
+                    onClick={handleCreateShare}
+                    className="btn-press h-7 rounded-[3px] bg-forge-accent px-2.5 text-[11px] font-semibold text-white hover:brightness-110 disabled:opacity-60"
+                  >
+                    {shareBusy ? 'Creating...' : 'Generate Link'}
+                  </button>
+                </div>
+              </div>
+
+              {shareError && (
+                <p className="text-[11px] text-rose-700 dark:text-rose-300">{shareError}</p>
+              )}
+
+              {createdShare && (
+                <div className="space-y-2 rounded-[4px] border border-emerald-700/35 bg-emerald-500/10 p-2.5">
+                  <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-200">
+                    Shown once · expires {new Date(createdShare.expiresAt).toLocaleString()}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      readOnly
+                      value={createdShare.shareUrl}
+                      aria-label="Generated share replay URL"
+                      className="h-8 min-w-0 flex-1 rounded-[3px] border border-forge-border bg-forge-surface px-2 font-mono text-[11px] text-forge-ink"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopyText('share', createdShare.shareUrl, 'Share Replay URL')
+                      }
+                      className="btn-press inline-flex h-8 items-center gap-1 rounded-[3px] border border-forge-border bg-forge-surface px-2.5 text-[11px] font-medium text-forge-ink"
+                    >
+                      {copiedField === 'share' ? (
+                        <Check className="h-3 w-3 text-emerald-500" />
+                      ) : (
+                        <Copy className="h-3 w-3" />
+                      )}
+                      <span>{copiedField === 'share' ? 'Copied' : 'Copy'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={shareBusy}
+                      onClick={handleRevokeShare}
+                      className="btn-press h-8 rounded-[3px] border border-rose-700/40 bg-rose-500/15 px-2.5 text-[11px] font-medium text-rose-800 dark:text-rose-200"
+                    >
+                      Revoke
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

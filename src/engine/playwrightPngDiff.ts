@@ -1,4 +1,5 @@
 import zlib from 'node:zlib';
+import type { VisualMaskRect } from '../types';
 import { compareRgbaPixelBuffers } from './visualPixelDiff';
 
 const PNG_SIG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -160,7 +161,8 @@ export function encodePngRgba(width: number, height: number, rgba: Uint8ClampedA
 export function diffPngDataUrls(
   beforeDataUrl: string,
   afterDataUrl: string,
-  threshold = 32
+  threshold = 32,
+  options: { masks?: VisualMaskRect[] } = {}
 ): { mismatchPct: number; mismatchCount: number; heatmapDataUrl: string } | null {
   const bMatch = beforeDataUrl.match(/^data:image\/png;base64,(.+)$/);
   const aMatch = afterDataUrl.match(/^data:image\/png;base64,(.+)$/);
@@ -178,7 +180,8 @@ export function diffPngDataUrls(
     afterImg.rgba,
     beforeImg.width,
     beforeImg.height,
-    threshold
+    threshold,
+    options.masks
   );
   const pngOut = encodePngRgba(beforeImg.width, beforeImg.height, res.heatmapRgba);
   return {

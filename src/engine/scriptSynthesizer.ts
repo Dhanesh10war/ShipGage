@@ -29,9 +29,19 @@ function formatStepLine(
   includeComment = false,
   useResilientHelper = false
 ): string {
-  const baseLocator = step.targetLocator.startsWith('page.')
+  const rawLocator = step.targetLocator.startsWith('page.')
     ? step.targetLocator
     : `page.getByRole('button', { name: '${step.targetLabel.replace(/'/g, "\\'")}' })`;
+  const frameChainPrefix =
+    step.frameChain && step.frameChain.length > 0 && !rawLocator.includes('.frameLocator(')
+      ? step.frameChain
+          .map((sel) => `.frameLocator('${sel.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')`)
+          .join('')
+      : '';
+  const baseLocator =
+    frameChainPrefix && rawLocator.startsWith('page.')
+      ? `page${frameChainPrefix}.${rawLocator.slice(5)}`
+      : rawLocator;
   const hasFallbacks =
     useResilientHelper &&
     step.fallbackLocators &&
@@ -173,6 +183,17 @@ export function synthesizePlaywrightScript(
     assertions.push(`  await page.waitForTimeout(500);`);
     assertions.push(
       `  expect(failingResponses, 'Expected zero HTTP 4xx/5xx network responses').toEqual([]);`
+    );
+  }
+
+  if (defect.type === 'ProtocolError') {
+    listeners.push(`  const protocolErrors: string[] = [];`);
+    listeners.push(
+      `  page.on('response', async (res) => { if (res.status() >= 200 && res.status() < 300 && (res.headers()['content-type'] || '').includes('json')) { try { const body = await res.json(); if (Array.isArray(body?.errors) && body.errors.length > 0) protocolErrors.push(JSON.stringify(body.errors)); } catch {} } });`
+    );
+    assertions.push(`  await page.waitForTimeout(500);`);
+    assertions.push(
+      `  expect(protocolErrors, 'Expected zero GraphQL/tRPC protocol errors inside HTTP 2xx responses').toEqual([]);`
     );
   }
 

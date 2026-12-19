@@ -8,9 +8,11 @@ import {
   type DefectType,
   type DetectedDefect,
   type NetworkEvent,
+  type ProtocolDefectDetails,
   type SnapshotFrame,
   type VisualOverlapEvidence,
 } from '../types';
+import { computeDefectSignature } from './defectSignature';
 import { analyzeDefectRootCause } from './rootCauseAnalyzer';
 
 export const DEFAULT_NETWORK_IDLE_DEBOUNCE_MS = 500;
@@ -32,6 +34,12 @@ export interface CandidateDefect {
   requestPayload?: string;
   responseBody?: string;
   visualEvidence?: VisualOverlapEvidence;
+  protocolDetails?: ProtocolDefectDetails;
+  visualBaselineStatus?: 'approved_diff' | 'baseline_pending';
+  baselineScreenshotUrl?: string;
+  baselineMasks?: DetectedDefect['baselineMasks'];
+  baselineR2Key?: string;
+  baselineSha256?: string;
   reproductionSteps: ActionStep[];
   snapshots: SnapshotFrame[];
 }
@@ -356,9 +364,12 @@ export function materializeDefect(
   params: {
     id: string;
     testRunId: string;
+    projectId?: string;
     verificationStatus: DetectedDefect['verificationStatus'];
     reproductionCount: number;
     reproducedSuccessfully: boolean;
+    flakeScore?: number;
+    flakeSampleSize?: number;
     scriptId?: string;
   }
 ): DetectedDefect {
@@ -376,8 +387,16 @@ export function materializeDefect(
     endpointUrl: candidate.endpointUrl,
     responseBody: candidate.responseBody,
     visualEvidence: candidate.visualEvidence,
+    protocolDetails: candidate.protocolDetails,
     verificationStatus: params.verificationStatus,
     reproductionCount: params.reproductionCount,
+  });
+
+  const sigInfo = computeDefectSignature({
+    projectId: params.projectId || 'default',
+    vector: candidate.type,
+    routeKey: candidate.pageUrl,
+    message: candidate.errorMessage,
   });
 
   return {
@@ -401,7 +420,17 @@ export function materializeDefect(
     requestPayload: candidate.requestPayload,
     responseBody: candidate.responseBody,
     screenshotUrl: latestScreenshot,
+    baselineScreenshotUrl: candidate.baselineScreenshotUrl,
     visualEvidence: candidate.visualEvidence,
+    protocolDetails: candidate.protocolDetails,
+    visualBaselineStatus: candidate.visualBaselineStatus,
+    baselineMasks: candidate.baselineMasks,
+    baselineR2Key: candidate.baselineR2Key,
+    baselineSha256: candidate.baselineSha256,
+    signatureHash: sigInfo.signature,
+    routeKey: sigInfo.routeKey,
+    flakeScore: params.flakeScore,
+    flakeSampleSize: params.flakeSampleSize,
     rootCause,
     reproductionSteps: candidate.reproductionSteps,
     snapshots: candidate.snapshots,

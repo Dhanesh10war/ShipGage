@@ -1,15 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import {
-  ArrowRight,
-  Calendar,
-  CheckCircle2,
-  Lock,
-  Server,
-  ShieldCheck,
-  Terminal,
-} from 'lucide-react';
+import { ArrowRight, Calendar, Lock, Server, Terminal } from 'lucide-react';
 import { AppLink } from '../components/AppLink';
 import { MarketingLayout } from '../components/marketing/MarketingLayout';
+import { BRAND } from '../config/brand';
 
 interface DemoPageProps {
   theme: 'dark' | 'light';
@@ -31,6 +24,8 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
   const [primaryUseCase, setPrimaryUseCase] = useState('PR Merge Gate & Playwright Export');
   const [stagingUrl, setStagingUrl] = useState('');
   const [preferredSlot, setPreferredSlot] = useState<string>(PILOT_SLOTS[0]);
+  const [consentAccepted, setConsentAccepted] = useState(false);
+  const [companyWebsite, setCompanyWebsite] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState<{
     name: string;
@@ -40,15 +35,28 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
     preferredSlot: string;
   } | null>(null);
 
+  const waitlistMailUrl =
+    (
+      import.meta as unknown as { env?: Record<string, string | undefined> }
+    ).env?.VITE_EARLY_ACCESS_WAITLIST_URL?.trim() || '';
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (companyWebsite.trim()) {
+      setError('Request blocked by automated spam filter.');
+      return;
+    }
     if (!name.trim()) {
       setError('Please enter your full name.');
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(workEmail.trim())) {
       setError('Please enter a valid work email address.');
+      return;
+    }
+    if (!consentAccepted) {
+      setError('Please confirm the Privacy Policy and Terms consent box before submitting.');
       return;
     }
 
@@ -78,22 +86,22 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
         <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 lg:grid-cols-12">
           {/* Left Column: Enterprise Value Props & Trust Signals */}
           <div className="lg:col-span-5">
-            <div className="inline-flex items-center gap-2 rounded-full border border-forge-border bg-forge-surface px-3 py-1 text-[11px] font-medium text-forge-muted">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-              <span>Founding Partner Pilot · Limited Early Access</span>
+            <div className="ledger-kicker border-b border-forge-border pb-2.5">
+              <span className="h-2 w-2 bg-forge-passed" aria-hidden="true" />
+              <span>Founding Partner Pilot · Early Access</span>
             </div>
 
-            <h1 className="mt-4 text-3xl font-bold tracking-tight text-forge-ink">
-              Book a technical walkthrough with QAForge engineering
+            <h1 className="mt-5 font-display text-3xl font-semibold tracking-tight text-forge-ink sm:text-4xl">
+              Book a technical walkthrough with {BRAND.name} engineering
             </h1>
             <p className="mt-3 text-sm leading-relaxed text-forge-muted">
               Configure your first staging URL live, walk through AES-GCM-256 authenticated flows,
-              and benchmark QAForge against your existing E2E suite.
+              and benchmark {BRAND.name} against your existing E2E suite.
             </p>
 
-            <div className="mt-8 space-y-3.5">
-              <div className="panel-inset flex items-start gap-3 p-4">
-                <Lock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+            <div className="mt-8 divide-y divide-forge-border border-y border-forge-border">
+              <div className="flex items-start gap-3 py-4">
+                <Lock className="mt-0.5 h-4 w-4 shrink-0 text-forge-accent" />
                 <div>
                   <h2 className="text-xs font-semibold text-forge-ink">
                     Zero Plaintext Auth &amp; SSRF-Guarded Workers
@@ -105,8 +113,8 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
                 </div>
               </div>
 
-              <div className="panel-inset flex items-start gap-3 p-4">
-                <Server className="mt-0.5 h-4 w-4 shrink-0 text-sky-500" />
+              <div className="flex items-start gap-3 py-4">
+                <Server className="mt-0.5 h-4 w-4 shrink-0 text-forge-accent" />
                 <div>
                   <h2 className="text-xs font-semibold text-forge-ink">
                     Cloud Hosted or Private-VPC Kubernetes
@@ -118,15 +126,15 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
                 </div>
               </div>
 
-              <div className="panel-inset flex items-start gap-3 p-4">
-                <Terminal className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+              <div className="flex items-start gap-3 py-4">
+                <Terminal className="mt-0.5 h-4 w-4 shrink-0 text-forge-accent" />
                 <div>
                   <h2 className="text-xs font-semibold text-forge-ink">
                     Direct CI/CD Integration in 5 Minutes
                   </h2>
                   <p className="mt-1 text-xs text-forge-muted">
                     Trigger PR audits via GitHub webhooks, export JUnit XML, or run{' '}
-                    <code className="font-mono">npx qaforge-agent</code>.
+                    <code className="font-mono">npx {BRAND.cliBin}</code>.
                   </p>
                 </div>
               </div>
@@ -138,8 +146,8 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
             <div className="panel-surface p-6 sm:p-8">
               {submitted ? (
                 <div className="space-y-4">
-                  <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
-                    <CheckCircle2 className="h-5 w-5" />
+                  <div className="flex items-center gap-2">
+                    <span className="h-2 w-2 bg-forge-passed" />
                     <h2 className="text-base font-bold text-forge-ink">
                       Demo Request Recorded for {submitted.name}
                     </h2>
@@ -151,13 +159,13 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
                     <strong className="text-forge-ink">{submitted.preferredSlot}</strong>.
                   </p>
                   <div className="panel-inset p-4 text-xs text-forge-muted">
-                    Want to test QAForge immediately while waiting for your invite code? Launch any
-                    interactive regression target directly in the browser sandbox.
+                    Want to test {BRAND.name} immediately while waiting for your invite code? Launch
+                    any interactive regression target directly in the browser sandbox.
                   </div>
                   <div className="flex flex-wrap gap-3 pt-2">
                     <AppLink
                       to="/dashboard"
-                      className="btn-press inline-flex h-10 items-center gap-2 rounded-lg bg-forge-accent px-4 text-xs font-semibold text-white hover:brightness-110"
+                      className="btn-press inline-flex h-9 items-center gap-2 rounded-[4px] bg-forge-accent px-4 text-xs font-semibold text-white hover:brightness-110"
                     >
                       <span>Launch Live Workbench</span>
                       <ArrowRight className="h-3.5 w-3.5" />
@@ -165,16 +173,50 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
                     <button
                       type="button"
                       onClick={() => setSubmitted(null)}
-                      className="btn-press h-10 rounded-lg border border-forge-border px-4 text-xs font-medium text-forge-ink hover:border-forge-accent"
+                      className="btn-press h-9 rounded-[4px] border border-forge-border px-4 text-xs font-medium text-forge-ink hover:border-forge-accent"
                     >
                       Submit Another Request
+                    </button>
+                    {waitlistMailUrl.startsWith('mailto:') && (
+                      <a
+                        href={waitlistMailUrl}
+                        className="btn-press inline-flex h-9 items-center rounded-[4px] border border-forge-border px-4 text-xs font-medium text-forge-ink hover:border-forge-accent"
+                      >
+                        Send via Email App
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        try {
+                          window.localStorage.removeItem(DEMO_STORAGE_KEY);
+                        } catch {
+                          // ignore
+                        }
+                        setSubmitted(null);
+                      }}
+                      className="btn-press h-9 rounded-[4px] border border-forge-border px-4 text-xs font-medium text-rose-700 hover:border-rose-500 dark:text-rose-300"
+                    >
+                      Delete Saved Inquiry
                     </button>
                   </div>
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+                  <div className="sr-only" aria-hidden="true">
+                    <label htmlFor="demo-company-website">Company Website</label>
+                    <input
+                      id="demo-company-website"
+                      name="companyWebsite"
+                      type="text"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={companyWebsite}
+                      onChange={(e) => setCompanyWebsite(e.target.value)}
+                    />
+                  </div>
                   <div>
-                    <h2 className="text-base font-semibold text-forge-ink">
+                    <h2 className="font-display text-lg font-semibold text-forge-ink">
                       Request Pilot &amp; Live Demo
                     </h2>
                     <p className="mt-1 text-forge-muted">
@@ -186,7 +228,7 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
                   {error && (
                     <div
                       role="alert"
-                      className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-rose-700 dark:text-rose-200"
+                      className="rounded-[4px] border border-rose-700/40 bg-rose-500/10 px-3 py-2 text-rose-800 dark:text-rose-200"
                     >
                       {error}
                     </div>
@@ -205,8 +247,8 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
                         type="text"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
-                        placeholder="Alex Rivera"
-                        className="h-9 w-full rounded-lg border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
+                        placeholder="Engineering Lead"
+                        className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
                       />
                     </div>
                     <div>
@@ -221,8 +263,8 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
                         type="email"
                         value={workEmail}
                         onChange={(e) => setWorkEmail(e.target.value)}
-                        placeholder="alex@company.com"
-                        className="h-9 w-full rounded-lg border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
+                        placeholder="ops@yourcompany.com"
+                        className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
                       />
                     </div>
                   </div>
@@ -239,7 +281,7 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
                         id="demo-company-size"
                         value={companySize}
                         onChange={(e) => setCompanySize(e.target.value)}
-                        className="h-9 w-full rounded-lg border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
+                        className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
                       >
                         <option value="1-10 engineers">1-10 engineers</option>
                         <option value="11-50 engineers">11-50 engineers</option>
@@ -258,7 +300,7 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
                         id="demo-use-case"
                         value={primaryUseCase}
                         onChange={(e) => setPrimaryUseCase(e.target.value)}
-                        className="h-9 w-full rounded-lg border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
+                        className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
                       >
                         <option value="PR Merge Gate & Playwright Export">
                           PR Merge Gate &amp; Playwright Export
@@ -289,7 +331,7 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
                       value={stagingUrl}
                       onChange={(e) => setStagingUrl(e.target.value)}
                       placeholder="https://staging.yourapp.com"
-                      className="h-9 w-full rounded-lg border border-forge-border bg-forge-bg px-3 font-mono text-forge-ink outline-none focus:border-forge-accent"
+                      className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 font-mono text-forge-ink outline-none focus:border-forge-accent"
                     />
                   </div>
 
@@ -305,9 +347,9 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
                           key={slot}
                           type="button"
                           onClick={() => setPreferredSlot(slot)}
-                          className={`btn-press rounded-md border px-2.5 py-2 text-left text-[11px] font-medium ${
+                          className={`btn-press rounded-[3px] border px-2.5 py-2 text-left text-[11px] font-medium ${
                             preferredSlot === slot
-                              ? 'border-forge-accent bg-sky-500/10 text-forge-ink'
+                              ? 'border-forge-accent bg-forge-accent/10 text-forge-ink'
                               : 'border-forge-border bg-forge-surface text-forge-muted hover:text-forge-ink'
                           }`}
                         >
@@ -317,9 +359,31 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
                     </div>
                   </div>
 
+                  <label className="flex items-start gap-2 text-[11px] text-forge-muted">
+                    <input
+                      id="demo-consent"
+                      type="checkbox"
+                      checked={consentAccepted}
+                      onChange={(e) => setConsentAccepted(e.target.checked)}
+                      className="mt-0.5 rounded-[2px] border border-forge-border accent-forge-accent"
+                    />
+                    <span>
+                      I agree to {BRAND.name} storing this pilot inquiry locally in my browser (no
+                      third-party ad tracking) under the{' '}
+                      <AppLink to="/privacy" className="text-forge-accent underline">
+                        Privacy Policy
+                      </AppLink>{' '}
+                      and{' '}
+                      <AppLink to="/terms" className="text-forge-accent underline">
+                        Terms of Service
+                      </AppLink>
+                      .
+                    </span>
+                  </label>
+
                   <button
                     type="submit"
-                    className="btn-press inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-forge-accent px-5 text-xs font-semibold text-white shadow-sm hover:brightness-110"
+                    className="btn-press inline-flex h-10 w-full items-center justify-center gap-2 rounded-[4px] bg-forge-accent px-5 text-xs font-semibold text-white hover:brightness-110"
                   >
                     <span>Book Pilot Demo</span>
                     <ArrowRight className="h-3.5 w-3.5" />

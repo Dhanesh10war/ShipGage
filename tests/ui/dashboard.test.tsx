@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from '../../src/App';
+import { DefectEvidencePane } from '../../src/components/DefectEvidencePane';
 import { saveProjects, saveTestRuns } from '../../src/storage/persistence';
 import type { Project, TestRun } from '../../src/types';
 
@@ -136,7 +137,7 @@ describe('QAForge Verification Bench UI (Phases 3 & 4)', () => {
   it('starts honestly with zero fake history and guides first-run users in OnboardingHero', () => {
     render(<App />);
 
-    expect(screen.getByText('QAForge')).toBeInTheDocument();
+    expect(screen.getByText('ShipGage')).toBeInTheDocument();
     expect(screen.getByText('Open Verified Blockers')).toBeInTheDocument();
     expect(screen.getByText('Flakes Quarantined')).toBeInTheDocument();
     expect(screen.getByText('Executed Audits')).toBeInTheDocument();
@@ -597,8 +598,8 @@ describe('QAForge Public Marketing & Routing (Phase A)', () => {
     // Features page
     fireEvent.click(screen.getAllByRole('link', { name: /^Features$/i })[0]);
     expect(window.location.pathname).toBe('/features');
-    expect(screen.getByText(/Zero-Flake 2\/2 Replay Verification Gate/i)).toBeInTheDocument();
-    expect(screen.getByText(/Root-Cause Forensics Card/i)).toBeInTheDocument();
+    expect(screen.getByText(/Deterministic 2\/2 Replay Verification Gate/i)).toBeInTheDocument();
+    expect(screen.getByText(/Root-Cause Forensics Record/i)).toBeInTheDocument();
     expect(screen.getByText(/Self-Healing Playwright Specs/i)).toBeInTheDocument();
 
     // Demo page validation & submission
@@ -611,6 +612,7 @@ describe('QAForge Public Marketing & Routing (Phase A)', () => {
     fireEvent.change(screen.getByLabelText(/Work Email/i), {
       target: { value: 'maya@acme.io' },
     });
+    fireEvent.click(screen.getByLabelText(/I agree to ShipGage storing/i));
     fireEvent.click(screen.getByRole('button', { name: /Tomorrow · 3:00 PM UTC/i }));
     fireEvent.click(screen.getByRole('button', { name: /Book Pilot Demo/i }));
     expect(screen.getByText(/Demo Request Recorded for Maya Lin/i)).toBeInTheDocument();
@@ -622,9 +624,7 @@ describe('QAForge Public Marketing & Routing (Phase A)', () => {
 
     fireEvent.click(screen.getAllByRole('link', { name: /^Privacy$/i })[0]);
     expect(window.location.pathname).toBe('/privacy');
-    expect(
-      screen.getByText(/2\. Credential Vaulting & Zero Plaintext Storage/i)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/2\. Where Data Is Stored & Subprocessors/i)).toBeInTheDocument();
   });
 });
 
@@ -636,11 +636,11 @@ describe('QAForge Authenticated App Pages & Shell (Phase C)', () => {
   it('supports Auth (/login, /signup), 3-step Onboarding (/onboarding), Sidebar Collapse, and Help & Feedback widget', () => {
     window.history.pushState({}, '', '/login');
     render(<App />);
-    expect(screen.getByText(/Sign in to QAForge/i)).toBeInTheDocument();
+    expect(screen.getByText(/Sign in to ShipGage/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Continue with GitHub/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('link', { name: /Create account/i }));
     expect(window.location.pathname).toBe('/signup');
-    expect(screen.getByText(/Create your QAForge workspace/i)).toBeInTheDocument();
+    expect(screen.getByText(/Create your ShipGage workspace/i)).toBeInTheDocument();
 
     // Jump into Onboarding 3-step wizard
     window.history.pushState({}, '', '/onboarding');
@@ -672,7 +672,7 @@ describe('QAForge Authenticated App Pages & Shell (Phase C)', () => {
     render(<App />);
 
     expect(screen.getByText(/Settings & Team Management/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Team & CI API Keys/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Team & CI API Keys/i }));
     fireEvent.change(screen.getByLabelText(/Teammate email or user ID/i), {
       target: { value: 'eng@acme.dev' },
     });
@@ -692,5 +692,86 @@ describe('QAForge Authenticated App Pages & Shell (Phase C)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /Save Access Code/i }));
     expect(screen.getByText(/Early Access invite code saved/i)).toBeInTheDocument();
+  });
+
+  it('renders locked visual baseline diff comparison and Approve/Reject actions cleanly in DefectEvidencePane', async () => {
+    const onApprove = vi.fn();
+    const onReject = vi.fn();
+    const now = new Date().toISOString();
+    render(
+      <DefectEvidencePane
+        run={{
+          id: 'run-vis-1',
+          projectId: 'proj-vis-1',
+          projectName: 'Visual Target',
+          targetUrl: 'https://shop.test/orders/42',
+          triggerType: 'MANUAL',
+          status: 'FAILED',
+          executionMode: 'playwright-chromium',
+          pagesCrawledCount: 1,
+          actionsExecutedCount: 1,
+          defectsCount: 1,
+          intermittentWarningsCount: 0,
+          durationMs: 900,
+          crawlNodes: [],
+          steps: [],
+          defects: [],
+          scripts: [],
+          logs: [],
+          startedAt: now,
+        }}
+        activeDefect={{
+          id: 'def-vis-1',
+          testRunId: 'run-vis-1',
+          type: 'VisualOverlap',
+          prdType: 'VISUAL_REGRESSION',
+          severity: 'MEDIUM',
+          verificationStatus: 'VERIFIED_DEFECT',
+          reproductionCount: 3,
+          reproducedSuccessfully: true,
+          errorMessage: '4px layout shift outside masked regions',
+          pageUrl: 'https://shop.test/orders/42',
+          routeKey: '/orders/:id',
+          flakeScore: 0.21,
+          flakeSampleSize: 20,
+          visualBaselineStatus: 'approved_diff',
+          baselineScreenshotUrl: 'data:image/png;base64,iVBORw0KGgo=',
+          failingLocator: 'page.locator("body")',
+          reproductionSteps: [],
+          snapshots: [
+            {
+              stepIndex: 1,
+              title: 'Orders',
+              url: 'https://shop.test/orders/42',
+              viewport: { width: 1366, height: 900 },
+              domSignature: 'abc',
+              domSummary: 'Orders',
+              htmlPreview: '',
+              heatmapDataUrl: 'data:image/png;base64,iVBORw0KGgo=',
+              consoleEvents: [],
+              networkEvents: [],
+              capturedAt: now,
+            },
+          ],
+          createdAt: now,
+        }}
+        onOpenCodeModal={() => {}}
+        onOpenGitHubModal={() => {}}
+        onApproveBaseline={onApprove}
+        onRejectBaseline={onReject}
+      />
+    );
+
+    expect(screen.getByText(/Locked Visual Baseline \(approved_diff\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Wilson 21\.0% \(n = 20 runs\)/i)).toBeInTheDocument();
+    expect(screen.getByAltText('Approved baseline screenshot')).toBeInTheDocument();
+    expect(screen.getByAltText('Masked visual regression heatmap')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Approve baseline/i }));
+    await waitFor(() => expect(onApprove).toHaveBeenCalledTimes(1));
+    expect(screen.getByText(/Status updated:/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Reject$/i }));
+    await waitFor(() => expect(onReject).toHaveBeenCalledTimes(1));
   });
 });

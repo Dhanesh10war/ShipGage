@@ -1,5 +1,7 @@
 import type {
   DefectType,
+  ProtocolDefectDetails,
+  ResolvedSourceFrame,
   RootCauseInsight,
   VerificationStatus,
   VisualOverlapEvidence,
@@ -15,14 +17,16 @@ interface RootCauseInput {
   endpointUrl?: string;
   responseBody?: string;
   visualEvidence?: VisualOverlapEvidence;
+  protocolDetails?: ProtocolDefectDetails;
+  resolvedFrames?: ResolvedSourceFrame[];
   verificationStatus: VerificationStatus;
   reproductionCount: number;
 }
 
 /**
  * Deterministic 10x Root-Cause Forensics Engine:
- * Extracts failing symbols, HTTP failure diagnostics, geometry collision vectors,
- * or WCAG fixes directly from telemetry to eliminate manual triage guesswork.
+ * Extracts failing symbols, de-minified original source frames, HTTP/GraphQL/tRPC failure
+ * diagnostics, geometry collision vectors, or WCAG fixes directly from telemetry.
  */
 export function analyzeDefectRootCause(input: RootCauseInput): RootCauseInsight {
   const baseConfidence =
@@ -30,22 +34,72 @@ export function analyzeDefectRootCause(input: RootCauseInput): RootCauseInsight 
       ? Math.min(99, 90 + input.reproductionCount * 4)
       : 48;
 
+  const resolvedFrames =
+    input.resolvedFrames && input.resolvedFrames.length > 0 ? input.resolvedFrames : undefined;
+  const topFrame = resolvedFrames?.[0];
+  const fixHints: string[] = [];
+  if (topFrame) {
+    fixHints.push(
+      `Source location: ${topFrame.file}:${topFrame.line}:${topFrame.column}${topFrame.name ? ` (${topFrame.name})` : ''}`
+    );
+  }
+
+  if (input.type === 'ProtocolError') {
+    const details = input.protocolDetails;
+    if (details?.protocol === 'graphql') {
+      const target = details.operationName || input.endpointUrl || input.pageUrl;
+      const modeLabel =
+        details.classification === 'graphql_total_failure'
+          ? 'GraphQL Total Failure (HTTP 2xx, data: null)'
+          : 'GraphQL Partial Failure (HTTP 2xx, partial data + errors[])';
+      fixHints.push(`Check resolver paths ${JSON.stringify(details.paths || [])} for ${target}`);
+      return {
+        category: modeLabel,
+        suspectedCause: `GraphQL operation "${target}" returned errors[] inside an HTTP 2xx payload (${details.errorCode || 'GRAPHQL_ERROR'}).`,
+        suggestedFix: `Inspect resolver ${JSON.stringify(details.paths?.[0] || [])}, throw typed domain errors or handle partial GraphQL errors explicitly in UI state.`,
+        confidenceScore: baseConfidence,
+        resolvedFrames,
+        fixHints,
+      };
+    }
+
+    const proc = details?.procedurePath || input.endpointUrl || input.pageUrl;
+    fixHints.push(`Check tRPC procedure handler for ${proc}`);
+    return {
+      category: `tRPC Procedure Error (${details?.errorCode || 'TRPC_ERROR'})`,
+      suspectedCause: `tRPC procedure "${proc}" returned an error envelope inside HTTP ${input.httpStatus ?? 200}.`,
+      suggestedFix: `Validate input/auth state on "${proc}" and attach an explicit tRPC client error boundary handler.`,
+      confidenceScore: baseConfidence,
+      resolvedFrames,
+      fixHints,
+    };
+  }
+
   if (input.type === 'Console') {
     const propMatch = input.errorMessage.match(/reading ['"]([^'"]+)['"]/i);
     if (/undefined|null/i.test(input.errorMessage)) {
       const prop = propMatch?.[1] || 'property';
+      fixHints.push(`Guard property access ".${prop}" with optional chaining (?.)`);
       return {
         category: 'Runtime Null / Undefined Dereference',
-        suspectedCause: `Event handler or render path for ${input.failingLocator} accessed ".${prop}" on an uninitialized object before data resolved.`,
+        suspectedCause: `Event handler or render path for ${input.failingLocator}${topFrame ? ` at ${topFrame.file}:${topFrame.line}` : ''} accessed ".${prop}" on an uninitialized object before data resolved.`,
         suggestedFix: `Guard with optional chaining (obj?.${prop}) and validate state initialization before triggering ${input.failingLocator}.`,
         confidenceScore: baseConfidence,
+        resolvedFrames,
+        fixHints,
       };
     }
+    const frameLocation = topFrame
+      ? `${topFrame.file}:${topFrame.line}`
+      : input.stackTrace?.split('\n')[1]?.trim() || input.pageUrl;
+    fixHints.push(`Wrap async call at ${frameLocation} in try/catch`);
     return {
       category: 'Unhandled Client Exception',
-      suspectedCause: `Uncaught runtime exception thrown during ${input.failingLocator} execution at ${input.pageUrl}.`,
-      suggestedFix: `Wrap the async handler in try/catch, inspect top stack frame (${input.stackTrace?.split('\n')[1]?.trim() || input.pageUrl}), and render an explicit error state.`,
+      suspectedCause: `Uncaught runtime exception thrown during ${input.failingLocator} execution at ${frameLocation}.`,
+      suggestedFix: `Wrap the async handler in try/catch, inspect top stack frame (${frameLocation}), and render an explicit error state.`,
       confidenceScore: Math.max(82, baseConfidence - 4),
+      resolvedFrames,
+      fixHints,
     };
   }
 

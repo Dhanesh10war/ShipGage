@@ -1,4 +1,5 @@
 import { FileText, Lock, ShieldCheck, X } from 'lucide-react';
+import { BRAND } from '../config/brand';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 
 export type LegalTopic = 'terms' | 'privacy' | 'security';
@@ -16,7 +17,7 @@ export function LegalModal({ topic, onClose }: LegalModalProps) {
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="legal-modal-title"
@@ -25,7 +26,7 @@ export function LegalModal({ topic, onClose }: LegalModalProps) {
         <div className="flex items-center justify-between border-b border-forge-border px-5 py-4">
           <div className="flex items-center gap-2">
             {topic === 'security' ? (
-              <ShieldCheck className="h-4 w-4 text-emerald-500" />
+              <ShieldCheck className="h-4 w-4 text-forge-accent" />
             ) : topic === 'privacy' ? (
               <Lock className="h-4 w-4 text-forge-accent" />
             ) : (
@@ -35,14 +36,14 @@ export function LegalModal({ topic, onClose }: LegalModalProps) {
               id="legal-modal-title"
               className="text-base font-semibold capitalize text-forge-ink"
             >
-              QAForge {topic} Policy &amp; Compliance
+              {BRAND.name} {topic} Policy &amp; Compliance
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close legal policy modal"
-            className="rounded-md p-1 text-forge-muted transition hover:bg-forge-elevated hover:text-forge-ink"
+            className="rounded-[3px] p-1 text-forge-muted transition hover:bg-forge-elevated hover:text-forge-ink"
           >
             <X className="h-4 w-4" />
           </button>
@@ -73,13 +74,18 @@ export function LegalModal({ topic, onClose }: LegalModalProps) {
               <p className="font-semibold text-forge-ink">Privacy, Retention &amp; Subprocessors</p>
               <ul className="list-disc space-y-1.5 pl-4">
                 <li>
-                  QAForge captures DOM summaries, console/network errors, screenshots, traces, and
-                  WebM replays strictly for authorized staging domains configured by your workspace.
+                  {BRAND.name} captures DOM summaries, console/network errors, screenshots, traces,
+                  and WebM replays strictly for authorized staging domains configured by your
+                  workspace.
                 </li>
                 <li>
                   Media artifacts uploaded to private Cloudflare R2 buckets are served via
-                  time-limited presigned URLs (`X-Amz-Expires`), and local workspace data can be
-                  purged in 1 click from Sync &amp; Data controls.
+                  time-limited presigned URLs (`X-Amz-Expires`). Local workspace data and telemetry
+                  opt-outs can be purged inside Settings &rarr; Privacy Controls, or via{' '}
+                  <span className="font-mono text-forge-ink">
+                    [TO FILL: privacy@yourdomain.com]
+                  </span>
+                  .
                 </li>
                 <li>
                   Subprocessors: Supabase (multi-tenant Postgres &amp; Auth with RLS), Fly.io
@@ -94,8 +100,8 @@ export function LegalModal({ topic, onClose }: LegalModalProps) {
               <p className="font-semibold text-forge-ink">Terms of Service</p>
               <ul className="list-disc space-y-1.5 pl-4">
                 <li>
-                  Customers may only trigger QAForge crawls against staging, preview, or production
-                  web properties they own or have explicit written authorization to test.
+                  Customers may only trigger {BRAND.name} crawls against staging, preview, or
+                  production web properties they own or have explicit written authorization to test.
                 </li>
                 <li>
                   Monthly run quotas and concurrent Chromium limits apply per subscribed plan tier

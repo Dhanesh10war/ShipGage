@@ -1,23 +1,27 @@
 services:
-  worker-1:
-    build:
-      context: .
-      dockerfile: worker/Dockerfile
+  postgres:
+    image: postgres:16-alpine
     environment:
-      NODE_ENV: production
-      PORT: '8787'
-      HOST: '0.0.0.0'
-      QAFORGE_INSTANCE_ID: worker-1
-      QAFORGE_WORKER_SECRET: ${QAFORGE_WORKER_SECRET:-local-compose-secret}
-      QAFORGE_ALLOWED_ORIGIN: ${QAFORGE_ALLOWED_ORIGIN:-http://localhost:8080}
-      QAFORGE_MAX_CONCURRENCY: ${QAFORGE_MAX_CONCURRENCY:-2}
-      QAFORGE_RATE_LIMIT_PER_MIN: ${QAFORGE_RATE_LIMIT_PER_MIN:-60}
-      UPSTASH_REDIS_REST_URL: ${UPSTASH_REDIS_REST_URL:-}
-      UPSTASH_REDIS_REST_TOKEN: ${UPSTASH_REDIS_REST_TOKEN:-}
-    shm_size: 1gb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-qaforge_dev}
+      POSTGRES_DB: qaforge
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 5s
+      timeout: 3s
+      retries: 10
     restart: unless-stopped
 
-  worker-2:
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  control:
     build:
       context: .
       dockerfile: worker/Dockerfile
@@ -25,14 +29,47 @@ services:
       NODE_ENV: production
       PORT: '8787'
       HOST: '0.0.0.0'
-      QAFORGE_INSTANCE_ID: worker-2
+      QAFORGE_ROLE: control
+      QAFORGE_INSTANCE_ID: control-1
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:-qaforge_dev}@postgres:5432/qaforge
+      REDIS_URL: redis://redis:6379
       QAFORGE_WORKER_SECRET: ${QAFORGE_WORKER_SECRET:-local-compose-secret}
       QAFORGE_ALLOWED_ORIGIN: ${QAFORGE_ALLOWED_ORIGIN:-http://localhost:8080}
-      QAFORGE_MAX_CONCURRENCY: ${QAFORGE_MAX_CONCURRENCY:-2}
       QAFORGE_RATE_LIMIT_PER_MIN: ${QAFORGE_RATE_LIMIT_PER_MIN:-60}
-      UPSTASH_REDIS_REST_URL: ${UPSTASH_REDIS_REST_URL:-}
-      UPSTASH_REDIS_REST_TOKEN: ${UPSTASH_REDIS_REST_TOKEN:-}
+      QAFORGE_FF_DISTRIBUTED: ${QAFORGE_FF_DISTRIBUTED:-false}
+      QAFORGE_FF_ENGINE_V2: ${QAFORGE_FF_ENGINE_V2:-false}
+      QAFORGE_FF_FIX_PATCHES: ${QAFORGE_FF_FIX_PATCHES:-false}
+      QAFORGE_FF_ANALYTICS: ${QAFORGE_FF_ANALYTICS:-false}
+      QAFORGE_FF_SHARE: ${QAFORGE_FF_SHARE:-false}
+      QAFORGE_FF_DEPLOYMENTS: ${QAFORGE_FF_DEPLOYMENTS:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  executor:
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+    environment:
+      NODE_ENV: production
+      QAFORGE_ROLE: executor
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:-qaforge_dev}@postgres:5432/qaforge
+      REDIS_URL: redis://redis:6379
+      QAFORGE_WORKER_SECRET: ${QAFORGE_WORKER_SECRET:-local-compose-secret}
+      QAFORGE_MAX_CONCURRENCY: ${QAFORGE_MAX_CONCURRENCY:-2}
+      QAFORGE_FF_DISTRIBUTED: ${QAFORGE_FF_DISTRIBUTED:-false}
+      QAFORGE_FF_ENGINE_V2: ${QAFORGE_FF_ENGINE_V2:-false}
+      QAFORGE_FF_FIX_PATCHES: ${QAFORGE_FF_FIX_PATCHES:-false}
+      QAFORGE_FF_ANALYTICS: ${QAFORGE_FF_ANALYTICS:-false}
     shm_size: 1gb
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     restart: unless-stopped
 
   gateway:
@@ -43,8 +80,6 @@ services:
       - ./dist:/usr/share/nginx/html:ro
       - ./infra/nginx/qaforge.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
-      worker-1:
-        condition: service_healthy
-      worker-2:
-        condition: service_healthy
+      control:
+        condition: service_started
     restart: unless-stopped

@@ -1,12 +1,16 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
 import http from 'node:http';
-import os from 'node:os';
-import path from 'node:path';
 import { createWorkerServer } from '../worker/server.mjs';
+import {
+  startEphemeralPostgres,
+  startMockR2Server,
+  TEST_ORG_ID,
+  TEST_PROJECT_ID,
+} from './lib/testInfra.mjs';
 
 async function main() {
-  const tmpArtifacts = fs.mkdtempSync(path.join(os.tmpdir(), 'qaforge-worker-e2e-'));
+  const pgCluster = await startEphemeralPostgres();
+  const mockR2 = await startMockR2Server();
   const targetServer = http.createServer((req, res) => {
     const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
     if (reqUrl.pathname === '/api/pay') {
@@ -30,9 +34,11 @@ async function main() {
 
   const webhookSecret = 'whsec-verify-e2e';
   const workerServer = await createWorkerServer({
-    artifactDir: tmpArtifacts,
     env: {
       ...process.env,
+      ...mockR2.envVars,
+      DATABASE_URL: pgCluster.connectionString,
+      QAFORGE_ROLE: 'all',
       QAFORGE_WORKER_SECRET: 'worker-e2e-secret',
       QAFORGE_GITHUB_WEBHOOK_SECRET: webhookSecret,
     },
@@ -74,8 +80,8 @@ async function main() {
     if (run.status !== 'FAILED' || run.defectsCount < 1) {
       throw new Error(`Expected worker audit to catch defect, got status=${run.status}`);
     }
-    if (!run.replayVideoUrl || !run.replayVideoUrl.includes('/artifacts/')) {
-      throw new Error(`Expected hosted WebM replayVideoUrl artifact, got ${run.replayVideoUrl}`);
+    if (!run.replayVideoUrl || !run.replayVideoUrl.startsWith(mockR2.endpointUrl)) {
+      throw new Error(`Expected hosted R2 WebM replayVideoUrl artifact, got ${run.replayVideoUrl}`);
     }
 
     const videoFetch = await fetch(run.replayVideoUrl);
@@ -86,8 +92,8 @@ async function main() {
     if (videoBuf.byteLength < 100) {
       throw new Error(`Expected non-empty WebM recording, got ${videoBuf.byteLength} bytes`);
     }
-    if (!run.traceUrl || !run.traceUrl.includes('/artifacts/')) {
-      throw new Error(`Expected hosted Playwright traceUrl artifact, got ${run.traceUrl}`);
+    if (!run.traceUrl || !run.traceUrl.startsWith(mockR2.endpointUrl)) {
+      throw new Error(`Expected hosted R2 Playwright traceUrl artifact, got ${run.traceUrl}`);
     }
     const traceFetch = await fetch(run.traceUrl);
     if (traceFetch.status !== 200 || traceFetch.headers.get('content-type') !== 'application/zip') {
@@ -173,8 +179,10 @@ async function main() {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
+        orgId: TEST_ORG_ID,
         project: {
-          id: 'proj-job-e2e',
+          id: TEST_PROJECT_ID,
+          orgId: TEST_ORG_ID,
           name: 'Async Job Checkout',
           baseUrl: `http://127.0.0.1:${targetPort}/`,
           allowedDomains: ['127.0.0.1'],
@@ -199,8 +207,8 @@ async function main() {
       headers: { Authorization: 'Bearer worker-e2e-secret' },
     });
     const jobSnapshot = await jobStatusRes.json();
-    if (jobSnapshot.status !== 'COMPLETED' || !jobSnapshot.run) {
-      throw new Error(`Expected completed job snapshot, got status=${jobSnapshot.status}`);
+    if (jobSnapshot.status !== 'succeeded' || !jobSnapshot.run) {
+      throw new Error(`Expected succeeded job snapshot, got status=${jobSnapshot.status}`);
     }
 
     // 6. Fast targeted single-defect re-verify: POST /replay-defect
@@ -276,7 +284,8 @@ async function main() {
   } finally {
     workerServer.close();
     targetServer.close();
-    fs.rmSync(tmpArtifacts, { recursive: true, force: true });
+    await mockR2.stop();
+    await pgCluster.stop();
   }
 }
 

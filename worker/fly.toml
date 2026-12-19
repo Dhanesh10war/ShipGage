@@ -1,4 +1,4 @@
-app = "qaforge-worker"
+app = "shipgage-worker"
 primary_region = "iad"
 
 [build]

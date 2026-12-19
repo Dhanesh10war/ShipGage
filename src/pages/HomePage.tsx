@@ -1,57 +1,18 @@
-import { useState } from 'react';
-import {
-  AlertTriangle,
-  ArrowRight,
-  CheckCircle2,
-  FileCode2,
-  GitBranch,
-  Lightbulb,
-  Play,
-  ShieldCheck,
-  Terminal,
-} from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ArrowRight } from 'lucide-react';
 import { AppLink } from '../components/AppLink';
+import { HeroQuickstartBar } from '../components/marketing/HeroQuickstartBar';
+import { HeroVectorField, type ProbeMode } from '../components/marketing/HeroVectorField';
 import { MarketingLayout } from '../components/marketing/MarketingLayout';
-import { navigate } from '../router';
+import { MissionControlPreview } from '../components/marketing/MissionControlPreview';
+import { TrustBoundaryDiagram } from '../components/marketing/TrustBoundaryDiagram';
+import { WorkflowComparisonTimeline } from '../components/marketing/WorkflowComparisonTimeline';
+import { BRAND } from '../config/brand';
 
 interface HomePageProps {
   theme: 'dark' | 'light';
   onToggleTheme: () => void;
 }
-
-const PREVIEW_SCENARIOS = [
-  {
-    id: 'proj-mock-network-500',
-    tab: 'Checkout HTTP 500',
-    badge: 'VERIFIED_DEFECT · 2/2 Replays',
-    type: 'Network500 · CRITICAL',
-    error: 'HTTP 500 on POST /api/pay triggered after clicking "Complete Checkout"',
-    rootCause: 'Server Exception (95% Confidence)',
-    fix: 'Inspect /api/pay error handler, validate billing payload before gateway call, and wrap transient gateway calls cleanly.',
-    specLine:
-      'await expect(response.status()).toBeLessThan(400); // Fails deterministically on /api/pay',
-  },
-  {
-    id: 'proj-mock-console-crash',
-    tab: 'Unhandled Crash',
-    badge: 'VERIFIED_DEFECT · 2/2 Replays',
-    type: 'Console · HIGH',
-    error: "Uncaught TypeError: Cannot read properties of undefined (reading 'serializeReport')",
-    rootCause: 'Runtime Null / Undefined Dereference (94% Confidence)',
-    fix: 'Add nullish/optional-chaining guard (`report?.serializeReport`) before rendering export action.',
-    specLine: 'expect(consoleErrors).toEqual([]); // Caught TypeError across 2 isolated contexts',
-  },
-  {
-    id: 'proj-mock-visual-overlap',
-    tab: 'Mobile Overlap 390px',
-    badge: 'VERIFIED_DEFECT · 2/2 Replays',
-    type: 'VisualOverlap · HIGH',
-    error: '"Start Pro Trial" collides with "Contact Enterprise Sales" at 390x844 viewport.',
-    rootCause: 'Responsive Layout Box Collision (92% Confidence)',
-    fix: 'Switch CTA container to `flex-col sm:flex-row gap-3` below 640px breakpoint.',
-    specLine: 'expect(overlapAreaPx).toBe(0); // Verified at 390x844 mobile viewport',
-  },
-] as const;
 
 const INTEGRATIONS = [
   'Playwright Chromium',
@@ -62,143 +23,195 @@ const INTEGRATIONS = [
   'Cloudflare R2 Presigned Traces',
 ] as const;
 
+const PROBE_PILLS: ReadonlyArray<{ id: ProbeMode; label: string; hint: string }> = [
+  { id: 'parallel', label: 'Parallel Suites', hint: 'Synchronized lanes' },
+  { id: 'regression', label: 'Regression Guard', hint: 'Ordered matrix' },
+  { id: 'sandbox', label: 'Sandboxed Runners', hint: 'Containment perimeter' },
+];
+
 export function HomePage({ theme, onToggleTheme }: HomePageProps) {
-  const [selectedIdx, setSelectedIdx] = useState(0);
-  const preview = PREVIEW_SCENARIOS[selectedIdx];
+  const [probeMode, setProbeMode] = useState<ProbeMode>('drift');
+  const pointerRef = useRef<{ x: number; y: number; active: boolean }>({
+    x: 0,
+    y: 0,
+    active: false,
+  });
+
+  const handleHeroPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    pointerRef.current = {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+      active: true,
+    };
+  };
+
+  const handleHeroPointerLeave = () => {
+    pointerRef.current.active = false;
+  };
 
   return (
     <MarketingLayout currentPath="/" theme={theme} onToggleTheme={onToggleTheme}>
-      {/* Hero Section */}
-      <section className="border-b border-forge-border bg-gradient-to-b from-sky-500/[0.05] via-transparent to-transparent px-4 py-14 sm:px-6 lg:py-20">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 lg:grid-cols-12">
-          <div className="lg:col-span-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-forge-border bg-forge-surface px-3 py-1 text-[11px] font-medium text-forge-muted">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-              <span>Zero-Flake 2x Replay Gate · Semantic Playwright Export</span>
+      {/* Hero Section with Semantic Probe Physics & Stack-Aware Quickstart */}
+      <section
+        onPointerMove={handleHeroPointerMove}
+        onPointerLeave={handleHeroPointerLeave}
+        className="relative overflow-hidden border-b border-forge-border px-4 pb-12 pt-10 sm:px-6 lg:pb-14 lg:pt-12"
+      >
+        <HeroVectorField probeMode={probeMode} pointerRef={pointerRef} />
+
+        <div className="relative z-10 mx-auto max-w-6xl space-y-12">
+          <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-12">
+            <div className="lg:col-span-7">
+              <div className="ledger-kicker border-b border-forge-border pb-2.5">
+                <span className="h-2 w-2 bg-forge-passed" aria-hidden="true" />
+                <span>Autonomous Browser QA Engine · For Product &amp; QA Engineering Teams</span>
+              </div>
+
+              <h1 className="mt-5 font-display text-4xl font-semibold tracking-[-0.025em] text-forge-ink sm:text-5xl lg:text-[3.25rem] lg:leading-[1.06]">
+                Catch real staging bugs before merge. Export verified{' '}
+                <code className="border-b border-forge-accent/50 pb-0.5 font-mono text-[0.76em] tracking-[-0.03em] text-forge-accent">
+                  .spec.ts
+                </code>{' '}
+                tests.
+              </h1>
+
+              <p className="mt-4 max-w-[58ch] text-base leading-relaxed text-forge-muted sm:text-[1.0625rem]">
+                {BRAND.name} is a browser verification platform built for engineering teams shipping
+                staging builds and PR previews.
+              </p>
+
+              <dl className="mt-5 grid grid-cols-1 divide-y divide-forge-border border-y border-forge-border text-xs sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+                <div className="py-3 sm:pr-5">
+                  <dt className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-forge-accent">
+                    Why It Matters
+                  </dt>
+                  <dd className="mt-1 leading-relaxed text-forge-ink">
+                    Cuts CI false alarms by replaying failures 2/2 across isolated Chromium contexts
+                    with root-cause diffs before blocking merge.
+                  </dd>
+                </div>
+                <div className="py-3 sm:pl-5">
+                  <dt className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-forge-accent">
+                    What To Do Next
+                  </dt>
+                  <dd className="mt-1 leading-relaxed text-forge-ink">
+                    Test a live staging URL or failing fixture in the free sandbox below, or paste
+                    the CLI trigger into CI.
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <AppLink
+                  to="/dashboard"
+                  className="btn-press inline-flex h-11 items-center gap-2 rounded-[2px] bg-forge-accent px-6 text-sm font-semibold text-white hover:brightness-110"
+                >
+                  <span>Start Free Sandbox</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </AppLink>
+                <AppLink
+                  to="/demo"
+                  className="btn-press inline-flex h-11 items-center gap-2 rounded-[2px] border border-forge-border bg-transparent px-5 text-sm font-medium text-forge-ink hover:border-forge-accent hover:bg-forge-surface"
+                >
+                  <span>Book a Demo</span>
+                </AppLink>
+              </div>
+
+              <p className="mt-3.5 font-mono text-[11px] text-forge-muted">
+                Starter Sandbox: $0/mo, 150 runs across desktop &amp; 390px mobile. No card
+                required.
+              </p>
             </div>
 
-            <h1 className="mt-5 text-3xl font-bold tracking-tight text-forge-ink sm:text-5xl sm:leading-[1.1]">
-              Catch real staging bugs before merge. Export verified{' '}
-              <code className="font-mono text-forge-accent">.spec.ts</code> tests.
-            </h1>
+            <div className="space-y-4 lg:col-span-5">
+              <div className="flex items-center justify-between gap-2 border-b border-forge-border pb-2.5">
+                <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-forge-muted">
+                  Next Step in CI or Terminal
+                </span>
+                <span className="font-mono text-[11px] text-forge-muted">Zero-config CLI</span>
+              </div>
+              <HeroQuickstartBar />
 
-            <p className="mt-4 max-w-xl text-sm leading-relaxed text-forge-muted sm:text-base">
-              Point QAForge at any staging URL. It crawls multi-page workflows across desktop and
-              390px mobile, verifies failures twice across isolated Chromium contexts, diagnoses
-              root cause, and outputs merge-ready Playwright tests.
-            </p>
-
-            <div className="mt-7 flex flex-wrap items-center gap-3">
-              <AppLink
-                to="/dashboard"
-                className="btn-press inline-flex h-11 items-center gap-2 rounded-lg bg-forge-accent px-5 text-sm font-semibold text-white shadow-sm hover:brightness-110"
-              >
-                <span>Start Free</span>
-                <ArrowRight className="h-4 w-4" />
-              </AppLink>
-              <AppLink
-                to="/demo"
-                className="btn-press inline-flex h-11 items-center gap-2 rounded-lg border border-forge-border bg-forge-surface px-5 text-sm font-semibold text-forge-ink hover:border-forge-accent"
-              >
-                <span>Book a Demo</span>
-              </AppLink>
+              {/* Probe Physics Formation Controls in aligned 3-cell instrument bar */}
+              <div className="pt-1">
+                <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.12em] text-forge-muted">
+                  Inspect canvas probe formations
+                </p>
+                <div
+                  className="grid grid-cols-1 divide-y divide-forge-border border border-forge-border bg-forge-surface sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+                  role="group"
+                  aria-label="Inspect autonomous probe modes"
+                >
+                  {PROBE_PILLS.map((pill) => {
+                    const active = probeMode === pill.id;
+                    return (
+                      <button
+                        key={pill.id}
+                        type="button"
+                        aria-pressed={active}
+                        onMouseEnter={() => setProbeMode(pill.id)}
+                        onMouseLeave={() => setProbeMode('drift')}
+                        onFocus={() => setProbeMode(pill.id)}
+                        onBlur={() => setProbeMode('drift')}
+                        onClick={() =>
+                          setProbeMode((prev) => (prev === pill.id ? 'drift' : pill.id))
+                        }
+                        className={`px-3 py-2.5 text-left transition-colors ${
+                          active
+                            ? 'bg-forge-elevated text-forge-ink'
+                            : 'bg-transparent text-forge-muted hover:bg-forge-bg hover:text-forge-ink'
+                        }`}
+                      >
+                        <span className="block text-xs font-medium text-forge-ink">
+                          {pill.label}
+                        </span>
+                        <span className="mt-0.5 block font-mono text-[10px] text-forge-muted">
+                          {pill.hint}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
-
-            <p className="mt-3 text-xs text-forge-muted">
-              Instant browser sandbox on Starter ($0/mo). No credit card required during Early
-              Access.
-            </p>
           </div>
 
-          {/* Interactive Product Preview */}
-          <div className="lg:col-span-6">
-            <div className="panel-surface overflow-hidden">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-forge-border bg-forge-bg/70 px-4 py-2.5">
-                <div
-                  className="flex items-center gap-1.5"
-                  role="tablist"
-                  aria-label="Sample defects"
-                >
-                  {PREVIEW_SCENARIOS.map((item, idx) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={idx === selectedIdx}
-                      onClick={() => setSelectedIdx(idx)}
-                      className={`btn-press rounded-md px-2.5 py-1 text-[11px] font-medium ${
-                        idx === selectedIdx
-                          ? 'bg-forge-accent text-white'
-                          : 'text-forge-muted hover:text-forge-ink'
-                      }`}
-                    >
-                      {item.tab}
-                    </button>
-                  ))}
-                </div>
-                <span className="font-mono text-[10px] text-forge-muted">
-                  Live Workbench Preview
-                </span>
+          {/* Interactive 3-Pane Mission Control Simulation Above/Near Fold */}
+          <div className="space-y-3 pt-2">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-forge-accent">
+                  Interactive Workspace Preview
+                </p>
+                <h2 className="mt-1 font-display text-lg font-semibold tracking-tight text-forge-ink sm:text-xl">
+                  Inspect real traces, fix diffs, and execution context
+                </h2>
               </div>
-
-              <div className="space-y-3.5 p-4 sm:p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="badge-failed">
-                    <AlertTriangle className="h-3.5 w-3.5" />
-                    {preview.badge}
-                  </span>
-                  <span className="rounded border border-forge-border bg-forge-bg px-2 py-0.5 font-mono text-[11px] text-forge-muted">
-                    {preview.type}
-                  </span>
-                </div>
-
-                <div className="rounded-lg border border-rose-500/30 bg-rose-500/[0.08] p-3 text-xs font-medium text-rose-700 dark:text-rose-200">
-                  {preview.error}
-                </div>
-
-                <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/[0.06] p-3 text-xs">
-                  <p className="inline-flex items-center gap-1.5 font-semibold text-forge-ink">
-                    <Lightbulb className="h-3.5 w-3.5 text-emerald-500" />
-                    <span>{preview.rootCause}</span>
-                  </p>
-                  <p className="mt-1 font-mono text-[11px] text-forge-muted">{preview.fix}</p>
-                </div>
-
-                <pre className="code-surface overflow-x-auto rounded-lg border border-forge-border p-3 font-mono text-[11px] text-emerald-300">
-                  {preview.specLine}
-                </pre>
-
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-forge-border pt-3">
-                  <span className="text-[11px] text-forge-muted">
-                    Reproduce this defect yourself inside the live workbench:
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/dashboard?scenario=${preview.id}`)}
-                    className="btn-press inline-flex h-8 items-center gap-1.5 rounded-lg border border-forge-border bg-forge-elevated px-3 text-xs font-semibold text-forge-ink hover:border-forge-accent"
-                  >
-                    <Play className="h-3 w-3 text-forge-accent" />
-                    <span>Run in Workbench</span>
-                  </button>
-                </div>
-              </div>
+              <p className="font-mono text-[11px] text-forge-muted">
+                Click any queued scenario or inspector tab below
+              </p>
             </div>
+            <MissionControlPreview />
           </div>
         </div>
       </section>
 
-      {/* Trust & Ecosystem Bar */}
+      {/* Supported Ecosystem Ledger Band */}
       <section
         aria-label="Supported integrations"
-        className="border-b border-forge-border bg-forge-surface/40 px-4 py-6 sm:px-6"
+        className="border-b border-forge-border bg-forge-surface"
       >
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-forge-muted">
-            Built for Production CI Pipelines
-          </span>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 divide-y divide-forge-border lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+          <div className="flex items-center px-4 py-4 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-forge-muted sm:px-6 lg:col-span-3">
+            Production CI &amp; Stack
+          </div>
+          <div className="grid grid-cols-2 divide-x divide-y divide-forge-border sm:grid-cols-3 md:grid-cols-6 md:divide-y-0 lg:col-span-9">
             {INTEGRATIONS.map((name) => (
-              <span key={name} className="font-mono text-xs text-forge-ink/80">
+              <span
+                key={name}
+                className="flex items-center justify-center px-3 py-4 font-mono text-xs text-forge-ink/90"
+              >
                 {name}
               </span>
             ))}
@@ -206,133 +219,187 @@ export function HomePage({ theme, onToggleTheme }: HomePageProps) {
         </div>
       </section>
 
-      {/* 3-Column Core Benefits */}
-      <section className="px-4 py-14 sm:px-6">
+      {/* Steppable Workflow Comparison Timeline */}
+      <section className="px-4 py-14 sm:px-6 lg:py-16">
+        <div className="mx-auto max-w-6xl space-y-16">
+          <WorkflowComparisonTimeline />
+
+          {/* Asymmetric Signal Architecture Split (Unboxed Ledger) */}
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-forge-accent">
+                Verification Discipline
+              </p>
+              <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight text-forge-ink">
+                Engineered to filter out one-off test flakiness
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-forge-muted">
+                Engineering teams mute flaky QA alerts within a week. {BRAND.name} refuses to raise
+                a blocking issue unless two fresh, isolated browser contexts reproduce the identical
+                failure signature.
+              </p>
+            </div>
+
+            <div className="lg:col-span-7">
+              <div className="divide-y divide-forge-border border-y border-forge-border">
+                <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:gap-4">
+                  <div className="font-display text-2xl font-semibold text-forge-accent sm:col-span-2">
+                    01
+                  </div>
+                  <div className="sm:col-span-10">
+                    <h3 className="text-sm font-semibold text-forge-ink">
+                      Isolated 2/2 Replay Gate
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-forge-muted">
+                      Transient timeouts and one-off glitches are quarantined automatically. Only
+                      defects confirmed in two isolated replays become blocking findings.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:gap-4">
+                  <div className="font-display text-2xl font-semibold text-forge-accent sm:col-span-2">
+                    02
+                  </div>
+                  <div className="sm:col-span-10">
+                    <h3 className="text-sm font-semibold text-forge-ink">
+                      Root-Cause Forensics &amp; Pixel Heatmaps
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-forge-muted">
+                      Every verified defect includes suspected root cause, confidence score,
+                      suggested patch diff, before/after screenshots, pixel regression diffing, and
+                      Playwright <code className="font-mono">trace.zip</code>.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:gap-4">
+                  <div className="font-display text-2xl font-semibold text-forge-accent sm:col-span-2">
+                    03
+                  </div>
+                  <div className="sm:col-span-10">
+                    <h3 className="text-sm font-semibold text-forge-ink">
+                      Self-Healing <code className="font-mono">.spec.ts</code> Output
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-forge-muted">
+                      Generates editable ARIA-first Playwright tests with optional resilient
+                      fallback locators and <code className="font-mono">test.step()</code> blocks
+                      ready for version control.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Interactive Trust & Security Boundary Explorer */}
+      <section className="border-y border-forge-border bg-forge-surface px-4 py-14 sm:px-6">
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-8 max-w-2xl">
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-forge-accent">
+              Architecture &amp; Trust Boundaries
+            </p>
+            <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight text-forge-ink">
+              Inspect what runs locally, what runs isolated, and what requires approval
+            </h2>
+          </div>
+
+          <TrustBoundaryDiagram />
+        </div>
+      </section>
+
+      {/* Pipeline Specification Table */}
+      <section className="border-b border-forge-border px-4 py-14 sm:px-6">
         <div className="mx-auto max-w-6xl">
           <div className="max-w-2xl">
-            <h2 className="text-2xl font-bold tracking-tight text-forge-ink">
-              Engineered for signal discipline — zero noisy false positives
-            </h2>
-            <p className="mt-2 text-sm text-forge-muted">
-              Teams ignore flaky QA alerts. QAForge refuses to file a bug unless two separate clean
-              contexts reproduce the exact same failure.
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-forge-accent">
+              Execution Sequence
             </p>
-          </div>
-
-          <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-3">
-            <div className="panel-surface p-5">
-              <ShieldCheck className="h-5 w-5 text-emerald-500" />
-              <h3 className="mt-3 text-sm font-semibold text-forge-ink">
-                Isolated 2/2 Replay Gate
-              </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-forge-muted">
-                Transient timeouts and one-off glitches are quarantined automatically. Only bugs
-                confirmed in two isolated replays become blocking findings.
-              </p>
-            </div>
-
-            <div className="panel-surface p-5">
-              <Lightbulb className="h-5 w-5 text-sky-500" />
-              <h3 className="mt-3 text-sm font-semibold text-forge-ink">
-                Root-Cause Forensics &amp; Heatmaps
-              </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-forge-muted">
-                Every verified defect includes suspected root cause, confidence %, suggested fix,
-                before/after screenshots, pixel regression diffing, and Playwright{' '}
-                <code className="font-mono">trace.zip</code>.
-              </p>
-            </div>
-
-            <div className="panel-surface p-5">
-              <FileCode2 className="h-5 w-5 text-amber-500" />
-              <h3 className="mt-3 text-sm font-semibold text-forge-ink">
-                Self-Healing <code className="font-mono">.spec.ts</code> Output
-              </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-forge-muted">
-                Generates editable ARIA-first Playwright tests with optional resilient fallback
-                locators and <code className="font-mono">test.step()</code> structure ready for your
-                repo.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 3-Step Workflow Showcase */}
-      <section className="border-y border-forge-border bg-forge-surface/40 px-4 py-14 sm:px-6">
-        <div className="mx-auto max-w-6xl">
-          <h2 className="text-xl font-bold tracking-tight text-forge-ink">
-            From preview deployment URL to PR regression test in 3 steps
-          </h2>
-          <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
-            <div className="panel-inset p-5">
-              <div className="flex items-center gap-2 font-mono text-xs font-semibold text-forge-accent">
-                <Terminal className="h-4 w-4" />
-                <span>STEP 01 · CRAWL</span>
-              </div>
-              <h3 className="mt-2 text-sm font-semibold text-forge-ink">
-                Configure Staging URL &amp; Guardrails
-              </h3>
-              <p className="mt-1 text-xs leading-relaxed text-forge-muted">
-                Whitelist staging domains, optionally attach AES-GCM encrypted auth cookies or TOTP
-                2FA seeds, and prioritize checkout/conversion flows.
-              </p>
-            </div>
-
-            <div className="panel-inset p-5">
-              <div className="flex items-center gap-2 font-mono text-xs font-semibold text-forge-accent">
-                <CheckCircle2 className="h-4 w-4" />
-                <span>STEP 02 · VERIFY 2/2</span>
-              </div>
-              <h3 className="mt-2 text-sm font-semibold text-forge-ink">
-                Inspect Timeline, Video &amp; Root Cause
-              </h3>
-              <p className="mt-1 text-xs leading-relaxed text-forge-muted">
-                Scrub every step before/after screenshot, compare mobile 390px overlaps, inspect
-                HTTP 500 payloads, and review the suggested fix.
-              </p>
-            </div>
-
-            <div className="panel-inset p-5">
-              <div className="flex items-center gap-2 font-mono text-xs font-semibold text-forge-accent">
-                <GitBranch className="h-4 w-4" />
-                <span>STEP 03 · SHIP</span>
-              </div>
-              <h3 className="mt-2 text-sm font-semibold text-forge-ink">
-                Export .spec.ts, JUnit XML or Issues
-              </h3>
-              <p className="mt-1 text-xs leading-relaxed text-forge-muted">
-                Verify the synthesized script live against staging, open a GitHub or Linear issue in
-                1 click, or gate CI via <code className="font-mono">npx qaforge-agent</code>.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Bottom Conversion Banner */}
-      <section className="px-4 py-14 sm:px-6">
-        <div className="panel-surface mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 p-6 sm:flex-row sm:items-center sm:p-8">
-          <div>
-            <h2 className="text-xl font-bold tracking-tight text-forge-ink">
-              Launch your first replay-verified audit now
+            <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight text-forge-ink">
+              From preview deployment URL to PR regression test in three stages
             </h2>
-            <p className="mt-1 text-sm text-forge-muted">
-              Try all interactive bug scenarios in the browser sandbox or inspect Growth &amp;
-              Enterprise deployment options.
+          </div>
+
+          <div className="mt-8 overflow-x-auto border-y border-forge-border">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-forge-border font-mono text-[11px] uppercase tracking-[0.12em] text-forge-muted">
+                <tr>
+                  <th className="py-3 pr-4">Stage</th>
+                  <th className="px-4 py-3">Action</th>
+                  <th className="py-3 pl-4">Safety &amp; Verification Contract</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-forge-border">
+                <tr>
+                  <td className="whitespace-nowrap py-4 pr-4 font-mono font-semibold text-forge-accent">
+                    01 · CRAWL
+                  </td>
+                  <td className="px-4 py-4 font-semibold text-forge-ink">
+                    Configure Staging URL &amp; Auth Vault
+                  </td>
+                  <td className="py-4 pl-4 text-forge-muted">
+                    Allowlist staging domains, optionally attach AES-GCM-256 encrypted cookies or
+                    TOTP 2FA seeds, and block destructive clicks.
+                  </td>
+                </tr>
+                <tr>
+                  <td className="whitespace-nowrap py-4 pr-4 font-mono font-semibold text-forge-accent">
+                    02 · VERIFY 2/2
+                  </td>
+                  <td className="px-4 py-4 font-semibold text-forge-ink">
+                    Inspect Timeline, Video &amp; Root Cause
+                  </td>
+                  <td className="py-4 pl-4 text-forge-muted">
+                    Scrub every step before/after screenshot, flag 390px mobile overlaps, inspect
+                    HTTP 500 or GraphQL 200 error payloads, and verify 2/2 determinism.
+                  </td>
+                </tr>
+                <tr>
+                  <td className="whitespace-nowrap py-4 pr-4 font-mono font-semibold text-forge-accent">
+                    03 · SHIP
+                  </td>
+                  <td className="px-4 py-4 font-semibold text-forge-ink">
+                    Export .spec.ts, JUnit XML or Fix PRs
+                  </td>
+                  <td className="py-4 pl-4 text-forge-muted">
+                    Re-run the synthesized test live against staging, open a GitHub or Linear issue,
+                    or gate CI via <code className="font-mono">npx qaforge-agent</code>.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      {/* Open Architectural Conversion Band (Zero enclosing card box) */}
+      <section className="px-4 py-16 sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 border-t-2 border-forge-ink pt-10 sm:flex-row sm:items-end">
+          <div>
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-forge-accent">
+              Ready When You Push
+            </p>
+            <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight text-forge-ink">
+              Launch your first replay-verified audit
+            </h2>
+            <p className="mt-1.5 max-w-xl text-sm text-forge-muted">
+              Run interactive bug scenarios in the browser sandbox or inspect deployment and VPC
+              runner pricing.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <AppLink
               to="/dashboard"
-              className="btn-press inline-flex h-10 items-center gap-2 rounded-lg bg-forge-accent px-4 text-xs font-semibold text-white hover:brightness-110"
+              className="btn-press inline-flex h-11 items-center gap-2 rounded-[2px] bg-forge-accent px-6 text-sm font-semibold text-white hover:brightness-110"
             >
-              <span>Start Free</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+              <span>Start Free Sandbox</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </AppLink>
             <AppLink
               to="/pricing"
-              className="btn-press inline-flex h-10 items-center rounded-lg border border-forge-border bg-forge-elevated px-4 text-xs font-semibold text-forge-ink hover:border-forge-accent"
+              className="btn-press inline-flex h-11 items-center rounded-[2px] border border-forge-border bg-transparent px-5 text-sm font-medium text-forge-ink hover:border-forge-accent hover:bg-forge-surface"
             >
               View Pricing
             </AppLink>

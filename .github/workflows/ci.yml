@@ -37,6 +37,9 @@ jobs:
       - name: Lint (ESLint)
         run: npm run lint
 
+      - name: Validate GitHub Workflows (actionlint)
+        uses: raven-actions/actionlint@v2
+
       - name: Typecheck (TypeScript + checkJs)
         run: npm run typecheck
 

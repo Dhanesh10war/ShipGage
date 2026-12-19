@@ -89,6 +89,14 @@ describe('Security Hardening & Product Telemetry (Phase 4)', () => {
         { 'cf-connecting-ip': '203.0.113.9', 'x-forwarded-for': '10.0.0.1' },
         '127.0.0.1'
       )
+    ).toBe('127.0.0.1');
+
+    expect(
+      resolveClientIp(
+        { 'cf-connecting-ip': '203.0.113.9', 'x-forwarded-for': '10.0.0.1' },
+        '127.0.0.1',
+        { QAFORGE_TRUST_PROXY: 'true' }
+      )
     ).toBe('203.0.113.9');
 
     const buckets = new Map<string, { count: number; resetAt: number }>();

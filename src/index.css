@@ -5,27 +5,28 @@
 @layer base {
   :root {
     color-scheme: light;
-    --forge-bg: 246 247 249;
-    --forge-surface: 255 255 255;
-    --forge-elevated: 239 242 247;
-    --forge-border: 218 224 234;
-    --forge-ink: 15 23 42;
-    --forge-muted: 71 85 105;
-    --forge-accent: 2 132 199;
-    --forge-code-bg: 13 17 23;
+    --forge-bg: 245 243 238;
+    --forge-surface: 250 249 245;
+    --forge-elevated: 237 234 226;
+    --forge-border: 214 209 198;
+    --forge-ink: 24 23 20;
+    --forge-muted: 92 89 82;
+    --forge-accent: 15 76 129;
+    --forge-code-bg: 18 20 24;
     --ease-out-expo: cubic-bezier(0.23, 1, 0.32, 1);
   }
 
   html.dark {
     color-scheme: dark;
-    --forge-bg: 9 11 14;
-    --forge-surface: 16 19 24;
-    --forge-elevated: 23 27 34;
-    --forge-border: 35 41 52;
-    --forge-ink: 244 246 249;
-    --forge-muted: 148 163 184;
-    --forge-accent: 14 165 233;
-    --forge-code-bg: 7 9 12;
+    --forge-bg: 14 16 18;
+    --forge-surface: 21 24 28;
+    --forge-elevated: 29 33 39;
+    --forge-border: 46 51 59;
+    --forge-ink: 242 240 235;
+    --forge-muted: 156 163 175;
+    --forge-accent: 14 90 138;
+    --forge-accent-link: 96 178 232;
+    --forge-code-bg: 10 12 14;
   }
 
   body {
@@ -33,6 +34,15 @@
     color: rgb(var(--forge-ink));
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   }
+
+  :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid rgb(var(--forge-accent-link, var(--forge-accent)));
+    outline-offset: 2px;
+  }
+}
+
+html.dark .text-forge-accent {
+  color: rgb(96 178 232 / var(--tw-text-opacity, 1));
 }
 
 /* Precision Workbench Scrollbars */
@@ -47,7 +57,7 @@
 
 ::-webkit-scrollbar-thumb {
   background: rgb(var(--forge-border));
-  border-radius: 9999px;
+  border-radius: 2px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
@@ -66,28 +76,32 @@
 }
 
 @layer components {
+  .ledger-kicker {
+    @apply inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-forge-muted;
+  }
+
   .badge-passed {
-    @apply inline-flex items-center gap-1.5 rounded-md border border-emerald-600/30 bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300;
+    @apply inline-flex items-center gap-1.5 border-b border-emerald-700/50 pb-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-800 dark:border-emerald-400/50 dark:text-emerald-300;
   }
 
   .badge-failed {
-    @apply inline-flex items-center gap-1.5 rounded-md border border-rose-600/30 bg-rose-500/10 px-2 py-0.5 text-xs font-medium text-rose-700 dark:text-rose-300;
+    @apply inline-flex items-center gap-1.5 border-b border-rose-700/50 pb-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-rose-800 dark:border-rose-400/50 dark:text-rose-300;
   }
 
   .badge-running {
-    @apply inline-flex items-center gap-1.5 rounded-md border border-sky-600/35 bg-sky-500/10 px-2 py-0.5 text-xs font-medium text-sky-700 dark:text-sky-300;
+    @apply inline-flex items-center gap-1.5 border-b border-sky-700/50 pb-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-sky-800 dark:border-sky-400/50 dark:text-sky-300;
   }
 
   .badge-warning {
-    @apply inline-flex items-center gap-1.5 rounded-md border border-amber-600/30 bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300;
+    @apply inline-flex items-center gap-1.5 border-b border-amber-700/50 pb-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-amber-800 dark:border-amber-400/50 dark:text-amber-300;
   }
 
   .panel-surface {
-    @apply rounded-xl border border-forge-border bg-forge-surface shadow-sm dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04),0_8px_24px_-16px_rgba(0,0,0,0.8)];
+    @apply rounded-none border border-forge-border bg-forge-surface;
   }
 
   .panel-inset {
-    @apply rounded-lg border border-forge-border/80 bg-forge-bg/75;
+    @apply rounded-none border border-forge-border bg-forge-bg;
   }
 
   .btn-press {

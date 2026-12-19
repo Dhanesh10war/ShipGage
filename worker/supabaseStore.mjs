@@ -183,11 +183,13 @@ export async function getOrgBillingStatus(cfg, orgId, fetchFn = globalThis.fetch
     stripeCustomerId: sub?.stripe_customer_id || null,
     currentPeriodEnd: sub?.current_period_end || null,
     runsUsedCurrentMonth: Number(quota?.runs_used_current_month ?? 0),
+    reservedUnitsCurrentMonth: Number(quota?.reserved_units_current_month ?? 0),
     monthlyRunLimit: Number(
       quota?.monthly_run_limit ??
         PLAN_MONTHLY_LIMITS[/** @type {'starter'|'growth'|'enterprise'} */ (planTier)] ??
         150
     ),
+    meteringUnit: 'compute_units',
   };
 }
 
@@ -206,6 +208,7 @@ export async function getOrgBillingStatus(cfg, orgId, fetchFn = globalThis.fetch
  */
 export async function upsertOrgSubscription(cfg, params, fetchFn = globalThis.fetch) {
   const limit = PLAN_MONTHLY_LIMITS[params.planTier] ?? 150;
+  const isFreeTier = params.planTier === 'starter';
   await Promise.all([
     fetchFn(`${cfg.url}/rest/v1/org_subscriptions?on_conflict=org_id`, {
       method: 'POST',
@@ -230,6 +233,13 @@ export async function upsertOrgSubscription(cfg, params, fetchFn = globalThis.fe
         updated_at: new Date().toISOString(),
       }),
     }),
+    fetchFn(`${cfg.url}/rest/v1/organizations?id=eq.${encodeURIComponent(params.orgId)}`, {
+      method: 'PATCH',
+      headers: buildServiceHeaders(cfg, { Prefer: 'return=minimal' }),
+      body: JSON.stringify({
+        is_free_tier: isFreeTier,
+      }),
+    }).catch(() => {}),
   ]);
 }
 

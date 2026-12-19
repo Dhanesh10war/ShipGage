@@ -1,4 +1,4 @@
-import type { A11yNode, A11yRole, BoundingBox } from '../types';
+import type { A11yNode, A11yRole, BoundingBox, CoverageGap } from '../types';
 
 export const DESTRUCTIVE_ACTION_KEYWORDS = [
   'delete',
@@ -44,8 +44,110 @@ export interface RawDomA11yItem {
   disabled: boolean;
   isAlreadyActive: boolean;
   inGlobalNav: boolean;
+  inShadowDom?: boolean;
+  frameChain?: string[];
   boundingBox: BoundingBox;
   isClipped: boolean;
+}
+
+export interface CdpSessionLike {
+  send: {
+    (method: 'DOM.getDocument', params?: { depth?: number; pierce?: boolean }): Promise<unknown>;
+    (method: 'Accessibility.getFullAXTree', params?: Record<string, unknown>): Promise<unknown>;
+  };
+}
+
+export interface CdpShadowAndAxResult {
+  closedShadowGaps: CoverageGap[];
+  axNodeCount: number;
+  openShadowRootsCount: number;
+}
+
+/**
+ * Inspects a frame via Chrome DevTools Protocol (`DOM.getDocument({ depth: -1, pierce: true })` +
+ * `Accessibility.getFullAXTree()`), counting open shadow roots and logging closed shadow roots
+ * as `coverage_gap` entries rather than defects.
+ */
+export async function detectCdpShadowAndAxInfo(
+  cdp: CdpSessionLike,
+  frameUrl?: string
+): Promise<CdpShadowAndAxResult> {
+  const closedShadowGaps: CoverageGap[] = [];
+  let openShadowRootsCount = 0;
+  let axNodeCount = 0;
+
+  try {
+    const domDoc = (await cdp.send('DOM.getDocument', { depth: -1, pierce: true })) as {
+      root?: Record<string, unknown>;
+    } | null;
+    const queue: Array<Record<string, unknown>> = [];
+    if (domDoc && typeof domDoc.root === 'object' && domDoc.root !== null) {
+      queue.push(domDoc.root);
+    }
+
+    while (queue.length > 0) {
+      const node = queue.shift()!;
+      const shadowRoots = Array.isArray(node.shadowRoots)
+        ? (node.shadowRoots as Array<Record<string, unknown>>)
+        : [];
+      for (const sr of shadowRoots) {
+        const srType = String(sr.shadowRootType || '');
+        if (srType === 'closed') {
+          const hostName = String(
+            node.localName || node.nodeName || 'custom-element'
+          ).toLowerCase();
+          closedShadowGaps.push({
+            type: 'closed_shadow_root',
+            frameUrl,
+            selector: hostName,
+            reason: `Closed shadow root on <${hostName}> cannot be pierced cleanly by DOM inspection.`,
+            ts: new Date().toISOString(),
+          });
+        } else if (srType === 'open') {
+          openShadowRootsCount += 1;
+        }
+        queue.push(sr);
+      }
+      if (Array.isArray(node.children)) {
+        for (const child of node.children as Array<Record<string, unknown>>) {
+          queue.push(child);
+        }
+      }
+      if (node.contentDocument && typeof node.contentDocument === 'object') {
+        queue.push(node.contentDocument as Record<string, unknown>);
+      }
+    }
+  } catch {
+    // Ignore CDP DOM failures when frame navigates mid-inspection
+  }
+
+  try {
+    const axTree = (await cdp.send('Accessibility.getFullAXTree')) as {
+      nodes?: unknown[];
+    } | null;
+    if (Array.isArray(axTree?.nodes)) {
+      axNodeCount = axTree.nodes.length;
+    }
+  } catch {
+    // Ignore unavailable AXTree on detached targets
+  }
+
+  return { closedShadowGaps, axNodeCount, openShadowRootsCount };
+}
+
+/**
+ * Wraps a base `page.*` locator expression in a `page.frameLocator(...)` chain when the target
+ * resides inside one or more nested iframes.
+ */
+export function applyFrameChainToLocator(locator: string, frameChain?: string[]): string {
+  if (!frameChain || frameChain.length === 0) return locator;
+  const escapedChain = frameChain
+    .map((sel) => `.frameLocator('${sel.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')`)
+    .join('');
+  if (locator.startsWith('page.')) {
+    return `page${escapedChain}.${locator.slice(5)}`;
+  }
+  return locator;
 }
 
 export interface RawDomSnapshot {
@@ -237,21 +339,57 @@ export function collectDomA11ySnapshot(params: {
     return null;
   };
 
-  const resolveLabel = (el: Element): string | undefined => {
+  const resolveLabel = (el: Element, scopeRoot: Document | ShadowRoot): string | undefined => {
     const id = el.getAttribute('id');
     if (id) {
       const escapedId = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(id) : id;
-      const lbl = doc.querySelector(`label[for="${escapedId}"]`);
+      const lbl =
+        scopeRoot.querySelector(`label[for="${escapedId}"]`) ??
+        doc.querySelector(`label[for="${escapedId}"]`);
       if (lbl?.textContent?.trim()) return lbl.textContent.trim();
     }
     const wrap = el.closest('label');
     return wrap?.textContent?.trim() || undefined;
   };
 
-  const elements = Array.from(doc.querySelectorAll(params.selector));
+  // Traverse Document + all open ShadowRoot trees iteratively so custom web components are inspected cleanly
+  const rootEntries: Array<{ root: Document | ShadowRoot; inShadow: boolean }> = [
+    { root: doc, inShadow: false },
+  ];
+  const discoveredRoots: Array<{ root: Document | ShadowRoot; inShadow: boolean }> = [];
+  while (rootEntries.length > 0) {
+    const current = rootEntries.shift()!;
+    discoveredRoots.push(current);
+    const descendants = Array.from(current.root.querySelectorAll('*'));
+    for (const host of descendants) {
+      if ((host as HTMLElement).shadowRoot) {
+        rootEntries.push({ root: (host as HTMLElement).shadowRoot!, inShadow: true });
+      }
+    }
+  }
+
+  const collectedTargets: Array<{ el: Element; root: Document | ShadowRoot; inShadow: boolean }> =
+    [];
+  let hasActiveSpinner = false;
+
+  for (const entry of discoveredRoots) {
+    if (
+      !hasActiveSpinner &&
+      entry.root.querySelector(
+        '[aria-busy="true"], [role="progressbar"], [data-loading="true"], .animate-spin'
+      )
+    ) {
+      hasActiveSpinner = true;
+    }
+    const matched = Array.from(entry.root.querySelectorAll(params.selector));
+    for (const el of matched) {
+      collectedTargets.push({ el, root: entry.root, inShadow: entry.inShadow });
+    }
+  }
+
   const items: RawDomA11yItem[] = [];
 
-  elements.forEach((el, idx) => {
+  collectedTargets.forEach(({ el, root, inShadow }, idx) => {
     const rect = typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null;
     if (requireVisible && (!rect || rect.width <= 0 || rect.height <= 0)) return;
 
@@ -259,7 +397,7 @@ export function collectDomA11ySnapshot(params: {
     if (!role) return;
 
     const ariaLabel = el.getAttribute('aria-label')?.trim();
-    const labelText = resolveLabel(el);
+    const labelText = resolveLabel(el, root);
     const placeholder = el.getAttribute('placeholder')?.trim() || undefined;
     const titleAttr = el.getAttribute('title')?.trim();
     const tag = el.tagName.toLowerCase();
@@ -310,6 +448,7 @@ export function collectDomA11ySnapshot(params: {
         el.getAttribute('aria-current') === 'page' ||
         el.getAttribute('aria-current') === 'true',
       inGlobalNav: Boolean(el.closest('header, nav, [role="navigation"]')),
+      inShadowDom: inShadow,
       boundingBox: rect
         ? {
             x: Math.round(rect.left * 100) / 100,
@@ -332,12 +471,6 @@ export function collectDomA11ySnapshot(params: {
     h = Math.imul(h, 16777619);
   }
 
-  const hasActiveSpinner = Boolean(
-    doc.querySelector(
-      '[aria-busy="true"], [role="progressbar"], [data-loading="true"], .animate-spin'
-    )
-  );
-
   return {
     items,
     domSignature: (h >>> 0).toString(16).padStart(8, '0'),
@@ -350,14 +483,32 @@ export function collectDomA11ySnapshot(params: {
 }
 
 /**
- * Checks whether a DOM Document currently shows an unresolved loading spinner or aria-busy indicator.
+ * Checks whether a DOM Document (including any open ShadowRoot subtrees) currently shows an
+ * unresolved loading spinner or aria-busy indicator.
  */
 export function detectActiveSpinnerInDocument(doc: Document): boolean {
-  return Boolean(
-    doc.querySelector(
-      '[aria-busy="true"], [role="progressbar"], [data-loading="true"], .animate-spin'
-    )
-  );
+  const stack: Array<Document | ShadowRoot> = [doc];
+  while (stack.length > 0) {
+    const root = stack.shift()!;
+    if (
+      root.querySelector(
+        '[aria-busy="true"], [role="progressbar"], [data-loading="true"], .animate-spin'
+      )
+    ) {
+      return true;
+    }
+    const all = Array.from(root.querySelectorAll('*'));
+    for (const el of all) {
+      if ((el as HTMLElement).shadowRoot) {
+        stack.push(hostShadow(el) as ShadowRoot);
+      }
+    }
+  }
+  return false;
+}
+
+function hostShadow(el: Element): ShadowRoot | null {
+  return (el as HTMLElement).shadowRoot;
 }
 
 /**
@@ -372,7 +523,7 @@ export function normalizeRawA11yItems(
   return items.map((item) => {
     const isSyntheticId = item.id.startsWith('a11y-') || item.id.startsWith('pw-');
     const cleanId = isSyntheticId ? undefined : item.id;
-    const semanticLocator = buildSemanticLocator({
+    const rawLocator = buildSemanticLocator({
       role: item.role,
       name: item.name,
       label: item.label,
@@ -380,8 +531,10 @@ export function normalizeRawA11yItems(
       id: cleanId,
       testId: item.testId,
     });
+    const frameChain = item.frameChain;
+    const semanticLocator = applyFrameChainToLocator(rawLocator, frameChain);
     const fallbackLocators = buildFallbackLocators({
-      primaryLocator: semanticLocator,
+      primaryLocator: rawLocator,
       role: item.role,
       name: item.name,
       label: item.label,
@@ -389,7 +542,7 @@ export function normalizeRawA11yItems(
       id: cleanId,
       testId: item.testId,
       tagName: item.tagName,
-    });
+    }).map((loc) => applyFrameChainToLocator(loc, frameChain));
     return {
       id: item.id,
       role: item.role,
@@ -408,6 +561,8 @@ export function normalizeRawA11yItems(
       disabled: item.disabled,
       isAlreadyActive: item.isAlreadyActive,
       inGlobalNav: item.inGlobalNav,
+      inShadowDom: item.inShadowDom,
+      frameChain,
       destructiveBlocked:
         blockDestructive &&
         (item.role === 'button' || item.role === 'link' || item.role === 'menuitem')

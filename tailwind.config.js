@@ -5,9 +5,17 @@ export default {
   theme: {
     extend: {
       fontFamily: {
+        display: [
+          '"Newsreader"',
+          '"Iowan Old Style"',
+          '"Palatino Linotype"',
+          '"Book Antiqua"',
+          'Georgia',
+          'serif',
+        ],
         sans: [
-          '"Inter"',
           '"IBM Plex Sans"',
+          '"Avenir Next"',
           'ui-sans-serif',
           'system-ui',
           '-apple-system',
@@ -16,8 +24,8 @@ export default {
           'sans-serif',
         ],
         mono: [
-          '"JetBrains Mono"',
           '"IBM Plex Mono"',
+          '"JetBrains Mono"',
           'ui-monospace',
           'SFMono-Regular',
           'Menlo',

@@ -2,9 +2,10 @@
   "name": "qaforge",
   "private": true,
   "version": "1.0.0",
-  "description": "QAForge — Autonomous Web QA & Regression Testing Agent",
+  "description": "ShipGage — Autonomous Web QA & Regression Verification Platform",
   "type": "module",
   "bin": {
+    "shipgage": "./scripts/qaforge-agent.mjs",
     "qaforge-agent": "./scripts/qaforge-agent.mjs"
   },
   "scripts": {
@@ -19,14 +20,22 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "e2e": "node scripts/verify-mock-targets.mjs && node scripts/verify-synthesized-spec.mjs && node scripts/verify-worker-e2e.mjs && node scripts/verify-ui-e2e.mjs && node scripts/verify-distributed-e2e.mjs && node scripts/verify-engine-v2-e2e.mjs && node scripts/verify-fix-patches-e2e.mjs && node scripts/verify-analytics-share-e2e.mjs && node scripts/verify-deployments-e2e.mjs",
+    "chaos": "node scripts/chaos.mjs",
+    "load:500": "node scripts/load-500.mjs",
     "audit": "node scripts/run-audit.mjs"
   },
   "dependencies": {
+    "@types/three": "^0.187.0",
     "clsx": "^2.1.1",
     "lucide-react": "^0.468.0",
+    "pg": "^8.23.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "tailwind-merge": "^2.5.5"
+    "redis": "^6.4.0",
+    "source-map-js": "^1.2.4",
+    "tailwind-merge": "^2.5.5",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -34,6 +43,7 @@
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.0.1",
     "@types/node": "22.20.5",
+    "@types/pg": "^8.23.1",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^4.3.4",

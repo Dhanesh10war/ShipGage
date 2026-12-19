@@ -72,9 +72,22 @@ export function saveSupabaseConfig(config: SupabaseConfig | null): void {
     window.localStorage.removeItem(SUPABASE_CONFIG_KEY);
     return;
   }
+  const normalizedUrl = config.url.trim().replace(/\/+$/, '');
+  let parsed: URL;
+  try {
+    parsed = new URL(normalizedUrl);
+  } catch {
+    throw new Error('Invalid Supabase URL format.');
+  }
+  const isLocalDev =
+    parsed.protocol === 'http:' &&
+    (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+  if (parsed.protocol !== 'https:' && !isLocalDev) {
+    throw new Error('Supabase URL must use HTTPS (except localhost for local development).');
+  }
   window.localStorage.setItem(
     SUPABASE_CONFIG_KEY,
-    JSON.stringify({ url: config.url.trim().replace(/\/+$/, ''), anonKey: config.anonKey.trim() })
+    JSON.stringify({ url: normalizedUrl, anonKey: config.anonKey.trim() })
   );
 }
 
@@ -300,6 +313,7 @@ export interface BillingSummary {
   status: string;
   stripeCustomerId?: string | null;
   runsUsedCurrentMonth: number;
+  reservedUnitsCurrentMonth?: number;
   monthlyRunLimit: number;
 }
 
@@ -703,9 +717,12 @@ export async function revokeOrganizationApiKey(params: {
   keyId: string;
   fetchFn?: typeof fetch;
 }): Promise<void> {
+  if (!params.session.orgId?.trim()) {
+    throw new Error('Organization context is required to revoke an API key.');
+  }
   const fetchImpl = params.fetchFn ?? globalThis.fetch;
   const res = await fetchImpl(
-    `${params.config.url}/rest/v1/api_keys?id=eq.${encodeURIComponent(params.keyId)}`,
+    `${params.config.url}/rest/v1/api_keys?id=eq.${encodeURIComponent(params.keyId)}&org_id=eq.${encodeURIComponent(params.session.orgId)}`,
     {
       method: 'PATCH',
       headers: buildRestHeaders(params.config, params.session.accessToken, {
@@ -754,9 +771,84 @@ export async function fetchBillingSummaryFromSupabase(params: {
     status: String(sub?.status ?? 'active'),
     stripeCustomerId: typeof sub?.stripe_customer_id === 'string' ? sub.stripe_customer_id : null,
     runsUsedCurrentMonth: Number(quota?.runs_used_current_month ?? 0),
+    reservedUnitsCurrentMonth: Number(quota?.reserved_units_current_month ?? 0),
     monthlyRunLimit: Number(
       quota?.monthly_run_limit ??
         (planTier === 'enterprise' ? 25000 : planTier === 'growth' ? 2000 : 150)
     ),
   };
+}
+
+/**
+ * Deletes remote organization projects/runs (cascading test_runs, defects, and scripts via DB FK)
+ * and revokes organization CI API keys under the caller's authenticated Supabase JWT + RLS scope,
+ * then clears local Supabase credentials.
+ */
+export async function deleteOrganizationWorkspaceData(params: {
+  config: SupabaseConfig;
+  session: SupabaseSession;
+  fetchFn?: typeof fetch;
+}): Promise<void> {
+  if (!params.session.orgId?.trim()) {
+    throw new Error('Organization context is required for remote workspace deletion.');
+  }
+  const fetchImpl = params.fetchFn ?? globalThis.fetch;
+  const headers = buildRestHeaders(params.config, params.session.accessToken, {
+    Prefer: 'return=minimal',
+  });
+  const orgFilter = `org_id=eq.${encodeURIComponent(params.session.orgId)}`;
+
+  const [projRes, keysRes] = await Promise.all([
+    fetchImpl(`${params.config.url}/rest/v1/projects?${orgFilter}`, {
+      method: 'DELETE',
+      headers,
+    }),
+    fetchImpl(`${params.config.url}/rest/v1/api_keys?${orgFilter}&revoked_at=is.null`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ revoked_at: new Date().toISOString() }),
+    }),
+  ]);
+
+  if (!projRes.ok) {
+    const err = await projRes.text().catch(() => '');
+    throw new Error(err || `Failed to delete remote workspace projects (HTTP ${projRes.status})`);
+  }
+  if (!keysRes.ok && keysRes.status !== 403) {
+    const err = await keysRes.text().catch(() => '');
+    throw new Error(err || `Failed to revoke remote API keys (HTTP ${keysRes.status})`);
+  }
+
+  clearSupabaseStorage();
+}
+
+/**
+ * Deletes specific project records by ID within the authenticated user's organization scope.
+ */
+export async function deleteProjectsFromSupabase(params: {
+  config: SupabaseConfig;
+  session: SupabaseSession;
+  projectIds: string[];
+  fetchFn?: typeof fetch;
+}): Promise<void> {
+  const cleanIds = Array.from(new Set(params.projectIds.map((id) => id.trim()).filter(Boolean)));
+  if (cleanIds.length === 0 || !params.session.orgId?.trim()) return;
+
+  const fetchImpl = params.fetchFn ?? globalThis.fetch;
+  const headers = buildRestHeaders(params.config, params.session.accessToken, {
+    Prefer: 'return=minimal',
+  });
+  const encodedIds = cleanIds.map((id) => encodeURIComponent(id)).join(',');
+  const orgFilter = `org_id=eq.${encodeURIComponent(params.session.orgId)}`;
+  const res = await fetchImpl(
+    `${params.config.url}/rest/v1/projects?${orgFilter}&id=in.(${encodedIds})`,
+    {
+      method: 'DELETE',
+      headers,
+    }
+  );
+  if (!res.ok) {
+    const err = await res.text().catch(() => '');
+    throw new Error(err || `Failed to delete remote project(s) (HTTP ${res.status})`);
+  }
 }

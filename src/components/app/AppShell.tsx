@@ -35,10 +35,16 @@ export function AppShell({ currentPath, runsCount, monthlyLimit = 150, children 
 
   return (
     <div className="flex min-h-screen bg-forge-bg text-forge-ink">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-[4px] focus:bg-forge-accent focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+      >
+        Skip to main content
+      </a>
       {/* Desktop Collapsible Sidebar */}
       <aside
         aria-label="Workspace navigation"
-        className={`hidden shrink-0 flex-col justify-between border-r border-forge-border bg-forge-surface/80 transition-[width] duration-150 lg:flex ${
+        className={`hidden shrink-0 flex-col justify-between border-r border-forge-border bg-forge-surface transition-[width] duration-150 lg:flex ${
           collapsed ? 'w-16' : 'w-56'
         }`}
       >
@@ -53,7 +59,7 @@ export function AppShell({ currentPath, runsCount, monthlyLimit = 150, children 
               type="button"
               onClick={() => setCollapsed((v) => !v)}
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="btn-press inline-flex h-8 w-8 items-center justify-center rounded-md text-forge-muted hover:bg-forge-elevated hover:text-forge-ink"
+              className="btn-press inline-flex h-8 w-8 items-center justify-center rounded-[3px] text-forge-muted hover:bg-forge-elevated hover:text-forge-ink"
             >
               {collapsed ? (
                 <PanelLeftOpen className="h-4 w-4" />
@@ -72,9 +78,9 @@ export function AppShell({ currentPath, runsCount, monthlyLimit = 150, children 
                   key={item.to}
                   to={item.to}
                   title={collapsed ? item.label : undefined}
-                  className={`btn-press flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium ${
+                  className={`btn-press flex items-center gap-2.5 rounded-[4px] px-2.5 py-2 text-xs font-medium ${
                     active
-                      ? 'bg-sky-500/10 text-forge-ink'
+                      ? 'bg-forge-accent/10 text-forge-ink'
                       : 'text-forge-muted hover:bg-forge-elevated hover:text-forge-ink'
                   }`}
                 >
@@ -98,7 +104,7 @@ export function AppShell({ currentPath, runsCount, monthlyLimit = 150, children 
                   {usedRuns}/{monthlyLimit}
                 </span>
               </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-forge-border">
+              <div className="h-1.5 w-full overflow-hidden rounded-[2px] bg-forge-border">
                 <div className="h-full bg-forge-accent" style={{ width: `${pct}%` }} />
               </div>
               <AppLink
@@ -117,7 +123,7 @@ export function AppShell({ currentPath, runsCount, monthlyLimit = 150, children 
       <div className="flex min-w-0 flex-1 flex-col">
         <nav
           aria-label="Mobile workspace links"
-          className="flex items-center gap-1.5 overflow-x-auto border-b border-forge-border bg-forge-surface px-4 py-2 text-[11px] lg:hidden"
+          className="flex items-center gap-4 overflow-x-auto border-b border-forge-border bg-forge-surface px-4 text-xs lg:hidden"
         >
           {APP_NAV_ITEMS.map((item) => {
             const active = currentPath === item.to;
@@ -125,10 +131,10 @@ export function AppShell({ currentPath, runsCount, monthlyLimit = 150, children 
               <AppLink
                 key={item.to}
                 to={item.to}
-                className={`shrink-0 rounded-md border px-2.5 py-1 font-medium ${
+                className={`-mb-px shrink-0 whitespace-nowrap border-b-2 py-2.5 font-medium transition-colors ${
                   active
-                    ? 'border-forge-accent bg-sky-500/10 text-forge-ink'
-                    : 'border-forge-border bg-forge-bg text-forge-muted'
+                    ? 'border-forge-accent text-forge-ink'
+                    : 'border-transparent text-forge-muted hover:text-forge-ink'
                 }`}
               >
                 {item.label}
@@ -137,7 +143,9 @@ export function AppShell({ currentPath, runsCount, monthlyLimit = 150, children 
           })}
         </nav>
 
-        <div className="min-w-0 flex-1">{children}</div>
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 pb-16 outline-none lg:pb-0">
+          {children}
+        </main>
       </div>
 
       <HelpWidget />

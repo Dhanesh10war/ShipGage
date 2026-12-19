@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, Download, FileJson, Loader2 } from 'lucide-react';
 import { formatRunAsJunitXml } from '../engine/junitFormatter';
-import type { DetectedDefect, PlaywrightScript, Project, TestRun } from '../types';
+import type {
+  DefectDisposition,
+  DetectedDefect,
+  FixProposal,
+  PlaywrightScript,
+  Project,
+  TestRun,
+} from '../types';
 import { DefectEvidencePane } from './DefectEvidencePane';
 import { TimelineScrubberPane } from './TimelineScrubberPane';
 
@@ -12,6 +19,13 @@ interface DefectInspectorProps {
   baselineScreenshotUrl?: string;
   onOpenCodeModal: (script: PlaywrightScript, defect: DetectedDefect | null) => void;
   onOpenGitHubModal: (defect: DetectedDefect, script?: PlaywrightScript) => void;
+  onApproveBaseline?: (defect: DetectedDefect) => Promise<void> | void;
+  onRejectBaseline?: (defect: DetectedDefect) => Promise<void> | void;
+  onOpenFixPr?: (defect: DetectedDefect, proposal: FixProposal) => Promise<void> | void;
+  onDispositionDefect?: (
+    defect: DetectedDefect,
+    disposition: DefectDisposition
+  ) => Promise<void> | void;
   onNotify?: (title: string, detail?: string) => void;
 }
 
@@ -51,6 +65,10 @@ export function DefectInspector({
   baselineScreenshotUrl,
   onOpenCodeModal,
   onOpenGitHubModal,
+  onApproveBaseline,
+  onRejectBaseline,
+  onOpenFixPr,
+  onDispositionDefect,
   onNotify,
 }: DefectInspectorProps) {
   const [selectedDefectIdx, setSelectedDefectIdx] = useState(0);
@@ -158,7 +176,7 @@ export function DefectInspector({
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-semibold text-forge-ink">
-              Split-Screen Defect Inspector —{' '}
+              Split-Screen Defect Inspector:{' '}
               <span className="font-mono text-forge-accent">{run.id}</span>
             </h2>
             {defects.length > 1 && (
@@ -183,7 +201,7 @@ export function DefectInspector({
                   triggerFileDownload(`${run.id}-junit.xml`, xml, 'application/xml');
                   onNotify?.('Exported JUnit XML', `${run.id}-junit.xml`);
                 }}
-                className="btn-press inline-flex h-7 items-center gap-1 rounded-md border border-forge-border bg-forge-elevated px-2 text-[11px] font-medium text-forge-ink hover:border-forge-accent"
+                className="btn-press inline-flex h-7 items-center gap-1 rounded-[3px] border border-forge-border bg-forge-elevated px-2 text-[11px] font-medium text-forge-ink hover:border-forge-accent"
               >
                 <Download className="h-3 w-3" />
                 <span>JUnit XML</span>
@@ -195,7 +213,7 @@ export function DefectInspector({
                   triggerFileDownload(`${run.id}-report.json`, json, 'application/json');
                   onNotify?.('Exported Run JSON', `${run.id}-report.json`);
                 }}
-                className="btn-press inline-flex h-7 items-center gap-1 rounded-md border border-forge-border bg-forge-elevated px-2 text-[11px] font-medium text-forge-ink hover:border-forge-accent"
+                className="btn-press inline-flex h-7 items-center gap-1 rounded-[3px] border border-forge-border bg-forge-elevated px-2 text-[11px] font-medium text-forge-ink hover:border-forge-accent"
               >
                 <FileJson className="h-3 w-3" />
                 <span>Run JSON</span>
@@ -207,7 +225,7 @@ export function DefectInspector({
             <div
               role="group"
               aria-label="Filter findings by verification"
-              className="flex rounded-md border border-forge-border bg-forge-bg p-0.5 text-[11px]"
+              className="flex rounded-[3px] border border-forge-border bg-forge-bg p-0.5 text-[11px]"
             >
               {(['ALL', 'VERIFIED', 'FLAKY'] as const).map((mode) => (
                 <button
@@ -218,7 +236,7 @@ export function DefectInspector({
                     setSelectedDefectIdx(0);
                     setStepCursor(null);
                   }}
-                  className={`btn-press rounded px-2 py-0.5 capitalize ${
+                  className={`btn-press rounded-[2px] px-2 py-0.5 capitalize ${
                     defectFilter === mode
                       ? 'bg-forge-accent text-white'
                       : 'text-forge-muted hover:text-forge-ink'
@@ -246,14 +264,14 @@ export function DefectInspector({
                       setStepCursor(null);
                       setIsPlaying(false);
                     }}
-                    className={`btn-press inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium ${
+                    className={`btn-press inline-flex items-center gap-1.5 rounded-[4px] border px-2.5 py-1 text-xs font-medium ${
                       isSelected
-                        ? 'border-forge-accent bg-sky-500/10 text-forge-ink shadow-sm'
+                        ? 'border-forge-accent bg-forge-accent/10 text-forge-ink'
                         : 'border-forge-border bg-forge-bg text-forge-muted hover:text-forge-ink'
                     }`}
                   >
                     <span
-                      className={`h-1.5 w-1.5 rounded-full ${
+                      className={`h-1.5 w-1.5 rounded-[1px] ${
                         isVerified ? 'bg-rose-500' : 'bg-amber-500'
                       }`}
                     />
@@ -276,7 +294,7 @@ export function DefectInspector({
       {run.status === 'RUNNING' && (
         <div
           aria-label="Live audit execution stages"
-          className="grid grid-cols-2 gap-2 border-b border-forge-border bg-forge-bg/60 px-4 py-2.5 sm:grid-cols-4 sm:px-5"
+          className="grid grid-cols-2 gap-2 border-b border-forge-border bg-forge-bg px-4 py-2.5 sm:grid-cols-4 sm:px-5"
         >
           {AUDIT_PIPELINE_PHASES.map((phase, idx) => {
             const done = idx < activePhaseIdx;
@@ -284,20 +302,20 @@ export function DefectInspector({
             return (
               <div
                 key={phase.id}
-                className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium ${
+                className={`flex items-center gap-2 rounded-[4px] border px-2.5 py-1.5 text-[11px] font-medium ${
                   current
-                    ? 'border-sky-500/45 bg-sky-500/10 text-sky-700 dark:text-sky-300'
+                    ? 'border-sky-700/45 bg-sky-500/10 text-sky-800 dark:text-sky-300'
                     : done
-                      ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                      : 'border-forge-border/60 bg-forge-surface/60 text-forge-muted'
+                      ? 'border-emerald-700/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300'
+                      : 'border-forge-border bg-forge-surface text-forge-muted'
                 }`}
               >
                 {done ? (
-                  <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                  <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                 ) : current ? (
-                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-sky-500" />
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-sky-600 dark:text-sky-400" />
                 ) : (
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-forge-muted/40" />
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-[1px] bg-forge-muted/40" />
                 )}
                 <span className="truncate">{phase.label}</span>
               </div>
@@ -338,6 +356,10 @@ export function DefectInspector({
           playwrightBridgeAvailable={playwrightBridgeAvailable}
           onOpenCodeModal={(script) => onOpenCodeModal(script, activeDefect)}
           onOpenGitHubModal={onOpenGitHubModal}
+          onApproveBaseline={onApproveBaseline}
+          onRejectBaseline={onRejectBaseline}
+          onOpenFixPr={onOpenFixPr}
+          onDispositionDefect={onDispositionDefect}
           onNotify={onNotify}
         />
       </div>

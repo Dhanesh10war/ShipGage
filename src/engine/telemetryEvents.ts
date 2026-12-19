@@ -20,10 +20,34 @@ export interface ProductAnalyticsEvent {
 }
 
 const ANALYTICS_STORAGE_KEY = 'qaforge_analytics_v1';
+const TELEMETRY_OPTOUT_KEY = 'qaforge_telemetry_optout_v1';
 const MAX_STORED_EVENTS = 200;
 
 function hasLocalStorage(): boolean {
   return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
+}
+
+export function isTelemetryOptedOut(): boolean {
+  if (!hasLocalStorage()) return false;
+  try {
+    return window.localStorage.getItem(TELEMETRY_OPTOUT_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function setTelemetryOptedOut(optedOut: boolean): void {
+  if (!hasLocalStorage()) return;
+  try {
+    if (optedOut) {
+      window.localStorage.setItem(TELEMETRY_OPTOUT_KEY, 'true');
+      clearProductEvents();
+    } else {
+      window.localStorage.removeItem(TELEMETRY_OPTOUT_KEY);
+    }
+  } catch {
+    // Ignore storage unavailability
+  }
 }
 
 export function loadProductEvents(): ProductAnalyticsEvent[] {
@@ -48,7 +72,8 @@ export function clearProductEvents(): void {
 }
 
 /**
- * Records a privacy-safe structured product telemetry event without external beacons or PII.
+ * Records a privacy-safe structured local telemetry event without external beacons or PII.
+ * Honors user opt-out (`qaforge_telemetry_optout_v1`).
  */
 export function trackProductEvent(
   name: ProductEventName,
@@ -61,7 +86,7 @@ export function trackProductEvent(
     properties,
   };
 
-  if (hasLocalStorage()) {
+  if (hasLocalStorage() && !isTelemetryOptedOut()) {
     try {
       const next = [event, ...loadProductEvents()].slice(0, MAX_STORED_EVENTS);
       window.localStorage.setItem(ANALYTICS_STORAGE_KEY, JSON.stringify(next));

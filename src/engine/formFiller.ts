@@ -86,10 +86,10 @@ export function generateSyntheticValue(node: A11yNode): string {
     descriptor.includes('workspace') ||
     descriptor.includes('org')
   ) {
-    return 'Acme SaaS Staging';
+    return 'Staging Workspace';
   }
   if (descriptor.includes('name')) {
-    return 'Alex Rivera';
+    return 'QA Reviewer';
   }
   if (
     descriptor.includes('review') ||

@@ -119,6 +119,8 @@ CREATE OR REPLACE FUNCTION qaforge_has_org_access(target_org_id UUID)
 RETURNS BOOLEAN
 LANGUAGE SQL
 STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
 AS $$
   SELECT
     target_org_id::text = NULLIF(current_setting('app.current_org_id', true), '')
@@ -127,6 +129,46 @@ AS $$
       FROM organization_members om
       WHERE om.org_id = target_org_id
         AND om.user_id = NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid
+    );
+$$;
+
+CREATE OR REPLACE FUNCTION qaforge_is_org_admin(target_org_id UUID)
+RETURNS BOOLEAN
+LANGUAGE SQL
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  SELECT
+    target_org_id::text = NULLIF(current_setting('app.current_org_id', true), '')
+    OR EXISTS (
+      SELECT 1
+      FROM organization_members om
+      WHERE om.org_id = target_org_id
+        AND om.user_id = NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid
+        AND om.role = 'ADMIN'
+    );
+$$;
+
+CREATE OR REPLACE FUNCTION qaforge_can_bootstrap_org_admin(
+  target_org_id UUID,
+  target_user_id UUID,
+  target_role VARCHAR
+)
+RETURNS BOOLEAN
+LANGUAGE SQL
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  SELECT
+    target_role = 'ADMIN'
+    AND target_user_id = NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid
+    AND EXISTS (
+      SELECT 1 FROM organizations o WHERE o.id = target_org_id
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM organization_members existing WHERE existing.org_id = target_org_id
     );
 $$;
 
@@ -140,9 +182,25 @@ ALTER TABLE playwright_scripts ENABLE ROW LEVEL SECURITY;
 CREATE POLICY organizations_tenant_isolation ON organizations
   USING (qaforge_has_org_access(id));
 
-CREATE POLICY org_members_tenant_isolation ON organization_members
-  USING (qaforge_has_org_access(org_id))
-  WITH CHECK (qaforge_has_org_access(org_id));
+CREATE POLICY org_members_select_tenant ON organization_members
+  FOR SELECT
+  USING (qaforge_has_org_access(org_id));
+
+CREATE POLICY org_members_insert_admin_or_bootstrap ON organization_members
+  FOR INSERT
+  WITH CHECK (
+    qaforge_is_org_admin(org_id)
+    OR qaforge_can_bootstrap_org_admin(org_id, user_id, role)
+  );
+
+CREATE POLICY org_members_update_admin ON organization_members
+  FOR UPDATE
+  USING (qaforge_is_org_admin(org_id))
+  WITH CHECK (qaforge_is_org_admin(org_id));
+
+CREATE POLICY org_members_delete_admin ON organization_members
+  FOR DELETE
+  USING (qaforge_is_org_admin(org_id));
 
 CREATE POLICY projects_tenant_isolation ON projects
   USING (qaforge_has_org_access(org_id))
@@ -245,9 +303,9 @@ CREATE POLICY audit_jobs_tenant_isolation ON audit_jobs
   USING (qaforge_has_org_access(org_id))
   WITH CHECK (qaforge_has_org_access(org_id));
 
-CREATE POLICY org_usage_quotas_tenant_isolation ON org_usage_quotas
-  USING (qaforge_has_org_access(org_id))
-  WITH CHECK (qaforge_has_org_access(org_id));
+CREATE POLICY org_usage_quotas_select_tenant ON org_usage_quotas
+  FOR SELECT
+  USING (qaforge_has_org_access(org_id));
 
 -- 8. Organization CI API Keys (Hashed SHA-256 prefix-searchable keys)
 CREATE TABLE IF NOT EXISTS api_keys (
@@ -303,27 +361,41 @@ ALTER TABLE github_installations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE org_subscriptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY api_keys_tenant_isolation ON api_keys
-  USING (qaforge_has_org_access(org_id))
-  WITH CHECK (qaforge_has_org_access(org_id));
+CREATE POLICY api_keys_select_tenant ON api_keys
+  FOR SELECT
+  USING (qaforge_has_org_access(org_id));
 
-CREATE POLICY github_installations_tenant_isolation ON github_installations
-  USING (qaforge_has_org_access(org_id))
-  WITH CHECK (qaforge_has_org_access(org_id));
+CREATE POLICY api_keys_insert_admin ON api_keys
+  FOR INSERT
+  WITH CHECK (qaforge_is_org_admin(org_id));
 
-CREATE POLICY org_subscriptions_tenant_isolation ON org_subscriptions
-  USING (qaforge_has_org_access(org_id))
-  WITH CHECK (qaforge_has_org_access(org_id));
+CREATE POLICY api_keys_update_admin ON api_keys
+  FOR UPDATE
+  USING (qaforge_is_org_admin(org_id))
+  WITH CHECK (qaforge_is_org_admin(org_id));
 
-CREATE POLICY audit_logs_tenant_isolation ON audit_logs
-  USING (qaforge_has_org_access(org_id))
-  WITH CHECK (qaforge_has_org_access(org_id));
+CREATE POLICY api_keys_delete_admin ON api_keys
+  FOR DELETE
+  USING (qaforge_is_org_admin(org_id));
+
+CREATE POLICY github_installations_select_tenant ON github_installations
+  FOR SELECT
+  USING (qaforge_has_org_access(org_id));
+
+CREATE POLICY org_subscriptions_select_tenant ON org_subscriptions
+  FOR SELECT
+  USING (qaforge_has_org_access(org_id));
+
+CREATE POLICY audit_logs_select_tenant ON audit_logs
+  FOR SELECT
+  USING (qaforge_has_org_access(org_id));
 
 -- Atomic PostgreSQL FOR UPDATE SKIP LOCKED worker claim RPC
 CREATE OR REPLACE FUNCTION qaforge_claim_next_audit_job()
 RETURNS SETOF audit_jobs
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = public, pg_temp
 AS $$
 BEGIN
   RETURN QUERY
@@ -349,6 +421,7 @@ CREATE OR REPLACE FUNCTION qaforge_consume_monthly_quota(target_org_id UUID)
 RETURNS TABLE(allowed BOOLEAN, runs_used INT, monthly_limit INT, plan_tier VARCHAR)
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = public, pg_temp
 AS $$
 DECLARE
   v_used INT;

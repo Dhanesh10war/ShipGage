@@ -10,7 +10,9 @@ import { LegalPage } from './pages/LegalPage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { PricingPage } from './pages/PricingPage';
 import { SettingsPage } from './pages/SettingsPage';
-import { navigate, useRouteLocation } from './router';
+import { SharePage } from './pages/SharePage';
+import { extractShareTokenFromPath, navigate, useRouteLocation } from './router';
+import { isFeatureEnabled } from './lib/featureFlags';
 
 export default function App() {
   const { pathname } = useRouteLocation();
@@ -49,6 +51,14 @@ export default function App() {
     return <LegalPage topic="privacy" theme={theme} onToggleTheme={toggleTheme} />;
   }
 
+  if (pathname === '/cookies') {
+    return <LegalPage topic="cookies" theme={theme} onToggleTheme={toggleTheme} />;
+  }
+
+  if (pathname === '/refunds') {
+    return <LegalPage topic="refunds" theme={theme} onToggleTheme={toggleTheme} />;
+  }
+
   if (pathname === '/login') {
     return <AuthPage mode="login" theme={theme} onToggleTheme={toggleTheme} />;
   }
@@ -67,6 +77,11 @@ export default function App() {
 
   if (pathname === '/settings/billing') {
     return <BillingPage />;
+  }
+
+  const shareToken = extractShareTokenFromPath(pathname);
+  if (shareToken && isFeatureEnabled('FF_SHARE')) {
+    return <SharePage token={shareToken} theme={theme} onToggleTheme={toggleTheme} />;
   }
 
   if (pathname === '/dashboard') {

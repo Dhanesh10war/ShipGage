@@ -1,5 +1,5 @@
 import { loadEarlyAccessPass } from '../storage/supabaseClient';
-import type { DetectedDefect, Project, TestRun } from '../types';
+import type { DefectDisposition, DetectedDefect, Project, TestRun } from '../types';
 import { CircuitBreaker, CircuitOpenError, fetchWithTimeout } from './circuitBreaker';
 import type { FastDefectReplayResult } from './playwrightRunner';
 import type { VerifySpecResult } from './specVerifier';
@@ -323,4 +323,80 @@ export async function createBillingCheckoutSession(params: {
     throw new Error(err || `Billing checkout failed (HTTP ${res.status})`);
   }
   return (await res.json()) as { id: string; url: string };
+}
+
+/**
+ * Fetches live Compute-Unit usage and billing tier from the control server.
+ */
+export async function fetchWorkerBillingStatus(params: {
+  workerUrl: string;
+  workerAuthToken?: string;
+  orgId: string;
+  fetchFn?: typeof fetch;
+}): Promise<{
+  planTier: 'starter' | 'growth' | 'enterprise';
+  status: string;
+  stripeCustomerId?: string | null;
+  runsUsedCurrentMonth: number;
+  reservedUnitsCurrentMonth?: number;
+  monthlyRunLimit: number;
+}> {
+  const fetchImpl = params.fetchFn ?? globalThis.fetch;
+  const base = normalizeBaseWorkerUrl(params.workerUrl);
+  const res = await fetchImpl(`${base}/billing/status?orgId=${encodeURIComponent(params.orgId)}`, {
+    method: 'GET',
+    headers: buildWorkerHeaders(params.workerAuthToken),
+  });
+  if (!res.ok) {
+    const err = await res.text().catch(() => '');
+    throw new Error(err || `Billing status returned HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    planTier: 'starter' | 'growth' | 'enterprise';
+    status: string;
+    stripeCustomerId?: string | null;
+    runsUsedCurrentMonth: number;
+    reservedUnitsCurrentMonth?: number;
+    monthlyRunLimit: number;
+  };
+}
+
+/**
+ * Persists a human triage disposition (`false_positive`, `third_party_noise`, `accepted_risk`, `open`)
+ * against the control plane's `defect_signatures` table.
+ */
+export async function submitDefectDisposition(params: {
+  workerUrl: string;
+  workerAuthToken?: string;
+  projectId: string;
+  signature: string;
+  disposition: DefectDisposition;
+  vector?: string;
+  routeKey?: string;
+  normalizedMessage?: string;
+  note?: string;
+  actorId?: string;
+  fetchFn?: typeof fetch;
+}): Promise<{ updated: boolean }> {
+  const fetchImpl = params.fetchFn ?? globalThis.fetch;
+  const base = normalizeBaseWorkerUrl(params.workerUrl);
+  const res = await fetchImpl(`${base}/api/defects/disposition`, {
+    method: 'POST',
+    headers: buildWorkerHeaders(params.workerAuthToken),
+    body: JSON.stringify({
+      projectId: params.projectId,
+      signature: params.signature,
+      disposition: params.disposition,
+      vector: params.vector,
+      routeKey: params.routeKey,
+      normalizedMessage: params.normalizedMessage,
+      note: params.note,
+      actorId: params.actorId,
+    }),
+  });
+  if (!res.ok) {
+    const err = await res.text().catch(() => '');
+    throw new Error(err || `Disposition update failed (HTTP ${res.status})`);
+  }
+  return (await res.json()) as { updated: boolean };
 }

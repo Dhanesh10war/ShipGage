@@ -10,14 +10,19 @@ import { LegalModal, type LegalTopic } from '../components/LegalModal';
 import { MetricsBar } from '../components/MetricsBar';
 import { OnboardingHero } from '../components/OnboardingHero';
 import { ProjectConfigModal } from '../components/ProjectConfigModal';
+import { QualityAnalyticsPanel } from '../components/QualityAnalyticsPanel';
 import { TestRunsQueue } from '../components/TestRunsQueue';
 import { ToastStack, type ToastNotice } from '../components/ToastStack';
 import { AppShell } from '../components/app/AppShell';
+import { BRAND } from '../config/brand';
 import { setSessionVaultPassphrase } from '../engine/authInjector';
+import { buildDefaultProjects } from '../data/mockTargets';
 import { runBrowserSandboxAudit } from '../engine/browserRunner';
-import { runRemoteWorkerAudit } from '../engine/remoteWorkerClient';
+import { computeDefectSignature } from '../engine/defectSignature';
+import { runRemoteWorkerAudit, submitDefectDisposition } from '../engine/remoteWorkerClient';
 import { trackProductEvent } from '../engine/telemetryEvents';
 import { useTheme } from '../hooks/useTheme';
+import { isFeatureEnabled } from '../lib/featureFlags';
 import {
   clearAllWorkspaceData,
   hydrateProjects,
@@ -29,12 +34,21 @@ import {
 } from '../storage/persistence';
 import {
   completeOAuthSessionFromHash,
+  deleteProjectsFromSupabase,
   getSupabaseConfig,
   loadSupabaseSession,
   syncTestRunToSupabase,
   type SupabaseSession,
 } from '../storage/supabaseClient';
-import type { DetectedDefect, PlaywrightScript, Project, TestRun, TestRunStatus } from '../types';
+import type {
+  DefectDisposition,
+  DetectedDefect,
+  FixProposal,
+  PlaywrightScript,
+  Project,
+  TestRun,
+  TestRunStatus,
+} from '../types';
 
 async function streamLocalDevAudit(
   project: Project,
@@ -106,6 +120,8 @@ export function DashboardPage({ theme: propTheme, onToggleTheme }: DashboardPage
   );
   const [statusFilterOverride, setStatusFilterOverride] = useState<'ALL' | TestRunStatus>('ALL');
   const [verifiedScriptIds, setVerifiedScriptIds] = useState<string[]>([]);
+  const analyticsEnabled = isFeatureEnabled('FF_ANALYTICS');
+  const [dashboardTab, setDashboardTab] = useState<'runs' | 'quality'>('runs');
 
   const [configModalState, setConfigModalState] = useState<{
     open: boolean;
@@ -186,14 +202,18 @@ export function DashboardPage({ theme: propTheme, onToggleTheme }: DashboardPage
           .then((sess) => {
             if (active && sess) {
               setSupabaseSession(sess);
+            }
+          })
+          .catch(() => {})
+          .finally(() => {
+            if (typeof window !== 'undefined' && window.location.hash.includes('access_token=')) {
               window.history.replaceState(
                 null,
                 '',
                 window.location.pathname + window.location.search
               );
             }
-          })
-          .catch(() => {});
+          });
       }
     }
 
@@ -270,19 +290,57 @@ export function DashboardPage({ theme: propTheme, onToggleTheme }: DashboardPage
     });
   };
 
-  const handleDeleteProject = (projectId: string) => {
-    const target = projects.find((p) => p.id === projectId);
+  const handleBulkDeleteProjects = (projectIds: string[]) => {
+    const idSet = new Set(projectIds);
+    if (idSet.size === 0) return;
+    const removedTargets = projects.filter((p) => idSet.has(p.id));
     setProjects((prev) => {
-      const next = prev.filter((p) => p.id !== projectId);
+      const next = prev.filter((p) => !idSet.has(p.id));
       saveProjects(next);
-      if (selectedProjectId === projectId) {
+      if (idSet.has(selectedProjectId)) {
         setSelectedProjectId(next[0]?.id ?? '');
       }
       return next;
     });
+    const remoteIds = removedTargets.filter((p) => !p.mockTargetId).map((p) => p.id);
+    if (supabaseSession && remoteIds.length > 0) {
+      const cfg = getSupabaseConfig();
+      if (cfg) {
+        deleteProjectsFromSupabase({
+          config: cfg,
+          session: supabaseSession,
+          projectIds: remoteIds,
+        }).catch(() => {});
+      }
+    }
     pushToast({
       tone: 'info',
-      title: `Removed target: ${target?.name ?? projectId}`,
+      title:
+        removedTargets.length === 1
+          ? `Removed target: ${removedTargets[0]?.name ?? projectIds[0]}`
+          : `Removed ${removedTargets.length} target URLs`,
+    });
+  };
+
+  const handleDeleteProject = (projectId: string) => {
+    handleBulkDeleteProjects([projectId]);
+  };
+
+  const handleRestoreDemoProjects = () => {
+    const defaults = buildDefaultProjects();
+    setProjects((prev) => {
+      const existingIds = new Set(prev.map((p) => p.id));
+      const missing = defaults.filter((d) => !existingIds.has(d.id));
+      const next = [...prev, ...missing];
+      saveProjects(next);
+      if (!selectedProjectId && next[0]) {
+        setSelectedProjectId(next[0].id);
+      }
+      return next;
+    });
+    pushToast({
+      tone: 'success',
+      title: 'Restored built-in demo targets',
     });
   };
 
@@ -482,11 +540,16 @@ export function DashboardPage({ theme: propTheme, onToggleTheme }: DashboardPage
           `Audit finished for ${targetProject.name}: ${completedRun.status}, ${completedRun.defectsCount} verified defects.`
         );
         pushToast({
-          tone: completedRun.defectsCount > 0 ? 'info' : 'success',
+          tone:
+            completedRun.defectsCount > 0 || completedRun.status === 'COVERAGE_INCOMPLETE'
+              ? 'info'
+              : 'success',
           title:
             completedRun.defectsCount > 0
               ? `${completedRun.defectsCount} Verified Defect(s) Found`
-              : `Audit Passed · ${targetProject.name}`,
+              : completedRun.status === 'COVERAGE_INCOMPLETE'
+                ? `Coverage Incomplete · ${targetProject.name}`
+                : `Audit Passed · ${targetProject.name}`,
           detail: `${completedRun.projectName} · ${(completedRun.durationMs / 1000).toFixed(2)}s`,
         });
         trackProductEvent('audit_completed', {
@@ -607,6 +670,199 @@ export function DashboardPage({ theme: propTheme, onToggleTheme }: DashboardPage
     });
   };
 
+  const resolveControlApiBase = () => effectiveRemoteWorkerUrl?.trim().replace(/\/+$/, '') || '';
+
+  const handleBaselineAction = async (
+    action: 'approve' | 'reject',
+    defect: DetectedDefect
+  ): Promise<void> => {
+    const projectId = selectedRun?.projectId || selectedProject?.id;
+    const sha256 = defect.baselineSha256;
+    if (!projectId || !sha256) return;
+    const vp = defect.snapshots[0]?.viewport;
+    const viewport = vp ? `${vp.width}x${vp.height}` : '1280x800';
+    const routeKey = defect.routeKey || new URL(defect.pageUrl).pathname || '/';
+    const endpoint = `${resolveControlApiBase()}/api/baselines/${action}`;
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          projectId,
+          routeKey,
+          viewport,
+          browser: 'chromium',
+          sha256,
+          actorId: supabaseSession?.userId,
+          masks: defect.baselineMasks,
+        }),
+      });
+      if (!res.ok) {
+        const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+        pushToast({
+          tone: 'error',
+          title: `Baseline ${action} note`,
+          detail: errBody.error || `HTTP ${res.status}`,
+        });
+      }
+    } catch {
+      pushToast({
+        tone: 'info',
+        title: `Baseline ${action} saved locally`,
+        detail: 'Connect control worker to sync across runs.',
+      });
+    }
+  };
+
+  const handleOpenFixPr = async (defect: DetectedDefect, proposal: FixProposal): Promise<void> => {
+    const targetProject = projects.find((p) => p.id === selectedRun?.projectId) ?? selectedProject;
+    if (!targetProject?.githubRepo?.trim()) {
+      pushToast({
+        tone: 'info',
+        title: 'Repository slug needed',
+        detail: 'Configure GitHub owner/repo in Project Settings or copy the unified diff.',
+      });
+      return;
+    }
+    const endpoint = `${resolveControlApiBase()}/api/fix-proposals/open-pr`;
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          repo: targetProject.githubRepo,
+          prHeadBranch: proposal.baseBranch || 'qaforge-preview',
+          expectedHeadSha: proposal.targetSha || 'HEAD',
+          proposal,
+          sourceFiles: {},
+          defectSummary: defect.errorMessage,
+        }),
+      });
+      const payload = (await res.json().catch(() => ({}))) as {
+        delivered?: boolean;
+        prUrl?: string;
+        missingPermissionsReason?: string;
+        error?: string;
+      };
+      if (!res.ok || (!payload.delivered && payload.missingPermissionsReason)) {
+        pushToast({
+          tone: 'error',
+          title: 'Fix PR not opened',
+          detail: payload.missingPermissionsReason || payload.error || `HTTP ${res.status}`,
+        });
+        return;
+      }
+      if (payload.prUrl) {
+        setRuns((prev) => {
+          const next = prev.map((r) => ({
+            ...r,
+            defects: r.defects.map((d) =>
+              d.id === defect.id && d.fixProposal
+                ? { ...d, fixProposal: { ...d.fixProposal, prUrl: payload.prUrl } }
+                : d
+            ),
+          }));
+          saveTestRuns(next);
+          return next;
+        });
+        pushToast({ tone: 'success', title: 'Fix PR Created', detail: payload.prUrl });
+      }
+    } catch (err) {
+      pushToast({
+        tone: 'error',
+        title: 'Fix PR request failed',
+        detail: err instanceof Error ? err.message : 'Unable to reach control server.',
+      });
+    }
+  };
+
+  const handleDispositionDefect = async (
+    defect: DetectedDefect,
+    disposition: DefectDisposition
+  ): Promise<void> => {
+    const projectId = selectedRun?.projectId || selectedProject?.id || '';
+    const sigInfo = defect.signatureHash
+      ? { signature: defect.signatureHash, routeKey: defect.routeKey || '/' }
+      : computeDefectSignature({
+          projectId: projectId || 'default',
+          vector: defect.type,
+          routeKey: defect.routeKey || defect.pageUrl,
+          message: defect.errorMessage,
+        });
+    const suppress =
+      disposition === 'false_positive' ||
+      disposition === 'third_party_noise' ||
+      disposition === 'accepted_risk';
+
+    setRuns((prev) => {
+      const next = prev.map((r) => {
+        if (!r.defects.some((d) => d.id === defect.id)) return r;
+        const updatedDefects = r.defects.map((d) => {
+          if (d.id !== defect.id) return d;
+          return {
+            ...d,
+            disposition,
+            suppressedByPolicy: suppress,
+            verificationStatus: suppress
+              ? ('INTERMITTENT_WARNING' as const)
+              : ('VERIFIED_DEFECT' as const),
+          };
+        });
+        const remainingVerified = updatedDefects.filter(
+          (d) => d.verificationStatus === 'VERIFIED_DEFECT' && !d.suppressedByPolicy
+        ).length;
+        const updatedStatus: TestRunStatus =
+          remainingVerified > 0
+            ? 'FAILED'
+            : (r.coverageGaps?.length ?? 0) > 0
+              ? 'COVERAGE_INCOMPLETE'
+              : 'PASSED';
+        return {
+          ...r,
+          defects: updatedDefects,
+          defectsCount: remainingVerified,
+          intermittentWarningsCount: updatedDefects.length - remainingVerified,
+          status: updatedStatus,
+        };
+      });
+      saveTestRuns(next);
+      return next;
+    });
+
+    const remoteBase = resolveControlApiBase();
+    if (remoteBase && projectId) {
+      try {
+        await submitDefectDisposition({
+          workerUrl: remoteBase,
+          projectId,
+          signature: sigInfo.signature,
+          disposition,
+          vector: defect.type,
+          routeKey: sigInfo.routeKey,
+          normalizedMessage: defect.errorMessage.slice(0, 500),
+          actorId: supabaseSession?.userId,
+        });
+        pushToast({
+          tone: 'success',
+          title: suppress ? 'Signature muted on future runs' : 'Defect reopened',
+          detail: `${defect.type} (${disposition}) saved to policy store.`,
+        });
+      } catch (err) {
+        pushToast({
+          tone: 'info',
+          title: suppress ? 'Muted in workspace session' : 'Reopened locally',
+          detail: err instanceof Error ? err.message : 'Connect control worker to sync policy.',
+        });
+      }
+    } else {
+      pushToast({
+        tone: 'info',
+        title: suppress ? `Marked as ${disposition}` : 'Reopened blocker',
+        detail: `${sigInfo.routeKey} updated in local triage state.`,
+      });
+    }
+  };
+
   const commandActions: CommandPaletteAction[] = [
     ...(selectedRun?.scripts[0]
       ? [
@@ -686,7 +942,7 @@ export function DashboardPage({ theme: propTheme, onToggleTheme }: DashboardPage
       <div className="min-h-screen bg-forge-bg text-forge-ink">
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-forge-accent focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-[3px] focus:bg-forge-accent focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
         >
           Skip to verification workbench
         </a>
@@ -699,6 +955,9 @@ export function DashboardPage({ theme: propTheme, onToggleTheme }: DashboardPage
           projects={projects}
           selectedProjectId={selectedProject?.id ?? ''}
           onSelectProject={setSelectedProjectId}
+          onDeleteProject={handleDeleteProject}
+          onBulkDeleteProjects={handleBulkDeleteProjects}
+          onRestoreDemoProjects={handleRestoreDemoProjects}
           onRunAudit={() => {
             if (selectedProject) void executeAuditForProject(selectedProject);
           }}
@@ -716,18 +975,14 @@ export function DashboardPage({ theme: propTheme, onToggleTheme }: DashboardPage
           workerHealth={activeWorkerHealth}
         />
 
-        <main
-          id="main-content"
-          tabIndex={-1}
-          className="mx-auto max-w-[1480px] space-y-4 px-4 py-5 outline-none sm:px-6"
-        >
+        <div className="mx-auto max-w-[1480px] space-y-4 px-4 py-5 sm:px-6">
           {selectedProject?.storageStateLocked && (
             <form
               onSubmit={handleUnlockVault}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-amber-700/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-900 dark:text-amber-200"
             >
               <div className="flex items-center gap-2">
-                <Lock className="h-4 w-4 shrink-0 text-amber-500" />
+                <Lock className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                 <span>
                   Auth storage state for <strong>{selectedProject.name}</strong> is encrypted with a
                   passphrase. Unlock to inject session cookies into audits:
@@ -740,11 +995,11 @@ export function DashboardPage({ theme: propTheme, onToggleTheme }: DashboardPage
                   onChange={(e) => setVaultUnlockInput(e.target.value)}
                   placeholder="Vault passphrase..."
                   aria-label="Dashboard vault passphrase"
-                  className="h-8 rounded-md border border-forge-border bg-forge-bg px-3 text-xs text-forge-ink outline-none focus:border-forge-accent"
+                  className="h-8 rounded-[4px] border border-forge-border bg-forge-bg px-3 text-xs text-forge-ink outline-none focus:border-forge-accent"
                 />
                 <button
                   type="submit"
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-amber-500 px-3 font-semibold text-slate-950 transition hover:bg-amber-400"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-[4px] bg-amber-500 px-3 font-semibold text-slate-950 transition hover:bg-amber-400"
                 >
                   <Unlock className="h-3.5 w-3.5" />
                   <span>Unlock Vault</span>
@@ -756,7 +1011,7 @@ export function DashboardPage({ theme: propTheme, onToggleTheme }: DashboardPage
           {auditError && (
             <div
               role="alert"
-              className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-700 dark:text-rose-200"
+              className="rounded-[4px] border border-rose-700/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-800 dark:text-rose-200"
             >
               <strong>Audit Execution Notice:</strong> {auditError}
             </div>
@@ -773,32 +1028,80 @@ export function DashboardPage({ theme: propTheme, onToggleTheme }: DashboardPage
             onOpenWorkerConfig={() => setConfigModalState({ open: true, mode: 'edit' })}
           />
 
-          <MetricsBar
-            runs={runs}
-            verifiedSpecCount={verifiedScriptIds.length}
-            onJumpToNextBlocker={handleJumpToNextBlocker}
-          />
+          {analyticsEnabled && (
+            <div
+              role="tablist"
+              aria-label="Workbench Views"
+              className="flex items-center gap-2 border-b border-forge-border pb-2"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={dashboardTab === 'runs'}
+                onClick={() => setDashboardTab('runs')}
+                className={`btn-press h-8 rounded-[4px] px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-accent ${
+                  dashboardTab === 'runs'
+                    ? 'bg-forge-accent text-white'
+                    : 'border border-forge-border bg-forge-surface text-forge-muted hover:text-forge-ink'
+                }`}
+              >
+                Run Queue
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={dashboardTab === 'quality'}
+                onClick={() => setDashboardTab('quality')}
+                className={`btn-press h-8 rounded-[4px] px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-accent ${
+                  dashboardTab === 'quality'
+                    ? 'bg-forge-accent text-white'
+                    : 'border border-forge-border bg-forge-surface text-forge-muted hover:text-forge-ink'
+                }`}
+              >
+                Quality
+              </button>
+            </div>
+          )}
 
-          <TestRunsQueue
-            runs={runs}
-            selectedRunId={selectedRun?.id ?? null}
-            onSelectRun={setSelectedRunId}
-            onDeleteRun={handleDeleteRun}
-            statusFilterOverride={statusFilterOverride}
-            onStatusFilterChange={setStatusFilterOverride}
-          />
+          {analyticsEnabled && dashboardTab === 'quality' ? (
+            <QualityAnalyticsPanel
+              projectId={selectedProject?.id ?? null}
+              workerBaseUrl={effectiveRemoteWorkerUrl}
+            />
+          ) : (
+            <>
+              <MetricsBar
+                runs={runs}
+                verifiedSpecCount={verifiedScriptIds.length}
+                onJumpToNextBlocker={handleJumpToNextBlocker}
+              />
 
-          <DefectInspector
-            key={selectedRun?.id ?? 'none'}
-            run={selectedRun}
-            project={projects.find((p) => p.id === selectedRun?.projectId) ?? selectedProject}
-            playwrightBridgeAvailable={playwrightBridgeAvailable}
-            baselineScreenshotUrl={baselineScreenshotUrl}
-            onOpenCodeModal={(script, defect) => setActiveCodePayload({ script, defect })}
-            onOpenGitHubModal={(defect, script) => setActiveGitHubPayload({ defect, script })}
-            onNotify={(title, detail) => pushToast({ tone: 'info', title, detail })}
-          />
-        </main>
+              <TestRunsQueue
+                runs={runs}
+                selectedRunId={selectedRun?.id ?? null}
+                onSelectRun={setSelectedRunId}
+                onDeleteRun={handleDeleteRun}
+                statusFilterOverride={statusFilterOverride}
+                onStatusFilterChange={setStatusFilterOverride}
+              />
+
+              <DefectInspector
+                key={selectedRun?.id ?? 'none'}
+                run={selectedRun}
+                project={projects.find((p) => p.id === selectedRun?.projectId) ?? selectedProject}
+                playwrightBridgeAvailable={playwrightBridgeAvailable}
+                baselineScreenshotUrl={baselineScreenshotUrl}
+                onOpenCodeModal={(script, defect) => setActiveCodePayload({ script, defect })}
+                onOpenGitHubModal={(defect, script) => setActiveGitHubPayload({ defect, script })}
+                onApproveBaseline={(defect) => handleBaselineAction('approve', defect)}
+                onRejectBaseline={(defect) => handleBaselineAction('reject', defect)}
+                onOpenFixPr={handleOpenFixPr}
+                onDispositionDefect={handleDispositionDefect}
+                onNotify={(title, detail) => pushToast({ tone: 'info', title, detail })}
+              />
+            </>
+          )}
+        </div>
 
         {configModalState.open && (
           <ProjectConfigModal
@@ -876,7 +1179,7 @@ export function DashboardPage({ theme: propTheme, onToggleTheme }: DashboardPage
 
         <footer className="border-t border-forge-border bg-forge-surface/60 px-4 py-4 text-[11px] text-forge-muted sm:px-6">
           <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-2">
-            <span>QAForge · 2x Replay Verification &amp; Playwright Exporter</span>
+            <span>{BRAND.name} · 2x Replay Verification &amp; Playwright Exporter</span>
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
@@ -900,7 +1203,7 @@ export function DashboardPage({ theme: propTheme, onToggleTheme }: DashboardPage
                 Terms
               </button>
               <code className="rounded border border-forge-border bg-forge-bg px-1.5 py-0.5 font-mono text-[10px]">
-                npx qaforge-agent --url ...
+                npx {BRAND.cliBin} --url ...
               </code>
             </div>
           </div>

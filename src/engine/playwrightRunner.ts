@@ -6,6 +6,7 @@ import type {
   ActionStep,
   AutoLoginConfig,
   ConsoleEvent,
+  CoverageGap,
   DetectedDefect,
   NetworkEvent,
   PlaywrightScript,
@@ -16,7 +17,9 @@ import type {
   TriggerType,
 } from '../types';
 import { isUrlWithinDomainBounds } from './a11yParser';
-import { generateTotpCode, parseStorageState, resolveWorkerStorageState } from './authInjector';
+import { generateTotpCode, resolveWorkerStorageState } from './authInjector';
+import { sharedBrowserPool, type AcquiredBrowserLease } from './browserPool';
+import { sharedCrawlSetupCache } from './crawlCache';
 import { diffPngDataUrls } from './playwrightPngDiff';
 import {
   evaluateClickableActionCandidate,
@@ -41,21 +44,34 @@ import { synthesizePlaywrightScript } from './scriptSynthesizer';
 import {
   attachPageListeners,
   capturePngDataUrl,
+  extractAllFramesA11yNodes,
   extractPageA11yNodes,
   resolveChromiumExecutable,
   resolvePlaywrightLocator,
   resolvePlaywrightLocatorWithHealing,
   waitForDomMutationStability,
+  waitForFontsAndFreezeAnimations,
 } from './telemetryCollector';
-import { isPrivateOrLoopbackHostname, validateCrawlTargetUrl } from './urlSecurity';
+import {
+  isExplicitLoopbackHostname,
+  isPrivateOrLoopbackHostname,
+  validateCrawlTargetUrl,
+} from './urlSecurity';
 import { analyzeScreenshotWithGeminiVision } from './visualDiff';
+import { detectCdpShadowAndAxInfo } from './a11yParser';
+import { evaluateAgainstLockedBaseline, type VisualBaselineRecord } from './baselineStore';
+import { normalizeRouteKey } from './defectSignature';
+import type { RouteFlakeInput } from './flakeMemory';
+import type { FlowSpec } from './flows/flowSpec';
+import { runStatefulFlow } from './flows/flowRunner';
+import { isFeatureEnabled } from '../lib/featureFlags';
 
 export { normalizeCrawlUrl };
 
 function resolveTargetSecurityPolicy(
   baseUrl: string,
   explicitAllowPrivate?: boolean
-): { allowLocalhostOrigin?: string } {
+): { allowLocalhostOrigin?: string; allowLoopbackFrames?: boolean } {
   const isProd = process.env.NODE_ENV === 'production';
   const allowPrivateEnv =
     explicitAllowPrivate ?? (!isProd || process.env.QAFORGE_ALLOW_PRIVATE_TARGETS === 'true');
@@ -66,13 +82,16 @@ function resolveTargetSecurityPolicy(
   const allowLocalhostOrigin = isPrivateOrLoopbackHostname(check.url.hostname)
     ? check.url.origin
     : undefined;
-  return { allowLocalhostOrigin };
+  return {
+    allowLocalhostOrigin,
+    allowLoopbackFrames: allowPrivateEnv && isExplicitLoopbackHostname(check.url.hostname),
+  };
 }
 
 async function createSsrfGuardedContext(
   browser: Browser,
   contextOptions: Parameters<Browser['newContext']>[0],
-  policy: { allowLocalhostOrigin?: string }
+  policy: { allowLocalhostOrigin?: string; allowLoopbackFrames?: boolean }
 ): Promise<BrowserContext> {
   const ctx = await browser.newContext(contextOptions);
   await ctx.route('**/*', async (route) => {
@@ -88,7 +107,10 @@ async function createSsrfGuardedContext(
         return;
       }
       if (isPrivateOrLoopbackHostname(parsed.hostname)) {
-        if (policy.allowLocalhostOrigin && parsed.origin === policy.allowLocalhostOrigin) {
+        if (
+          (policy.allowLocalhostOrigin && parsed.origin === policy.allowLocalhostOrigin) ||
+          (policy.allowLoopbackFrames && isExplicitLoopbackHostname(parsed.hostname))
+        ) {
           await route.continue();
           return;
         }
@@ -125,6 +147,17 @@ export interface PlaywrightAuditOptions {
   geminiApiKey?: string;
   viewport?: ViewportSpec;
   viewports?: ViewportSpec[];
+  scratchDir?: string;
+  skipInlineMediaBase64?: boolean;
+  reuseBrowserPool?: boolean;
+  signal?: AbortSignal;
+  enableEngineV2?: boolean;
+  jobId?: string;
+  flows?: FlowSpec[];
+  routeStatsByRoute?: Record<string, RouteFlakeInput>;
+  approvedBaselinesByKey?: Record<string, VisualBaselineRecord>;
+  evaluateBaselines?: boolean;
+  suppressedSignatures?: string[];
   onLog?: (line: string) => void;
 }
 
@@ -315,19 +348,25 @@ async function runPlaywrightReplayGate(params: {
   runId: string;
   primaryViewport: ViewportSpec;
   storageStateOption?: StorageState;
-  securityPolicy: { allowLocalhostOrigin?: string };
+  securityPolicy: { allowLocalhostOrigin?: string; allowLoopbackFrames?: boolean };
   replayConcurrency?: number;
+  enableEngineV2?: boolean;
+  routeStatsByRoute?: Record<string, RouteFlakeInput>;
+  scratchDir?: string;
+  skipInlineMediaBase64?: boolean;
 }): Promise<{
   verifiedDefects: DetectedDefect[];
   scripts: PlaywrightScript[];
   intermittentWarningsCount: number;
   traceUrl?: string;
+  traceZipPath?: string;
 }> {
   const uniqueCandidates = Array.from(
     new Map(params.candidateDefects.map((c) => [c.signature, c])).values()
   );
 
   let traceUrl: string | undefined;
+  let traceZipPath: string | undefined;
 
   const evaluated = await runWithConcurrency(
     uniqueCandidates,
@@ -339,18 +378,23 @@ async function runPlaywrightReplayGate(params: {
         params.primaryViewport;
       const shouldTrace = i === 0;
       let candidateTraceUrl: string | undefined;
+      let candidateTracePath: string | undefined;
+      const routeKey = normalizeRouteKey(candidate.pageUrl);
+      const routeStats = params.routeStatsByRoute?.[routeKey] ?? null;
 
       const gateResult = await verifyDefectWithReplayGate({
         candidate,
         testRunId: params.runId,
         defectId: `def-${params.runId}-${i + 1}`,
-        requiredPasses: 2,
+        projectId: params.project.id,
+        routeStats,
         replayExecutor: async (reproSteps, targetCandidate) => {
+          const checkpointStep = reproSteps.find((s) => Boolean(s.checkpointStorageState));
           const replayCtx = await createSsrfGuardedContext(
             params.browser,
             {
               viewport: replayViewport,
-              storageState: params.storageStateOption,
+              storageState: checkpointStep?.checkpointStorageState ?? params.storageStateOption,
             },
             params.securityPolicy
           );
@@ -360,7 +404,11 @@ async function runPlaywrightReplayGate(params: {
           const replayPage = await replayCtx.newPage();
           const rConsole: ConsoleEvent[] = [];
           const rNetwork: NetworkEvent[] = [];
-          attachPageListeners(replayPage, rConsole, rNetwork);
+          const rProtocol: CandidateDefect[] = [];
+          attachPageListeners(replayPage, rConsole, rNetwork, {
+            enabled: Boolean(params.enableEngineV2),
+            onCandidates: (cands) => rProtocol.push(...cands),
+          });
 
           try {
             const firstGoto = reproSteps.find((s) => s.actionType === 'goto');
@@ -423,7 +471,39 @@ async function runPlaywrightReplayGate(params: {
             if (targetCandidate.type === 'Network500') {
               return { reproduced: rNetwork.some((e) => e.status >= 400) };
             }
+            if (targetCandidate.type === 'ProtocolError') {
+              return { reproduced: rProtocol.length > 0 };
+            }
             if (targetCandidate.type === 'VisualOverlap') {
+              if (
+                targetCandidate.visualBaselineStatus === 'approved_diff' &&
+                targetCandidate.baselineScreenshotUrl
+              ) {
+                await waitForFontsAndFreezeAnimations(replayPage).catch(() => {});
+                const replayShot = await capturePngDataUrl(replayPage).catch(() => '');
+                if (!replayShot) return { reproduced: false };
+                const vpKey = `${replayViewport.width}x${replayViewport.height}`;
+                const routeKeyNow = normalizeRouteKey(replayPage.url());
+                const baselineEval = evaluateAgainstLockedBaseline({
+                  projectId: params.project.id,
+                  routeKey: routeKeyNow,
+                  viewport: vpKey,
+                  browser: 'chromium',
+                  screenshotDataUrl: replayShot,
+                  approvedBaseline: {
+                    projectId: params.project.id,
+                    routeKey: routeKeyNow,
+                    viewport: vpKey,
+                    browser: 'chromium',
+                    status: 'approved',
+                    r2Key: targetCandidate.baselineR2Key || '',
+                    sha256: targetCandidate.baselineSha256 || '',
+                    masks: targetCandidate.baselineMasks || [],
+                    screenshotDataUrl: targetCandidate.baselineScreenshotUrl,
+                  },
+                });
+                return { reproduced: baselineEval.outcome === 'regression' };
+              }
               const after = await extractPageA11yNodes(
                 replayPage,
                 params.project.destructiveActionsBlocked
@@ -439,10 +519,13 @@ async function runPlaywrightReplayGate(params: {
               return { reproduced: vis.length > 0 };
             }
             if (targetCandidate.type === 'A11yViolation') {
-              const after = await extractPageA11yNodes(
-                replayPage,
-                params.project.destructiveActionsBlocked
-              );
+              const after = params.enableEngineV2
+                ? await extractAllFramesA11yNodes(
+                    replayPage,
+                    params.project.destructiveActionsBlocked,
+                    { allowPrivateTargets: Boolean(params.securityPolicy.allowLoopbackFrames) }
+                  )
+                : await extractPageA11yNodes(replayPage, params.project.destructiveActionsBlocked);
               const a11yIssues = detectA11yViolations({
                 nodes: after.nodes,
                 pageUrl: replayPage.url(),
@@ -461,15 +544,22 @@ async function runPlaywrightReplayGate(params: {
             }
             return { reproduced: rConsole.length === 0 && rNetwork.length === 0 };
           } finally {
-            if (shouldTrace && !candidateTraceUrl) {
-              const tmpTracePath = path.join(os.tmpdir(), `qaforge-trace-${params.runId}-${i}.zip`);
-              await replayCtx.tracing.stop({ path: tmpTracePath }).catch(() => {});
-              if (fs.existsSync(tmpTracePath)) {
-                const zipBuf = fs.readFileSync(tmpTracePath);
-                if (zipBuf.byteLength > 0 && zipBuf.byteLength <= 3_500_000) {
-                  candidateTraceUrl = `data:application/zip;base64,${zipBuf.toString('base64')}`;
+            if (shouldTrace && !candidateTraceUrl && !candidateTracePath) {
+              const targetTracePath = params.scratchDir
+                ? path.join(params.scratchDir, `trace-${params.runId}-${i}.zip`)
+                : path.join(os.tmpdir(), `qaforge-trace-${params.runId}-${i}.zip`);
+              await replayCtx.tracing.stop({ path: targetTracePath }).catch(() => {});
+              if (fs.existsSync(targetTracePath)) {
+                const st = fs.statSync(targetTracePath);
+                if (params.scratchDir && params.skipInlineMediaBase64 && st.size > 0) {
+                  candidateTracePath = targetTracePath;
+                } else {
+                  const zipBuf = fs.readFileSync(targetTracePath);
+                  if (zipBuf.byteLength > 0 && zipBuf.byteLength <= 3_500_000) {
+                    candidateTraceUrl = `data:application/zip;base64,${zipBuf.toString('base64')}`;
+                  }
+                  fs.rmSync(targetTracePath, { force: true });
                 }
-                fs.rmSync(tmpTracePath, { force: true });
               }
             }
             await replayCtx.close();
@@ -477,8 +567,11 @@ async function runPlaywrightReplayGate(params: {
         },
       });
 
-      if (!traceUrl && candidateTraceUrl && gateResult.verificationStatus === 'VERIFIED_DEFECT') {
-        traceUrl = candidateTraceUrl;
+      if (gateResult.verificationStatus === 'VERIFIED_DEFECT') {
+        if (!traceUrl && candidateTraceUrl) traceUrl = candidateTraceUrl;
+        if (!traceZipPath && candidateTracePath) traceZipPath = candidateTracePath;
+      } else if (candidateTracePath && fs.existsSync(candidateTracePath)) {
+        fs.rmSync(candidateTracePath, { force: true });
       }
       return gateResult;
     }
@@ -500,7 +593,7 @@ async function runPlaywrightReplayGate(params: {
     }
   }
 
-  return { verifiedDefects, scripts, intermittentWarningsCount, traceUrl };
+  return { verifiedDefects, scripts, intermittentWarningsCount, traceUrl, traceZipPath };
 }
 
 /**
@@ -531,13 +624,21 @@ export async function runPlaywrightAudit(
     project,
     options.workerSecret ?? process.env.QAFORGE_VAULT_SECRET
   );
-  const parsedAuth = parseStorageState(resolvedStorageJson || '', project.baseUrl);
+  const setupBeforeStats = sharedCrawlSetupCache.getStats();
+  const parsedAuth = sharedCrawlSetupCache.getOrParseAuth(
+    project.id,
+    project.baseUrl,
+    resolvedStorageJson || ''
+  );
+  const setupCacheHit = sharedCrawlSetupCache.getStats().hits > setupBeforeStats.hits;
   const maxPages = options.maxPages ?? 15;
   const maxDepth = options.maxDepth ?? 3;
   const maxActions = options.maxActionsPerPage ?? 8;
   const graph = new PageGraph({ maxPages, maxDepth, startedAtMs });
   const steps: ActionStep[] = [];
   const candidateDefects: CandidateDefect[] = [];
+  const candidateBaselines: NonNullable<TestRun['candidateBaselines']> = [];
+  const seenBaselineRoutes = new Set<string>();
   const discoveredUrls: string[] = [];
   const queuedUrls = new Set<string>();
   const clickedGlobalNavLocators = new Set<string>();
@@ -547,25 +648,57 @@ export async function runPlaywrightAudit(
   const queue: BfsQueueEntry[] = [{ url: startUrl, depth: 0, trailSteps: [] }];
   queuedUrls.add(startUrl);
 
-  const shouldRecordVideo = options.recordVideo ?? true;
-  const videoTempDir = shouldRecordVideo
-    ? fs.mkdtempSync(path.join(os.tmpdir(), 'qaforge-video-'))
-    : null;
-  let replayVideoUrl: string | undefined;
+  if (options.signal?.aborted) {
+    throw new Error('Audit aborted prior to launch');
+  }
 
-  let browser: Browser | null = null;
+  const shouldRecordVideo = options.recordVideo ?? true;
+  const ownsVideoTempDir = Boolean(shouldRecordVideo && !options.scratchDir);
+  const videoTempDir = shouldRecordVideo
+    ? options.scratchDir
+      ? path.join(options.scratchDir, 'video')
+      : fs.mkdtempSync(path.join(os.tmpdir(), 'qaforge-video-'))
+    : null;
+  if (videoTempDir && !fs.existsSync(videoTempDir)) {
+    fs.mkdirSync(videoTempDir, { recursive: true });
+  }
+  let replayVideoUrl: string | undefined;
+  let replayVideoPath: string | undefined;
+
+  const usePool = Boolean(options.reuseBrowserPool ?? process.env.QAFORGE_BROWSER_POOL === 'true');
+  let browserLease: AcquiredBrowserLease | null = null;
+  let ownedBrowser: Browser | null = null;
+  let browser: Browser;
   let context: BrowserContext | null = null;
+  let warmReused = false;
+  let acquireMs: number;
+
+  const onAbort = () => {
+    void context?.close().catch(() => {});
+    if (!usePool) {
+      void ownedBrowser?.close().catch(() => {});
+    }
+  };
+  options.signal?.addEventListener('abort', onAbort, { once: true });
 
   try {
-    const executablePath = resolveChromiumExecutable();
-    browser = await chromium.launch({
-      headless: true,
-      ...(executablePath ? { executablePath } : { channel: 'chromium' }),
-    });
-    const baseStorageOption =
-      parsedAuth.cookieCount > 0 || parsedAuth.localStorageKeyCount > 0
-        ? parsedAuth.storageState
-        : undefined;
+    if (usePool) {
+      browserLease = await sharedBrowserPool.acquire();
+      browser = browserLease.browser;
+      warmReused = browserLease.warmReused;
+      acquireMs = browserLease.acquireMs;
+    } else {
+      const launchStart = performance.now();
+      const executablePath = resolveChromiumExecutable();
+      ownedBrowser = await chromium.launch({
+        headless: true,
+        ...(executablePath ? { executablePath } : { channel: 'chromium' }),
+      });
+      browser = ownedBrowser;
+      acquireMs = Math.round((performance.now() - launchStart) * 100) / 100;
+    }
+
+    const baseStorageOption = parsedAuth.storageStateOption;
     const storageStateOption = project.autoLogin
       ? await performAutoLoginIfConfigured(
           browser,
@@ -589,10 +722,35 @@ export async function runPlaywrightAudit(
     );
     const page: Page = await context.newPage();
     const recordedVideo = videoTempDir ? page.video() : null;
+    const engineV2Enabled = Boolean(options.enableEngineV2 ?? isFeatureEnabled('FF_ENGINE_V2'));
+    const coverageGaps: CoverageGap[] = [];
+    let protocolSkippedCount = 0;
+
+    let cdpSession: Awaited<ReturnType<BrowserContext['newCDPSession']>> | null = null;
+    if (engineV2Enabled) {
+      cdpSession = await context.newCDPSession(page).catch(() => null);
+      if (cdpSession) {
+        await cdpSession
+          .send('Target.setAutoAttach', {
+            autoAttach: true,
+            waitForDebuggerOnStart: false,
+            flatten: true,
+          })
+          .catch(() => {});
+      }
+    }
 
     const consoleEvents: ConsoleEvent[] = [];
     const networkEvents: NetworkEvent[] = [];
-    attachPageListeners(page, consoleEvents, networkEvents);
+    const protocolCandidates: CandidateDefect[] = [];
+    attachPageListeners(page, consoleEvents, networkEvents, {
+      enabled: engineV2Enabled,
+      onCandidates: (cands) => protocolCandidates.push(...cands),
+      onGap: (gap) => {
+        if (gap.type === 'protocol_body_skipped') protocolSkippedCount += 1;
+        coverageGaps.push(gap);
+      },
+    });
 
     log(
       `Launching headless Chromium (${primaryViewport.width}x${primaryViewport.height}) -> ${startUrl}`
@@ -600,16 +758,38 @@ export async function runPlaywrightAudit(
 
     // Phase 1: Multi-page BFS frontier crawl on primary viewport
     while (queue.length > 0 && !graph.hasExceededBudget()) {
+      if (options.signal?.aborted) {
+        throw new Error('Audit aborted');
+      }
       const entry = queue.shift()!;
       const navStart = Date.now();
       const urlBeforeNav = page.url();
       const consoleBeforeNav = consoleEvents.length;
       const networkBeforeNav = networkEvents.length;
+      const protoBeforeNav = protocolCandidates.length;
 
       await page.goto(entry.url, { waitUntil: 'domcontentloaded', timeout: 20_000 });
+      if (engineV2Enabled) {
+        await page.waitForLoadState('load', { timeout: 2500 }).catch(() => {});
+      }
       await waitForDomMutationStability(page, DEFAULT_NETWORK_IDLE_DEBOUNCE_MS, 900);
 
-      const pageState = await extractPageA11yNodes(page, project.destructiveActionsBlocked);
+      if (engineV2Enabled && cdpSession) {
+        const cdpInfo = await detectCdpShadowAndAxInfo(cdpSession, page.url());
+        coverageGaps.push(...cdpInfo.closedShadowGaps);
+      }
+
+      const pageState = engineV2Enabled
+        ? await extractAllFramesA11yNodes(page, project.destructiveActionsBlocked, {
+            allowPrivateTargets: Boolean(options.allowPrivateTargets),
+          })
+        : await extractPageA11yNodes(page, project.destructiveActionsBlocked);
+      if (pageState.coverageGaps) {
+        coverageGaps.push(...pageState.coverageGaps);
+      }
+      if (engineV2Enabled && captureScreenshots) {
+        await waitForFontsAndFreezeAnimations(page);
+      }
       const landedUrl = normalizeCrawlUrl(page.url(), entry.url) ?? page.url();
       const { node: crawlNode, isNew } = graph.registerState({
         url: landedUrl,
@@ -669,6 +849,60 @@ export async function runPlaywrightAudit(
         stepIndex: idx + 1,
       }));
 
+      if (
+        engineV2Enabled &&
+        gotoScreenshot &&
+        (options.evaluateBaselines || options.approvedBaselinesByKey !== undefined)
+      ) {
+        const routeKeyNow = normalizeRouteKey(landedUrl);
+        const vpKey = `${primaryViewport.width}x${primaryViewport.height}`;
+        const baselineMapKey = `${routeKeyNow}::${vpKey}::chromium`;
+        if (!seenBaselineRoutes.has(baselineMapKey)) {
+          seenBaselineRoutes.add(baselineMapKey);
+          const approvedRecord = options.approvedBaselinesByKey?.[baselineMapKey] ?? null;
+          const evalRes = evaluateAgainstLockedBaseline({
+            projectId: project.id,
+            routeKey: routeKeyNow,
+            viewport: vpKey,
+            browser: 'chromium',
+            screenshotDataUrl: gotoScreenshot,
+            approvedBaseline: approvedRecord,
+            sourceJobId: options.jobId ?? null,
+          });
+          if (evalRes.candidate) {
+            candidateBaselines.push(evalRes.candidate);
+          }
+          if (evalRes.outcome === 'regression' && evalRes.approved) {
+            if (evalRes.heatmapDataUrl) {
+              gotoSnap.heatmapDataUrl = evalRes.heatmapDataUrl;
+            }
+            gotoSnap.baselineScreenshotUrl = evalRes.approved.screenshotDataUrl;
+            gotoSnap.pixelMismatchPct = evalRes.mismatchPct;
+            candidateDefects.push({
+              signature: `VisualOverlap:Baseline:${routeKeyNow}:${vpKey}`,
+              type: 'VisualOverlap',
+              severity: 'HIGH',
+              errorMessage: `Locked visual baseline drift (${(evalRes.mismatchPct ?? 0).toFixed(2)}%) on ${routeKeyNow} at ${vpKey}`,
+              pageUrl: landedUrl,
+              failingLocator: `route:${routeKeyNow}`,
+              visualBaselineStatus: 'approved_diff',
+              baselineScreenshotUrl: evalRes.approved.screenshotDataUrl,
+              baselineMasks: evalRes.approved.masks,
+              baselineR2Key: evalRes.approved.r2Key,
+              baselineSha256: evalRes.approved.sha256,
+              visualEvidence: {
+                reason: 'PERCEPTUAL_SHIFT',
+                viewport: primaryViewport,
+                primaryElement: routeKeyNow,
+                perceptualDiffPct: evalRes.mismatchPct,
+              },
+              reproductionSteps: [...pageTrailSteps],
+              snapshots: [gotoSnap],
+            });
+          }
+        }
+      }
+
       log(
         `[Depth ${entry.depth}] Mapped ${pageState.nodes.length} A11y nodes at ${landedUrl} (hash=${crawlNode.stateHash})`
       );
@@ -701,7 +935,13 @@ export async function runPlaywrightAudit(
           pageUrl: landedUrl,
           reproductionSteps: [...pageTrailSteps],
           snapshots: [gotoSnap],
-        })
+        }),
+        ...protocolCandidates.slice(protoBeforeNav).map((cand) => ({
+          ...cand,
+          pageUrl: landedUrl,
+          reproductionSteps: [...pageTrailSteps],
+          snapshots: [gotoSnap],
+        }))
       );
 
       if (graph.canVisitDepth(entry.depth + 1)) {
@@ -740,6 +980,7 @@ export async function runPlaywrightAudit(
             actionType: inputNode.role === 'combobox' ? 'select' : 'fill',
             targetLocator: inputNode.semanticLocator,
             fallbackLocators: inputNode.fallbackLocators,
+            frameChain: inputNode.frameChain,
             targetLabel: inputNode.name,
             inputValue: val,
             urlBefore: landedUrl,
@@ -787,6 +1028,7 @@ export async function runPlaywrightAudit(
         const urlBefore = page.url();
         const consoleBefore = consoleEvents.length;
         const networkBefore = networkEvents.length;
+        const protoBefore = protocolCandidates.length;
         const clickStart = Date.now();
         let fullDocLoaded = false;
         const onLoad = () => {
@@ -854,6 +1096,7 @@ export async function runPlaywrightAudit(
           actionType: 'click',
           targetLocator: resolvedClick.resolvedExpression,
           fallbackLocators: actionNode.fallbackLocators,
+          frameChain: actionNode.frameChain,
           targetLabel: actionNode.name,
           urlBefore,
           urlAfter,
@@ -873,6 +1116,13 @@ export async function runPlaywrightAudit(
 
         const newConsoles = consoleEvents.slice(consoleBefore);
         const newNetworks = networkEvents.slice(networkBefore);
+        const newProtocols = protocolCandidates.slice(protoBefore).map((cand) => ({
+          ...cand,
+          pageUrl: urlAfter,
+          failingLocator: actionNode.semanticLocator,
+          reproductionSteps: reproStepsForClick,
+          snapshots: [snapAfter],
+        }));
 
         candidateDefects.push(
           ...detectConsoleDefects({
@@ -888,7 +1138,8 @@ export async function runPlaywrightAudit(
             failingLocator: actionNode.semanticLocator,
             reproductionSteps: reproStepsForClick,
             snapshots: [snapAfter],
-          })
+          }),
+          ...newProtocols
         );
 
         const deadEnd = detectDeadEndDefect({
@@ -898,7 +1149,7 @@ export async function runPlaywrightAudit(
           domSignatureBefore: beforeState.domSignature,
           domSignatureAfter: afterState.domSignature,
           newConsoleErrorCount: newConsoles.filter((e) => e.level === 'error').length,
-          newNetworkEventCount: newNetworks.length,
+          newNetworkEventCount: newNetworks.length + newProtocols.length,
           pageTitleAfter: afterState.title,
           hasInfiniteSpinner: afterState.hasActiveSpinner,
           waitDurationMs: DEFAULT_DEAD_END_TIMEOUT_MS,
@@ -941,6 +1192,26 @@ export async function runPlaywrightAudit(
       }
     }
 
+    let failedUnverifiedFlowCount = 0;
+    if (engineV2Enabled && options.flows && options.flows.length > 0) {
+      await page.goto(startUrl, { waitUntil: 'domcontentloaded', timeout: 15_000 }).catch(() => {});
+      for (const flow of options.flows) {
+        const flowResult = await runStatefulFlow({
+          page,
+          context,
+          flow,
+          baseUrl: startUrl,
+          allowTransactionalFlows: project.allowTransactionalFlows,
+        });
+        if (flowResult.candidates.length > 0) {
+          candidateDefects.push(...flowResult.candidates);
+        } else if (flowResult.status === 'failed') {
+          failedUnverifiedFlowCount += 1;
+        }
+        log(`[Flow:${flow.id}] status=${flowResult.status}`);
+      }
+    }
+
     await context.close();
     context = null;
 
@@ -948,15 +1219,27 @@ export async function runPlaywrightAudit(
       try {
         const videoPath = await recordedVideo.path();
         if (videoPath && fs.existsSync(videoPath)) {
-          const buf = fs.readFileSync(videoPath);
-          if (buf.byteLength > 0 && buf.byteLength <= 2_500_000) {
-            replayVideoUrl = `data:video/webm;base64,${buf.toString('base64')}`;
-            log(`[Video] Recorded ${(buf.byteLength / 1024).toFixed(1)}KB WebM session replay.`);
+          const st = fs.statSync(videoPath);
+          if (st.size > 0) {
+            if (options.scratchDir && options.skipInlineMediaBase64) {
+              replayVideoPath = videoPath;
+              log(
+                `[Video] Recorded ${(st.size / 1024).toFixed(1)}KB WebM session replay (zero-copy scratch stream).`
+              );
+            } else if (st.size <= 2_500_000) {
+              const buf = fs.readFileSync(videoPath);
+              replayVideoUrl = `data:video/webm;base64,${buf.toString('base64')}`;
+              log(`[Video] Recorded ${(buf.byteLength / 1024).toFixed(1)}KB WebM session replay.`);
+            }
           }
         }
       } catch {
         // Ignore unavailable video file
       }
+    }
+
+    if (options.signal?.aborted) {
+      throw new Error('Audit aborted');
     }
 
     // Phase 2: Multi-viewport responsive sweep
@@ -972,23 +1255,48 @@ export async function runPlaywrightAudit(
       log,
     });
 
+    if (options.signal?.aborted) {
+      throw new Error('Audit aborted');
+    }
+
     // Phase 3: Replay Verification Gate
-    const { verifiedDefects, scripts, intermittentWarningsCount, traceUrl } =
-      await runPlaywrightReplayGate({
-        browser,
-        candidateDefects,
-        project,
-        runId,
-        primaryViewport,
-        storageStateOption,
-        securityPolicy,
-        replayConcurrency: options.replayConcurrency,
-      });
+    const { verifiedDefects, scripts, traceUrl, traceZipPath } = await runPlaywrightReplayGate({
+      browser,
+      candidateDefects,
+      project,
+      runId,
+      primaryViewport,
+      storageStateOption,
+      securityPolicy,
+      replayConcurrency: options.replayConcurrency,
+      enableEngineV2: engineV2Enabled,
+      routeStatsByRoute: options.routeStatsByRoute,
+      scratchDir: options.scratchDir,
+      skipInlineMediaBase64: options.skipInlineMediaBase64,
+    });
+
+    const suppressedSet = new Set(options.suppressedSignatures ?? []);
+    if (suppressedSet.size > 0) {
+      for (const defect of verifiedDefects) {
+        if (defect.signatureHash && suppressedSet.has(defect.signatureHash)) {
+          defect.suppressedByPolicy = true;
+          if (defect.verificationStatus === 'VERIFIED_DEFECT') {
+            defect.verificationStatus = 'INTERMITTENT_WARNING';
+          }
+        }
+      }
+    }
 
     const geminiKey = options.geminiApiKey ?? process.env.GEMINI_API_KEY;
     if (geminiKey) {
       for (const defect of verifiedDefects) {
-        if (defect.verificationStatus !== 'VERIFIED_DEFECT' || !defect.screenshotUrl) continue;
+        if (
+          defect.verificationStatus !== 'VERIFIED_DEFECT' ||
+          defect.suppressedByPolicy ||
+          !defect.screenshotUrl
+        ) {
+          continue;
+        }
         const vision = await analyzeScreenshotWithGeminiVision({
           screenshotBase64: defect.screenshotUrl,
           pageUrl: defect.pageUrl,
@@ -1001,8 +1309,11 @@ export async function runPlaywrightAudit(
     }
 
     const verifiedOnly = verifiedDefects.filter(
-      (d) => d.verificationStatus === 'VERIFIED_DEFECT'
+      (d) => d.verificationStatus === 'VERIFIED_DEFECT' && !d.suppressedByPolicy
     ).length;
+    const coverageIncomplete =
+      verifiedOnly === 0 &&
+      (coverageGaps.length > 0 || failedUnverifiedFlowCount > 0 || graph.getVisitedCount() === 0);
 
     return {
       id: runId,
@@ -1010,12 +1321,14 @@ export async function runPlaywrightAudit(
       projectName: project.name,
       targetUrl: project.baseUrl,
       triggerType: options.triggerType ?? 'MANUAL',
-      status: verifiedOnly > 0 ? 'FAILED' : 'PASSED',
+      status: verifiedOnly > 0 ? 'FAILED' : coverageIncomplete ? 'COVERAGE_INCOMPLETE' : 'PASSED',
       executionMode: 'playwright-chromium',
       pagesCrawledCount: graph.getVisitedCount(),
       actionsExecutedCount: steps.length,
       defectsCount: verifiedOnly,
-      intermittentWarningsCount,
+      intermittentWarningsCount: verifiedDefects.filter(
+        (d) => d.verificationStatus !== 'VERIFIED_DEFECT' || d.suppressedByPolicy
+      ).length,
       durationMs: Math.max(150, Date.now() - startedAtMs),
       crawlNodes: graph.getNodes(),
       steps,
@@ -1023,14 +1336,34 @@ export async function runPlaywrightAudit(
       scripts,
       replayVideoUrl,
       traceUrl,
+      artifactFiles:
+        replayVideoPath || traceZipPath
+          ? {
+              ...(replayVideoPath ? { replayVideoPath } : {}),
+              ...(traceZipPath ? { traceZipPath } : {}),
+            }
+          : undefined,
+      startupMetrics: {
+        warmReused,
+        acquireMs,
+        setupCacheHit,
+      },
+      coverageGaps: coverageGaps.length > 0 ? coverageGaps : undefined,
+      protocolSkippedCount: protocolSkippedCount > 0 ? protocolSkippedCount : undefined,
+      candidateBaselines: candidateBaselines.length > 0 ? candidateBaselines : undefined,
       logs,
       startedAt,
       completedAt: new Date().toISOString(),
     };
   } finally {
+    options.signal?.removeEventListener('abort', onAbort);
     if (context) await context.close().catch(() => {});
-    if (browser) await browser.close().catch(() => {});
-    if (videoTempDir) {
+    if (browserLease) {
+      await browserLease.release().catch(() => {});
+    } else if (ownedBrowser) {
+      await ownedBrowser.close().catch(() => {});
+    }
+    if (videoTempDir && ownsVideoTempDir) {
       fs.rmSync(videoTempDir, { recursive: true, force: true });
     }
   }
@@ -1051,7 +1384,7 @@ export interface FastDefectReplayResult {
 export async function replaySingleDefect(
   project: Project,
   defect: DetectedDefect,
-  options: { workerSecret?: string; allowPrivateTargets?: boolean } = {}
+  options: { workerSecret?: string; allowPrivateTargets?: boolean; reuseBrowserPool?: boolean } = {}
 ): Promise<FastDefectReplayResult> {
   const startedAt = Date.now();
   const securityPolicy = resolveTargetSecurityPolicy(project.baseUrl, options.allowPrivateTargets);
@@ -1059,17 +1392,28 @@ export async function replaySingleDefect(
     project,
     options.workerSecret ?? process.env.QAFORGE_VAULT_SECRET
   );
-  const parsedAuth = parseStorageState(resolvedStorageJson || '', project.baseUrl);
-  const storageStateOption =
-    parsedAuth.cookieCount > 0 || parsedAuth.localStorageKeyCount > 0
-      ? parsedAuth.storageState
-      : undefined;
+  const parsedAuth = sharedCrawlSetupCache.getOrParseAuth(
+    project.id,
+    project.baseUrl,
+    resolvedStorageJson || ''
+  );
+  const storageStateOption = parsedAuth.storageStateOption;
 
-  const executablePath = resolveChromiumExecutable();
-  const browser = await chromium.launch({
-    headless: true,
-    ...(executablePath ? { executablePath } : { channel: 'chromium' }),
-  });
+  const usePool = Boolean(options.reuseBrowserPool ?? process.env.QAFORGE_BROWSER_POOL === 'true');
+  let browserLease: AcquiredBrowserLease | null = null;
+  let ownedBrowser: Browser | null = null;
+  let browser: Browser;
+  if (usePool) {
+    browserLease = await sharedBrowserPool.acquire();
+    browser = browserLease.browser;
+  } else {
+    const executablePath = resolveChromiumExecutable();
+    ownedBrowser = await chromium.launch({
+      headless: true,
+      ...(executablePath ? { executablePath } : { channel: 'chromium' }),
+    });
+    browser = ownedBrowser;
+  }
 
   const viewport = defect.visualEvidence?.viewport ?? DEFAULT_DESKTOP_VIEWPORT;
   const ctx = await createSsrfGuardedContext(
@@ -1177,6 +1521,10 @@ export async function replaySingleDefect(
     };
   } finally {
     await ctx.close().catch(() => {});
-    await browser.close().catch(() => {});
+    if (browserLease) {
+      await browserLease.release().catch(() => {});
+    } else if (ownedBrowser) {
+      await ownedBrowser.close().catch(() => {});
+    }
   }
 }

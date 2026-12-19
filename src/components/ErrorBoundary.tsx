@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { AlertTriangle, RotateCcw, Trash2 } from 'lucide-react';
+import { BRAND } from '../config/brand';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -53,7 +54,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           <div className="flex items-center gap-2.5 text-rose-500">
             <AlertTriangle className="h-5 w-5" />
             <h1 className="text-base font-semibold text-forge-ink">
-              QAForge Workspace Encountered an Error
+              {BRAND.name} Workspace Encountered an Error
             </h1>
           </div>
           <p className="mt-2 text-xs text-forge-muted">

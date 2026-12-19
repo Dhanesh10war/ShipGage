@@ -18,33 +18,33 @@ export function resolveWorkerSecretFromEnv(env = process.env, explicitSecret) {
 }
 
 /**
- * Timing-safe string equality helper preventing token side-channel leaks.
+ * Timing-safe string equality helper preventing length and token side-channel leaks.
+ * Compares fixed-length SHA-256 digests via `crypto.timingSafeEqual`.
  * @param {string} a
  * @param {string} b
  * @returns {boolean}
  */
 function constantTimeEqual(a, b) {
-  const bufA = Buffer.from(a, 'utf8');
-  const bufB = Buffer.from(b, 'utf8');
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
+  const digestA = crypto.createHash('sha256').update(String(a), 'utf8').digest();
+  const digestB = crypto.createHash('sha256').update(String(b), 'utf8').digest();
+  return crypto.timingSafeEqual(digestA, digestB);
 }
 
 /**
- * Verifies bearer authorization header if QAFORGE_WORKER_SECRET (or SHA-256 hashed CI API keys) is configured.
- * Production (NODE_ENV === 'production') always fails closed with HTTP 401 when unconfigured.
+ * Resolves the caller's authorization scope so low-privilege invite codes cannot
+ * invoke privileged server-token or billing/cron operations.
  * @param {Record<string, string | string[] | undefined>} headers
  * @param {Record<string, string | undefined>} [env]
- * @returns {boolean}
+ * @returns {'admin' | 'api_key' | 'early_access' | 'dev_open' | null}
  */
-export function isAuthorizedWorkerRequest(headers, env = process.env) {
+export function resolveWorkerAuthScope(headers, env = process.env) {
   const expectedSecret = env.QAFORGE_WORKER_SECRET?.trim();
   const rawHashList = env.QAFORGE_API_KEY_HASHES?.trim();
   const rawInviteCodes = env.QAFORGE_EARLY_ACCESS_CODES?.trim();
   const hasAnyConfiguredAuth = Boolean(expectedSecret || rawHashList || rawInviteCodes);
 
   if (!hasAnyConfiguredAuth) {
-    return env.NODE_ENV !== 'production';
+    return env.NODE_ENV !== 'production' ? 'dev_open' : null;
   }
 
   const rawAuth =
@@ -57,22 +57,10 @@ export function isAuthorizedWorkerRequest(headers, env = process.env) {
     .replace(/^Bearer\s+/i, '')
     .trim();
 
-  if (!token) return false;
+  if (!token) return null;
 
   if (expectedSecret && constantTimeEqual(token, expectedSecret)) {
-    return true;
-  }
-
-  if (rawInviteCodes) {
-    const allowedCodes = rawInviteCodes
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    for (const invite of allowedCodes) {
-      if (constantTimeEqual(token, invite)) {
-        return true;
-      }
-    }
+    return 'admin';
   }
 
   if (rawHashList) {
@@ -83,27 +71,54 @@ export function isAuthorizedWorkerRequest(headers, env = process.env) {
       .filter(Boolean);
     for (const candidateHash of allowedHashes) {
       if (constantTimeEqual(tokenHash, candidateHash)) {
-        return true;
+        return 'api_key';
       }
     }
   }
 
-  return false;
+  if (rawInviteCodes) {
+    const allowedCodes = rawInviteCodes
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    for (const invite of allowedCodes) {
+      if (constantTimeEqual(token, invite)) {
+        return 'early_access';
+      }
+    }
+  }
+
+  return null;
 }
 
 /**
- * Extracts real client IP behind Cloudflare / Fly.io proxies before falling back to socket IP.
+ * Verifies bearer authorization header if QAFORGE_WORKER_SECRET (or SHA-256 hashed CI API keys) is configured.
+ * Production (NODE_ENV === 'production') always fails closed with HTTP 401 when unconfigured.
+ * @param {Record<string, string | string[] | undefined>} headers
+ * @param {Record<string, string | undefined>} [env]
+ * @returns {boolean}
+ */
+export function isAuthorizedWorkerRequest(headers, env = process.env) {
+  return resolveWorkerAuthScope(headers, env) !== null;
+}
+
+/**
+ * Extracts client IP. Proxy forwarding headers (`cf-connecting-ip`, `x-forwarded-for`) are
+ * trusted ONLY when `QAFORGE_TRUST_PROXY=true` so callers cannot spoof IPs directly.
  * @param {Record<string, string | string[] | undefined>} headers
  * @param {string | undefined} socketAddress
+ * @param {Record<string, string | undefined>} [env]
  * @returns {string}
  */
-export function resolveClientIp(headers, socketAddress) {
-  const cfIp = headers['cf-connecting-ip'];
-  if (typeof cfIp === 'string' && cfIp.trim()) return cfIp.trim();
-  const xff = headers['x-forwarded-for'];
-  const xffStr = Array.isArray(xff) ? xff[0] : xff;
-  if (typeof xffStr === 'string' && xffStr.trim()) {
-    return xffStr.split(',')[0].trim();
+export function resolveClientIp(headers, socketAddress, env = process.env) {
+  if (env?.QAFORGE_TRUST_PROXY === 'true') {
+    const cfIp = headers['cf-connecting-ip'];
+    if (typeof cfIp === 'string' && cfIp.trim()) return cfIp.trim();
+    const xff = headers['x-forwarded-for'];
+    const xffStr = Array.isArray(xff) ? xff[0] : xff;
+    if (typeof xffStr === 'string' && xffStr.trim()) {
+      return xffStr.split(',')[0].trim();
+    }
   }
   return String(socketAddress || 'unknown');
 }

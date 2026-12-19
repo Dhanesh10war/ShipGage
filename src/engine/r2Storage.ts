@@ -6,6 +6,7 @@ export interface R2StorageConfig {
   secretAccessKey: string;
   bucket: string;
   publicBaseUrl?: string;
+  endpointUrl?: string;
 }
 
 function getSubtle(): SubtleCrypto {
@@ -60,16 +61,30 @@ export function buildR2ConfigFromEnv(
     secretAccessKey,
     bucket,
     publicBaseUrl: env.R2_PUBLIC_URL?.trim().replace(/\/+$/, ''),
+    endpointUrl: env.R2_ENDPOINT_URL?.trim().replace(/\/+$/, ''),
   };
 }
 
+export function normalizeSafeR2ObjectKey(objectKey: string): string {
+  const raw = String(objectKey || '').replace(/^\/+/, '');
+  if (!raw || raw.includes('\0') || raw.includes('\\')) {
+    throw new Error('Invalid R2 object key.');
+  }
+  const segments = raw.split('/').filter(Boolean);
+  if (segments.length === 0 || segments.some((seg) => seg === '.' || seg === '..')) {
+    throw new Error('Unsafe R2 object key path segment.');
+  }
+  return segments.join('/');
+}
+
 export function buildR2ObjectUrl(config: R2StorageConfig, objectKey: string): string {
-  const cleanKey = objectKey.replace(/^\/+/, '');
-  return `https://${config.accountId}.r2.cloudflarestorage.com/${config.bucket}/${cleanKey}`;
+  const cleanKey = normalizeSafeR2ObjectKey(objectKey);
+  const base = config.endpointUrl || `https://${config.accountId}.r2.cloudflarestorage.com`;
+  return `${base}/${config.bucket}/${cleanKey}`;
 }
 
 export function buildR2PublicUrl(config: R2StorageConfig, objectKey: string): string {
-  const cleanKey = objectKey.replace(/^\/+/, '');
+  const cleanKey = normalizeSafeR2ObjectKey(objectKey);
   if (config.publicBaseUrl) {
     return `${config.publicBaseUrl}/${cleanKey}`;
   }
@@ -88,14 +103,23 @@ async function deriveAwsSigningKey(
   return hmacSha256Raw(kService, 'aws4_request');
 }
 
+function buildCanonicalQueryString(query?: Record<string, string>): string {
+  if (!query) return '';
+  const entries = Object.entries(query).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return entries.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&');
+}
+
 /**
- * Computes AWS Signature Version 4 headers for Cloudflare R2 S3-compatible PUT requests.
+ * Computes AWS Signature Version 4 headers for any Cloudflare R2 S3-compatible request
+ * (PUT object, multipart POST/PUT/DELETE, or GET list).
  */
-export async function signR2PutHeaders(params: {
+export async function signR2RequestHeaders(params: {
   config: R2StorageConfig;
+  method: 'GET' | 'PUT' | 'POST' | 'DELETE';
   objectKey: string;
-  body: Uint8Array;
-  contentType: string;
+  query?: Record<string, string>;
+  body?: Uint8Array;
+  contentType?: string;
   timestamp?: Date;
 }): Promise<{ endpoint: string; headers: Record<string, string> }> {
   const now = params.timestamp ?? new Date();
@@ -104,9 +128,11 @@ export async function signR2PutHeaders(params: {
   const region = 'auto';
   const service = 's3';
 
-  const endpoint = buildR2ObjectUrl(params.config, params.objectKey);
+  const baseEndpoint = buildR2ObjectUrl(params.config, params.objectKey);
+  const canonicalQuery = buildCanonicalQueryString(params.query);
+  const endpoint = canonicalQuery ? `${baseEndpoint}?${canonicalQuery}` : baseEndpoint;
   const parsedUrl = new URL(endpoint);
-  const payloadHash = await sha256Hex(params.body);
+  const payloadHash = await sha256Hex(params.body ?? new Uint8Array(0));
 
   const canonicalHeaders =
     `host:${parsedUrl.host}\n` +
@@ -115,9 +141,9 @@ export async function signR2PutHeaders(params: {
   const signedHeaders = 'host;x-amz-content-sha256;x-amz-date';
 
   const canonicalRequest = [
-    'PUT',
+    params.method,
     parsedUrl.pathname,
-    '',
+    canonicalQuery,
     canonicalHeaders,
     signedHeaders,
     payloadHash,
@@ -143,15 +169,36 @@ export async function signR2PutHeaders(params: {
     `AWS4-HMAC-SHA256 Credential=${params.config.accessKeyId}/${credentialScope}, ` +
     `SignedHeaders=${signedHeaders}, Signature=${signature}`;
 
-  return {
-    endpoint,
-    headers: {
-      'Content-Type': params.contentType,
-      'x-amz-content-sha256': payloadHash,
-      'x-amz-date': amzDate,
-      Authorization: authorization,
-    },
+  const headers: Record<string, string> = {
+    'x-amz-content-sha256': payloadHash,
+    'x-amz-date': amzDate,
+    Authorization: authorization,
   };
+  if (params.contentType) {
+    headers['Content-Type'] = params.contentType;
+  }
+
+  return { endpoint, headers };
+}
+
+/**
+ * Computes AWS Signature Version 4 headers for Cloudflare R2 S3-compatible PUT requests.
+ */
+export async function signR2PutHeaders(params: {
+  config: R2StorageConfig;
+  objectKey: string;
+  body: Uint8Array;
+  contentType: string;
+  timestamp?: Date;
+}): Promise<{ endpoint: string; headers: Record<string, string> }> {
+  return signR2RequestHeaders({
+    config: params.config,
+    method: 'PUT',
+    objectKey: params.objectKey,
+    body: params.body,
+    contentType: params.contentType,
+    timestamp: params.timestamp,
+  });
 }
 
 /**

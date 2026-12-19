@@ -26,8 +26,11 @@ export function loadProjects(): Project[] {
       return defaults;
     }
     const parsed = JSON.parse(raw) as Project[];
-    if (!Array.isArray(parsed) || parsed.length === 0) {
+    if (!Array.isArray(parsed)) {
       return buildDefaultProjects();
+    }
+    if (parsed.length === 0) {
+      return [];
     }
     return parsed.map((proj) => ({
       ...proj,
@@ -201,6 +204,9 @@ export async function clearAllWorkspaceData(
     window.localStorage.removeItem(RUNS_STORAGE_KEY);
     if (!options.keepProjects) {
       window.localStorage.removeItem(PROJECTS_STORAGE_KEY);
+      window.localStorage.removeItem('qaforge.demo_requests.v1');
+      window.localStorage.removeItem('qaforge.local_team_invites.v1');
+      window.localStorage.removeItem('qaforge_share_attribution');
     }
   }
   clearProductEvents();

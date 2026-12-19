@@ -7,12 +7,23 @@ export type QAForgeRoutePath =
   | '/demo'
   | '/terms'
   | '/privacy'
+  | '/cookies'
+  | '/refunds'
   | '/login'
   | '/signup'
   | '/onboarding'
   | '/dashboard'
   | '/settings'
-  | '/settings/billing';
+  | '/settings/billing'
+  | `/share/${string}`;
+
+export function extractShareTokenFromPath(pathname: string): string | null {
+  const norm = normalizeRoutePath(pathname);
+  if (!norm.startsWith('/share/')) return null;
+  const rawToken = norm.slice('/share/'.length).trim();
+  if (!rawToken || rawToken.includes('/')) return null;
+  return decodeURIComponent(rawToken);
+}
 
 const NAV_EVENT = 'qaforge:navigate';
 
