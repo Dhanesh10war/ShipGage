@@ -121,6 +121,21 @@ export function detectNetworkDefects(params: {
   return defects;
 }
 
+function isSelfNavigationLink(clickedNode: A11yNode, urlBefore: string): boolean {
+  if (clickedNode.role !== 'link' || !clickedNode.href) return false;
+  const rawHref = clickedNode.href.trim();
+  if (!rawHref || rawHref.startsWith('#')) return true;
+  try {
+    const before = new URL(urlBefore);
+    const target = new URL(rawHref, before);
+    const norm = (u: URL) =>
+      `${u.origin}${u.pathname.replace(/\/+$/, '') || '/'}${u.search}`.toLowerCase();
+    return norm(target) === norm(before);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Vector 3: Detects Dead-End CTAs (clicks producing zero DOM mutation, navigation, or network activity,
  * or redirecting to a 404 page / stuck loading spinner).
@@ -182,7 +197,7 @@ export function detectDeadEndDefect(params: {
     };
   }
 
-  if (clickedNode.isAlreadyActive) {
+  if (clickedNode.isAlreadyActive || isSelfNavigationLink(clickedNode, urlBefore)) {
     return null;
   }
 

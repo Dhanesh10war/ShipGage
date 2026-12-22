@@ -768,7 +768,16 @@ export async function runPlaywrightAudit(
       const networkBeforeNav = networkEvents.length;
       const protoBeforeNav = protocolCandidates.length;
 
-      await page.goto(entry.url, { waitUntil: 'domcontentloaded', timeout: 20_000 });
+      try {
+        await page.goto(entry.url, { waitUntil: 'domcontentloaded', timeout: 25_000 });
+      } catch (navErr) {
+        const isTimeout =
+          navErr instanceof Error &&
+          (navErr.name === 'TimeoutError' || /Timeout/i.test(navErr.message));
+        if (!isTimeout) throw navErr;
+        log(`Navigation timeout on ${entry.url}; retrying once with 35s deadline...`);
+        await page.goto(entry.url, { waitUntil: 'domcontentloaded', timeout: 35_000 });
+      }
       if (engineV2Enabled) {
         await page.waitForLoadState('load', { timeout: 2500 }).catch(() => {});
       }

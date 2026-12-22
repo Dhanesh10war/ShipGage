@@ -125,6 +125,26 @@ describe('Multi-Vector Defect Detector & Replay Gate (Days 4 & 5)', () => {
     });
     expect(activeTabDefect).toBeNull();
 
+    const selfLinkDefect = detectDeadEndDefect({
+      clickedNode: {
+        ...ctaNode,
+        role: 'link',
+        name: 'About',
+        href: '/about',
+        semanticLocator: "page.getByRole('link', { name: 'About' })",
+      },
+      urlBefore: 'https://app.qaforge.local/about',
+      urlAfter: 'https://app.qaforge.local/about',
+      domSignatureBefore: 'abc123',
+      domSignatureAfter: 'abc123',
+      newConsoleErrorCount: 0,
+      newNetworkEventCount: 0,
+      pageTitleAfter: 'About',
+      reproductionSteps: sampleSteps,
+      snapshots: [],
+    });
+    expect(selfLinkDefect).toBeNull();
+
     document.body.innerHTML = `<div role="progressbar" aria-busy="true">Loading...</div>`;
     expect(detectActiveSpinnerInDocument(document)).toBe(true);
     const spinnerDefect = detectDeadEndDefect({

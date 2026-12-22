@@ -445,8 +445,12 @@ export function collectDomA11ySnapshot(params: {
       isAlreadyActive:
         el.getAttribute('aria-selected') === 'true' ||
         el.getAttribute('aria-pressed') === 'true' ||
+        el.getAttribute('aria-checked') === 'true' ||
         el.getAttribute('aria-current') === 'page' ||
-        el.getAttribute('aria-current') === 'true',
+        el.getAttribute('aria-current') === 'true' ||
+        el.getAttribute('data-state') === 'active' ||
+        el.getAttribute('data-active') === 'true' ||
+        el.getAttribute('data-selected') === 'true',
       inGlobalNav: Boolean(el.closest('header, nav, [role="navigation"]')),
       inShadowDom: inShadow,
       boundingBox: rect

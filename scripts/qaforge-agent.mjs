@@ -282,7 +282,20 @@ async function main() {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const isDirectEntry =
+  Boolean(process.argv[1]) &&
+  (() => {
+    try {
+      return (
+        fs.realpathSync(path.resolve(process.argv[1])) ===
+        fs.realpathSync(fileURLToPath(import.meta.url))
+      );
+    } catch {
+      return path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+    }
+  })();
+
+if (isDirectEntry) {
   main().catch((err) => {
     console.error('[qaforge-agent error]', err);
     process.exit(1);

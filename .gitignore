@@ -9,4 +9,8 @@ dist-ssr
 !.env.example
 playwright-report
 test-results
+shipgage-specs
+qaforge-specs
+shipgage-junit.xml
+qaforge-junit.xml
 .DS_Store

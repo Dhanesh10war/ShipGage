@@ -4,3 +4,7 @@ node_modules
 coverage
 package-lock.json
 docs
+shipgage-specs
+qaforge-specs
+shipgage-junit.xml
+qaforge-junit.xml
