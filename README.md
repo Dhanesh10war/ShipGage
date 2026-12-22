@@ -1,37 +1,29 @@
-# QAForge — Autonomous Web QA & Regression Verification Bench
+# ShipGage: Autonomous Web QA & Regression Verification Platform
 
-**QAForge** is a pre-release web verification agent that explores live applications via Accessibility (A11y) trees, catches multi-vector functional and visual regressions, verifies bugs with a **2x isolated Replay Verification Gate**, and exports editable, standalone TypeScript Playwright tests (`.spec.ts`).
+**ShipGage** is a deterministic browser verification platform for staging apps, pull request gates, deployments, and AI coding agents. It explores live applications via Accessibility (A11y) trees, verifies candidate bugs with isolated **2/2** (or **3/3** for flaky routes) clean-context replays, synthesizes bounded unified-diff fixes, exports standalone `@playwright/test` specs (`.spec.ts`), and exposes a stdio **Model Context Protocol (MCP)** server (`shipgage mcp`).
 
 ---
 
-## Core Capabilities
+## Architecture Overview
 
-1. **Zero-Blank-State Onboarding & Auth Storage Vault (`src/components/OnboardingHero.tsx`, `src/engine/authInjector.ts`)**
-   - Launch an autonomous audit from any staging URL (via local bridge or self-hosted worker) or trigger live interactive mock scenarios (`Broken Checkout`, `Unhandled Crash`, `Dead-End Review CTA`, `Mobile Overlap`) in under 60 seconds.
-   - Inject Playwright JSON storage states (`cookies` + `localStorage`) encrypted at rest via Web Crypto **AES-GCM-256** + envelope-KMS DEK wrapping.
-   - Enforces **Domain Whitelist Bounds** and the **Safe-Action Boundary Gate** (`delete`, `purge`, `cancel`, `terminate`, `drop`).
+1. **Browser Engine (`src/engine/`)**
+   - **A11y & Multi-Frame Crawler (`a11yParser.ts`, `playwrightRunner.ts`, `pageGraph.ts`):** Maps ARIA semantic roles into resilient Playwright locators (`getByRole`, `getByLabel`, `getByPlaceholder`), traverses open shadow roots and cross-origin OOPIFs via CDP, deduplicates global navigation, enforces Domain Whitelist Bounds + Safe-Action Guardrails, and records closed shadow roots or SSRF-blocked frames as coverage gaps (`COVERAGE_INCOMPLETE`).
+   - **6+ Verification Vectors (`defectDetector.ts`, `protocolInspector.ts`, `visualPixelDiff.ts`):** Captures unhandled `Console` exceptions, `Network` 4xx/5xx errors, `DeadEnd` CTAs and unresolved loading spinners (ignoring self-navigation links and active toggles), `VisualOverlap` / responsive mobile (`390x844`) layout shifts against locked baselines (`baselineStore.ts`), `Accessibility` violations, and `ProtocolError` failures (GraphQL `errors[]` and tRPC errors hidden inside HTTP `200`).
+   - **Stateful Flows & Source Maps (`flows/`, `sourceMapResolver.ts`, `rootCauseAnalyzer.ts`):** Runs checkpointed multi-step flows (`cart`, `checkout`) with transactional payment guards and resolves minified client stack traces to original source frames.
+   - **Deterministic Patch Synthesis (`patchSynthesizer.ts`, `patchTemplates/`):** Generates guardrail-checked unified diffs (`missingAccessibleName`, `missingAltText`, `buttonDefaultSubmit`, `undefinedPropertyAccess`, `unhandledRejection`, `flexOverflow`, `<= 3` files, `<= 40` lines, denylisting lockfiles/CI/env configs) validated with `git apply --check`.
+   - **Playwright Synthesis (`scriptSynthesizer.ts`, `specVerifier.ts`, `junitFormatter.ts`):** Compiles editable, standalone `.spec.ts` files and JUnit XML reports.
 
-2. **Semantic A11y Tree Explorer & Multi-Viewport BFS (`src/engine/a11yParser.ts`, `src/engine/playwrightRunner.ts`)**
-   - Maps interactive ARIA roles (`button`, `link`, `textbox`, `searchbox`, `combobox`, `checkbox`, `radio`, `tab`, `menuitem`) into semantic locators (`getByRole`, `getByLabel`, `getByPlaceholder`).
-   - Traverses multi-page BFS queues (`PageGraph` FNV-1a state hashing, max depth & 50-page/10-minute ceilings) across Desktop (`1366x900`) and Mobile (`390x844`) viewports with global nav deduplication.
+2. **Stateless Control Plane & Distributed Executors (`worker/`)**
+   - **Control Plane / Executor Split (`worker/control/`, `worker/executor/`, `worker/broker/`):** Separates HTTP API / SSE log replay (`Last-Event-ID`) / lease reaper (`reaper.mjs`) from stateless Chromium executor pods running isolated tmpfs scratch directories (`scratch.mjs`) and multipart Cloudflare R2 streaming (`r2Multipart.mjs`), backed by PostgreSQL `SKIP LOCKED` leases + fencing tokens (`postgresBroker.mjs`) or optional TCP `redisStreamsBroker.mjs`.
+   - **Metering & Moat Loops (`worker/metering.mjs`, `worker/analyticsRollup.mjs`, `worker/shareLinks.mjs`, `worker/github/`):** Enforces transactional Compute Unit (`CU`) reservations, signature triage dispositions (`false_positive`, `third_party_noise`, `accepted_risk`), longitudinal quality rollups, secret-scrubbed `/share/:token` replay snapshots, `deployment_status` triggers, and GitHub PR Check Runs / suggestion blocks.
 
-3. **Multi-Vector Defect Detection & 2x Replay Gate (`src/engine/defectDetector.ts`, `src/engine/replayGate.ts`)**
-   - **Console Errors:** Unhandled `pageerror`, `console.error`, and rejected Promises.
-   - **Network 4xx/5xx:** Failing fetch/XHR requests with endpoint URL, method, status, and response snippet.
-   - **Dead-End CTAs & Stuck Spinners:** Zero DOM/navigation mutation after 1,000ms (with 500ms `MutationObserver` idle debounce) or unresolved `[aria-busy="true"]` / `[role="progressbar"]` spinners.
-   - **Visual Overlaps & SSIM Diff:** Overlapping bounding boxes, clipped text, horizontal overflow, SSIM perceptual layout comparison (`visualDiff.ts`), and optional Gemini 2.5 Flash Vision inspection (advisory).
-   - **2x Isolated Replay Gate:** Quarantines non-reproducible flakes (`INTERMITTENT_WARNING`) before promoting `VERIFIED_DEFECT`.
+3. **CLI & Stdio MCP Server (`scripts/qaforge-agent.mjs`, `worker/mcp/server.mjs`)**
+   - Exposes `shipgage` (and backward-compatible `qaforge-agent` bin) for local audits, CI JUnit output, source map uploads, and JSON-RPC 2.0 MCP tools (`qaforge_verify_url`, `qaforge_replay_defect`, `qaforge_synthesize_fix`, `qaforge_get_share_report`, `qaforge_triage_disposition`).
 
-4. **Editable, Controllable & Live-Verifiable `.spec.ts` Synthesis (`src/engine/scriptSynthesizer.ts`, `src/components/CodeModal.tsx`)**
-   - Toggle **Edit Script** source mode with multi-step **Undo**, regenerate with assertion/input controls, or click **Verify Live** to run the edited `.spec.ts` through `@playwright/test`.
-
-5. **Triage Workbench UI & Power-User Workflow**
-   - Light & Dark themes (`Obsidian Graphite` & `Paper`), WCAG 2.2 AA modal focus trapping, responsive mobile run cards, `Cmd/Ctrl + K` Command Palette, `J`/`K` defect cycling, `[`/`]` step scrubbing, bounding-box screenshot overlays, and HTML5 `.webm` replay video playback.
-   - 1-click Slack/Discord alert relay (with SSRF protection in `src/engine/urlSecurity.ts`) and GitHub REST API issue publishing (`src/engine/githubClient.ts`).
-
-6. **Standalone Remote Worker & Cloud Sync (`worker/`, `src/storage/supabaseClient.ts`, `src/engine/r2Storage.ts`)**
-   - `worker/server.mjs`: Containerized HTTP worker (`Dockerfile`, `fly.toml`) with `/audit`, `/audit/stream` (NDJSON), `/verify-spec`, `/slack-notify`, `/github-issue`, HMAC-SHA256 `/webhooks/github`, `/cron/nightly`, rate limiting, and fail-closed production auth.
-   - Cloudflare R2 AWS SigV4 artifact uploader + multi-tenant Supabase Auth & PostgREST RLS client (`supabase/schema.sql`).
+4. **Security & Compliance Controls**
+   - **SSRF Protection (`src/engine/urlSecurity.ts`, `worker/networkGuard.mjs`):** Validates URLs and redirects while blocking RFC1918, loopback (unless explicitly enabled for local dev targets), link-local/cloud metadata (`169.254.169.254`), CGNAT, ULA, and alternative IP encodings.
+   - **Encrypted Auth Vault (`src/engine/authInjector.ts`, `worker/kmsVault.mjs`):** Encrypts cookies/localStorage and RFC 6238 TOTP seeds via AES-GCM-256 + envelope KMS key wrapping and scrubs secrets before logs, artifacts, or share snapshots.
+   - **Centralized White-Label Brand Config (`src/config/brand.ts`):** Reads `VITE_BRAND_NAME`, `VITE_CLI_BIN_NAME`, `VITE_BRAND_DOMAIN`, `VITE_SUPPORT_EMAIL`, `VITE_LEGAL_ENTITY`, and `VITE_LEGAL_ADDRESS` cleanly at build time.
 
 ---
 
@@ -41,9 +33,10 @@
 # Install dependencies
 npm install
 
-# Run formatting, lint, builds, and Vitest suite
+# Run formatting, lint, strict typecheck, builds, and all Vitest tests
 npm run format:check
-npm run lint
+npm run lint -- --max-warnings=0
+npm run typecheck
 npm run build
 npm run build:worker
 npm test
@@ -51,18 +44,84 @@ npm test
 # Start dashboard + local Playwright Chromium bridge
 npm run dev
 
-# Start standalone production HTTP worker (after build:worker)
-npm run start:worker
-
-# Run headless Chromium CLI audit against any local/staging URL
-npm run audit -- --url http://localhost:5173 --name "TargetApp"
+# Start standalone worker locally (after build:worker)
+QAFORGE_ROLE=all npm run start:worker
 ```
 
-### Automated Verification Scripts
+### CLI & Coding-Agent MCP Usage
 
 ```bash
-node scripts/verify-mock-targets.mjs      # 7 Chromium engine, BFS, mobile & spinner checks
-node scripts/verify-synthesized-spec.mjs  # End-to-end @playwright/test execution of generated spec
-node scripts/verify-worker-e2e.mjs        # Standalone HTTP worker, WebM video, NDJSON stream & PR webhook
-node scripts/verify-ui-e2e.mjs            # Headless Chromium desktop + mobile UI verification
+# Optional user-local symlink (no sudo required)
+mkdir -p ~/.local/bin
+ln -sf "$(pwd)/scripts/qaforge-agent.mjs" ~/.local/bin/shipgage
+
+# Run headless Chromium audit with spec + JUnit output
+shipgage --url https://staging.example.com --out-dir ./shipgage-specs --junit ./shipgage-junit.xml --fail-on-defect
+
+# Upload release source maps to R2
+shipgage sourcemaps upload --release "$GITHUB_SHA" ./dist
+
+# Run stdio MCP server for Antigravity, Cursor, or Claude Code
+shipgage mcp --allow-private
 ```
+
+MCP client configuration example (without needing npm publish):
+
+```json
+{
+  "command": "node",
+  "args": ["/path/to/ShipGage/scripts/qaforge-agent.mjs", "mcp", "--allow-private"]
+}
+```
+
+---
+
+## Feature Flags & Environment Configuration
+
+Copy [.env.example](.env.example) to `.env` (never commit `.env`). Progressive rollout flags default to `false` (`QAFORGE_FF_*` server-side, `VITE_FF_*` client-side):
+
+- `QAFORGE_FF_DISTRIBUTED` / `VITE_FF_DISTRIBUTED`: Multi-replica Postgres/Redis broker + multipart R2 storage
+- `QAFORGE_FF_ENGINE_V2` / `VITE_FF_ENGINE_V2`: Shadow DOM / OOPIFs, flows, protocol errors, source maps, flake memory, locked baselines
+- `QAFORGE_FF_FIX_PATCHES` / `VITE_FF_FIX_PATCHES`: Deterministic patch synthesis & GitHub Fix PR / suggestions
+- `QAFORGE_FF_ANALYTICS` / `VITE_FF_ANALYTICS`: Quality tab rollups (`Escape Rate`, `MTTR`, flake ranking, endpoint latency buckets)
+- `QAFORGE_FF_SHARE` / `VITE_FF_SHARE`: Scrubbed read-only `/share/:token` replay links
+- `QAFORGE_FF_DEPLOYMENTS` / `VITE_FF_DEPLOYMENTS`: GitHub `deployment_status` triggers & `/onboarding` CI YAML generator
+
+Database schema migrations live in `supabase/migrations/` (`0001` through `0008` `.up.sql` / `.down.sql`).
+
+---
+
+## Deployment (Cloudflare Workers + Container Worker)
+
+1. **Frontend (Cloudflare Workers Static Assets via `cloudflare.config.ts` & `public/_headers`):**
+   ```bash
+   npm run build
+   node scripts/deploy-cloudflare.mjs --dry-run
+   CLOUDFLARE_ACCOUNT_ID="<id>" CLOUDFLARE_API_TOKEN="<token>" node scripts/deploy-cloudflare.mjs
+   ```
+2. **Chromium Worker Container (`worker/Dockerfile` & `worker/fly.toml`):**
+   ```bash
+   npm run build:worker
+   node scripts/deploy-stage1.mjs
+   fly deploy --config worker/fly.toml --remote-only
+   ```
+
+---
+
+## Verification Gate & E2E Suites
+
+```bash
+npm run e2e
+```
+
+Runs all 9 headless Chromium & worker verification scripts sequentially:
+
+- `scripts/verify-mock-targets.mjs`: 7 healthy, console crash, network 500, dead-end CTA, mobile overlap, BFS, and spinner checks
+- `scripts/verify-synthesized-spec.mjs`: Executes synthesized `.spec.ts` through `@playwright/test`
+- `scripts/verify-worker-e2e.mjs`: Standalone HTTP worker `/health`, `/readyz`, `/audit`, NDJSON stream, `/jobs`, `/replay-defect`, and SSRF guards
+- `scripts/verify-ui-e2e.mjs`: Live Chromium UI check at `1366x900` and `390x844` across marketing + app routes in dark and light themes
+- `scripts/verify-distributed-e2e.mjs`: Multi-pod control/executor broker, R2 orphan check, `SIGKILL` reclaim, cross-pod cancel, and SSE replay
+- `scripts/verify-engine-v2-e2e.mjs`: Shadow DOM, GraphQL `ProtocolError`, OOPIF iframe, checkpoint flow, visual diff mask, and sourcemaps CLI
+- `scripts/verify-fix-patches-e2e.mjs`: Deterministic fix synthesis, `git apply --check`, and re-verification
+- `scripts/verify-analytics-share-e2e.mjs`: Scrubbed `/share/:token` viewer, mobile overflow check, WebM playback, and revocation
+- `scripts/verify-deployments-e2e.mjs`: `deployment_status` deduplication, SSRF URL block event, and `/onboarding` CI YAML generator
