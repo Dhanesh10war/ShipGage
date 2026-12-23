@@ -1,6 +1,6 @@
 import { PassThrough } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
-import { createMcpHandler, startMcpStdioServer } from '../../worker/mcp/server.mjs';
+import { createMcpHandler, formatCliError, startMcpStdioServer } from '../../worker/mcp/server.mjs';
 import { validateCrawlTargetUrl, scrubSecrets } from '../../src/engine/urlSecurity';
 import { synthesizeFixPatch } from '../../src/engine/patchSynthesizer';
 
@@ -283,6 +283,11 @@ describe('Track 2 — MCP server & pre-push agent tools', () => {
       outText += String(chunk);
     });
 
+    let errText = '';
+    stderr.on('data', (chunk) => {
+      errText += String(chunk);
+    });
+
     const server = startMcpStdioServer({
       stdin,
       stdout,
@@ -299,6 +304,7 @@ describe('Track 2 — MCP server & pre-push agent tools', () => {
     stdin.end();
     await server.flush();
 
+    expect(errText).toContain('[shipgage-mcp] stdio server ready');
     const lines = outText
       .trim()
       .split('\n')
@@ -307,5 +313,20 @@ describe('Track 2 — MCP server & pre-push agent tools', () => {
     expect(lines[0].id).toBe(1);
     expect(lines[1].id).toBe(2);
     expect(lines[1].result.tools).toHaveLength(5);
+  });
+
+  it('formats common CLI network, DNS, timeout, and missing-browser errors cleanly', () => {
+    expect(
+      formatCliError(new Error("browserType.launch: Executable doesn't exist at /root/.cache"))
+    ).toContain('npx playwright install chromium');
+    expect(
+      formatCliError(new Error('page.goto: net::ERR_NAME_NOT_RESOLVED at https://bad.invalid'))
+    ).toContain('ERR_NAME_NOT_RESOLVED');
+    expect(
+      formatCliError(new Error('page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:9999'))
+    ).toContain('Connection refused');
+    const timeoutErr = new Error('Timeout 35000ms exceeded.');
+    timeoutErr.name = 'TimeoutError';
+    expect(formatCliError(timeoutErr)).toContain('Timed out');
   });
 });

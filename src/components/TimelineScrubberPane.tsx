@@ -268,7 +268,7 @@ export function TimelineScrubberPane({
           {toSafeMediaUrl(traceUrl) && (
             <a
               href={toSafeMediaUrl(traceUrl)}
-              download="qaforge-trace.zip"
+              download="shipgage-trace.zip"
               rel="noopener noreferrer"
               className="btn-press inline-flex h-7 items-center gap-1 rounded-[4px] border border-forge-border bg-forge-elevated px-2.5 text-[11px] font-medium text-forge-ink hover:border-forge-accent"
               title="Download Playwright trace.zip for trace.playwright.dev inspection"
@@ -376,7 +376,7 @@ export function TimelineScrubberPane({
                     </span>
                     <a
                       href={safeReplayVideoUrl}
-                      download="qaforge-replay.webm"
+                      download="shipgage-replay.webm"
                       rel="noopener noreferrer"
                       className="btn-press inline-flex items-center gap-1 rounded-[3px] border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] text-slate-200 hover:text-white"
                     >

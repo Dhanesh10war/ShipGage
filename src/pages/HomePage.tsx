@@ -365,7 +365,7 @@ export function HomePage({ theme, onToggleTheme }: HomePageProps) {
                   </td>
                   <td className="py-4 pl-4 text-forge-muted">
                     Re-run the synthesized test live against staging, open a GitHub or Linear issue,
-                    or gate CI via <code className="font-mono">npx qaforge-agent</code>.
+                    or gate CI via <code className="font-mono">npx {BRAND.cliBin}</code>.
                   </td>
                 </tr>
               </tbody>

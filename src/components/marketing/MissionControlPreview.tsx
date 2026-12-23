@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AlertTriangle, Play, Terminal } from 'lucide-react';
+import { BRAND } from '../../config/brand';
 import { navigate } from '../../router';
 
 interface PreviewScenario {
@@ -228,8 +229,7 @@ const ENVIRONMENT_SURFACES: ReadonlyArray<{
   {
     id: 'local-cli',
     label: 'Local CLI',
-    telemetryNote:
-      'Runs headless Chromium locally via npx qaforge-agent; zero inbound firewall exposure.',
+    telemetryNote: `Runs headless Chromium locally via npx ${BRAND.cliBin}; zero inbound firewall exposure.`,
   },
   {
     id: 'ci-pr-gate',

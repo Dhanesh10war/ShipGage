@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
+import { formatCliError } from '../worker/mcp/server.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, '..');
@@ -45,7 +46,7 @@ async function handleSourcemapsCommand(argv) {
   const sub = argv[1];
   if (sub !== 'upload') {
     console.error(
-      'Usage: qaforge-agent sourcemaps upload --release <sha> [--project <id>] [--dry-run] <dir>'
+      'Usage: shipgage sourcemaps upload --release <sha> [--project <id>] [--dry-run] <dir>'
     );
     process.exit(2);
   }
@@ -193,10 +194,10 @@ async function main() {
     console.log(
       [
         'Usage:',
-        '  qaforge-agent --url https://staging.internal [--out-dir ./qaforge-specs] [--junit ./qaforge-junit.xml] [--max-pages 10] [--fail-on-defect] [--fail-on-incomplete]',
-        '  qaforge-agent pre-push --url http://127.0.0.1:4173 [--max-pages 5]',
-        '  qaforge-agent mcp [--allow-private] [--worker-url https://worker.example.com]',
-        '  qaforge-agent sourcemaps upload --release <sha> [--project <id>] [--dry-run] <dir>',
+        '  shipgage --url https://staging.internal [--out-dir ./shipgage-specs] [--junit ./shipgage-junit.xml] [--max-pages 10] [--fail-on-defect] [--fail-on-incomplete]',
+        '  shipgage pre-push --url http://127.0.0.1:4173 [--max-pages 5]',
+        '  shipgage mcp [--allow-private] [--worker-url https://worker.example.com]',
+        '  shipgage sourcemaps upload --release <sha> [--project <id>] [--dry-run] <dir>',
       ].join('\n')
     );
     return;
@@ -204,7 +205,7 @@ async function main() {
   const targetUrl = typeof args.url === 'string' ? args.url.trim() : '';
   if (!targetUrl) {
     console.error(
-      'Usage: qaforge-agent --url https://staging.internal [--out-dir ./qaforge-specs] [--junit ./qaforge-junit.xml] [--max-pages 10] [--fail-on-defect] [--fail-on-incomplete]'
+      'Usage: shipgage --url https://staging.internal [--out-dir ./shipgage-specs] [--junit ./shipgage-junit.xml] [--max-pages 10] [--fail-on-defect] [--fail-on-incomplete]'
     );
     process.exit(2);
   }
@@ -219,7 +220,7 @@ async function main() {
     allowLocalhost: allowPrivateTargets,
   });
   if (!ssrfCheck.valid) {
-    console.error(`[qaforge-agent security] ${ssrfCheck.reason || 'Blocked target URL'}`);
+    console.error(`[shipgage security] ${ssrfCheck.reason || 'Blocked target URL'}`);
     process.exit(2);
   }
 
@@ -296,8 +297,9 @@ const isDirectEntry =
   })();
 
 if (isDirectEntry) {
+  const verboseFlag = process.argv.includes('--verbose');
   main().catch((err) => {
-    console.error('[qaforge-agent error]', err);
+    console.error(formatCliError(err, verboseFlag));
     process.exit(1);
   });
 }

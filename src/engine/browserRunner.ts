@@ -7,6 +7,7 @@ import type {
   TestRun,
   TriggerType,
 } from '../types';
+import { BRAND } from '../config/brand';
 import { getMockTargetById, getMockTargetByUrl } from '../data/mockTargets';
 import { detectActiveSpinnerInDocument, parseA11yTree } from './a11yParser';
 import { parseStorageState } from './authInjector';
@@ -195,7 +196,7 @@ export async function runBrowserSandboxAudit(
 
   if (!mockTarget) {
     throw new Error(
-      `Browser Sandbox mode only crawls built-in mock targets. Configure a Remote Playwright Worker URL or start the local dev bridge for external URL: ${project.baseUrl}`
+      `Browser Sandbox mode only crawls built-in mock targets. Run "npx ${BRAND.cliBin} --url ${project.baseUrl} --verbose" in your terminal, or configure a Remote Playwright Worker URL in Project Settings.`
     );
   }
 

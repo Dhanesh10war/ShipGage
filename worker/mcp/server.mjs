@@ -724,10 +724,47 @@ export function startMcpStdioServer(options = {}) {
     }
   });
 
-  stderr.write('[qaforge-mcp] stdio server ready\n');
+  const brandSlug = (options.brandName || 'ShipGage')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  stderr.write(`[${brandSlug || 'shipgage'}-mcp] stdio server ready\n`);
 
   return {
     handler,
     flush: () => queue,
   };
+}
+
+/**
+ * Formats runtime/network/browser errors concisely for interactive CLI users.
+ *
+ * @param {unknown} err
+ * @param {boolean} [verbose]
+ * @returns {string}
+ */
+export function formatCliError(err, verbose = false) {
+  const message = err instanceof Error ? err.message : String(err);
+  if (
+    message.includes("Executable doesn't exist") ||
+    message.includes('Please run the following command to download new browsers')
+  ) {
+    return '[shipgage] Playwright Chromium binary is not installed. Run: npx playwright install chromium';
+  }
+  if (message.includes('ERR_NAME_NOT_RESOLVED')) {
+    return '[shipgage] DNS lookup failed (ERR_NAME_NOT_RESOLVED). Check that the target URL domain exists and is reachable.';
+  }
+  if (message.includes('ERR_CONNECTION_REFUSED') || message.includes('ECONNREFUSED')) {
+    return '[shipgage] Connection refused by target URL. Verify the local dev or staging server is running.';
+  }
+  if (
+    (err instanceof Error && err.name === 'TimeoutError') ||
+    /Timeout \d+ms exceeded/i.test(message)
+  ) {
+    return '[shipgage] Timed out waiting for target URL to load. Verify responsiveness or re-run with --verbose.';
+  }
+  if (verbose && err instanceof Error && err.stack) {
+    return `[shipgage error] ${err.stack}`;
+  }
+  return `[shipgage error] ${message}`;
 }

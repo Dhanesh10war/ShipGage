@@ -204,7 +204,7 @@ export function OnboardingPage() {
                   type="text"
                   value={remoteWorkerUrl}
                   onChange={(e) => setRemoteWorkerUrl(e.target.value)}
-                  placeholder="https://qaforge-worker.fly.dev (leave blank for Browser Sandbox)"
+                  placeholder="https://shipgage-worker.fly.dev (leave blank for Browser Sandbox)"
                   className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 font-mono text-forge-ink outline-none focus:border-forge-accent"
                 />
                 <p className="mt-1.5 text-[11px] text-forge-muted">

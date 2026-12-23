@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { BRAND } from '../config/brand';
 import { toSafeHttpUrl } from '../lib/safeUrl';
 import { Check, Copy, ExternalLink, Github, Send, X } from 'lucide-react';
 import { publishGitHubIssue } from '../engine/githubClient';
@@ -34,7 +35,7 @@ export function GitHubIssueModal({
 
   if (!defect) return null;
 
-  const title = `[QAForge] ${defect.type}: ${defect.errorMessage.slice(0, 72)}`;
+  const title = `[${BRAND.name}] ${defect.type}: ${defect.errorMessage.slice(0, 72)}`;
   const markdown = buildGitHubIssueMarkdown(defect, project, script);
   const githubNewUrl = project?.githubRepo
     ? `https://github.com/${project.githubRepo}/issues/new?title=${encodeURIComponent(

@@ -214,10 +214,13 @@ export function OnboardingHero({
             <div className="flex items-start gap-2">
               <Terminal className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>
-                Running as a static bundle without Chromium. Connect a self-hosted{' '}
-                <code className="font-mono">worker/server.mjs</code> endpoint or run{' '}
-                <code className="font-mono">npm run dev</code> to audit external HTTPS URLs, or test
-                one of the sandbox fixtures below:
+                Running without a remote Chromium worker. Run{' '}
+                <code className="font-mono">
+                  npx {BRAND.cliBin} --url https://staging.yourapp.com
+                </code>{' '}
+                in your terminal or connect a self-hosted{' '}
+                <code className="font-mono">worker/server.mjs</code> endpoint to audit external
+                HTTPS URLs, or test one of the sandbox fixtures below:
               </span>
             </div>
             <button

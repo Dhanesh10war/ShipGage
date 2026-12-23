@@ -64,7 +64,7 @@ export function HelpWidget() {
                 <span>Private-VPC CLI Quick Start</span>
               </p>
               <code className="mt-1.5 block overflow-x-auto rounded bg-forge-surface px-2 py-1.5 font-mono text-[10px] text-forge-accent">
-                npx qaforge-agent --url https://staging.app.com --fail-on-defect
+                npx {BRAND.cliBin} --url https://staging.app.com --fail-on-defect
               </code>
             </div>
 

@@ -128,7 +128,7 @@ export function SharePage({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = snapshot.script.fileName || 'qaforge-replay.spec.ts';
+    a.download = snapshot.script.fileName || 'shipgage-replay.spec.ts';
     document.body.appendChild(a);
     a.click();
     a.remove();

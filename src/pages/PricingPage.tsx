@@ -237,7 +237,7 @@ export function PricingPage({ theme, onToggleTheme }: PricingPageProps) {
                   </div>
                   <div className="flex justify-between py-2.5">
                     <dt className="text-forge-muted">CLI &amp; Deployment</dt>
-                    <dd className="font-mono text-forge-ink">npx qaforge-agent · K8s</dd>
+                    <dd className="font-mono text-forge-ink">npx {BRAND.cliBin} · K8s</dd>
                   </div>
                 </dl>
               </div>
