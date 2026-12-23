@@ -50,7 +50,23 @@ export async function getFreePort() {
 
 /** @param {string} name */
 function resolvePgBin(name) {
+  const dynamicDirs = [];
+  try {
+    if (fs.existsSync('/usr/lib/postgresql')) {
+      const versions = fs
+        .readdirSync('/usr/lib/postgresql')
+        .filter((d) => /^\d+$/.test(d))
+        .sort((a, b) => Number(b) - Number(a));
+      for (const ver of versions) {
+        dynamicDirs.push(`/usr/lib/postgresql/${ver}/bin/${name}`);
+      }
+    }
+  } catch {
+    // Ignore directory read errors and fall back to standard candidates
+  }
   const candidates = [
+    ...dynamicDirs,
+    `/usr/lib/postgresql/17/bin/${name}`,
     `/usr/lib/postgresql/16/bin/${name}`,
     `/usr/lib/postgresql/15/bin/${name}`,
     `/usr/lib/postgresql/14/bin/${name}`,

@@ -16,7 +16,7 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
@@ -43,29 +43,24 @@ jobs:
       - name: Typecheck (TypeScript + checkJs)
         run: npm run typecheck
 
-      - name: Unit & UI tests (Vitest)
-        run: npm test
+      - name: Install PostgreSQL & Redis test binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql redis-server
 
-      - name: Build static production bundle
-        run: npm run build
-
-      - name: Build production worker engine bundle
-        run: npm run build:worker
+      - name: Build production bundles
+        run: |
+          npm run build:worker
+          npm run build
 
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: Run 5-target + Multi-Page BFS Playwright engine verification
-        run: node scripts/verify-mock-targets.mjs
+      - name: Unit, integration & UI tests (Vitest)
+        run: npm test
 
-      - name: Execute synthesized .spec.ts via Playwright Test runner
-        run: node scripts/verify-synthesized-spec.mjs
-
-      - name: Run live QAForge UI E2E verification
-        run: node scripts/verify-ui-e2e.mjs
-
-      - name: Run standalone worker HTTP + webhook + video E2E verification
-        run: node scripts/verify-worker-e2e.mjs
+      - name: Run full Playwright & distributed E2E verification
+        run: npm run e2e
 
   security-audit:
     runs-on: ubuntu-latest
