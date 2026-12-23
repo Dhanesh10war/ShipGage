@@ -16,6 +16,7 @@ import {
   PageGraph,
 } from '../../src/engine/pageGraph';
 import { normalizeCrawlUrl } from '../../src/engine/playwrightRunner';
+import { stripInlineScripts } from '../../src/engine/sandboxFrame';
 
 describe('Semantic A11y Parser, Form Filler & PageGraph (Day 3)', () => {
   it('discovers interactive nodes and builds resilient semantic locators in <50ms', () => {
@@ -156,5 +157,34 @@ describe('Semantic A11y Parser, Form Filler & PageGraph (Day 3)', () => {
     const btn = nodes.find((n) => n.name === 'Shadow Pay');
     expect(btn).toBeDefined();
     expect(btn?.inShadowDom).toBe(true);
+  });
+
+  it('ignores sr-only skip links for clipped text detection and strips inline scripts in sandbox', () => {
+    document.body.innerHTML = `<a id="skip-link" href="#main-content" class="sr-only">Skip to main content</a>`;
+    const skipEl = document.getElementById('skip-link')!;
+    Object.defineProperty(skipEl, 'clientWidth', { value: 1, configurable: true });
+    Object.defineProperty(skipEl, 'scrollWidth', { value: 140, configurable: true });
+    skipEl.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        width: 1,
+        height: 1,
+        right: 1,
+        bottom: 1,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+
+    const nodes = parseA11yTree(document);
+    const skipNode = nodes.find((n) => n.id === 'skip-link');
+    expect(skipNode).toBeDefined();
+    expect(skipNode?.isClipped).toBe(false);
+
+    const stripped = stripInlineScripts(
+      '<html><head><script>alert(1)</script></head><body><h1>Safe</h1><script type="text/javascript">foo()</script></body></html>'
+    );
+    expect(stripped).toBe('<html><head></head><body><h1>Safe</h1></body></html>');
   });
 });

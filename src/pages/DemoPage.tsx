@@ -346,6 +346,7 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
                         <button
                           key={slot}
                           type="button"
+                          aria-pressed={preferredSlot === slot}
                           onClick={() => setPreferredSlot(slot)}
                           className={`btn-press rounded-[3px] border px-2.5 py-2 text-left text-[11px] font-medium ${
                             preferredSlot === slot
@@ -357,6 +358,9 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
                         </button>
                       ))}
                     </div>
+                    <p className="mt-2 font-mono text-[11px] text-forge-muted" aria-live="polite">
+                      Selected window: <span className="text-forge-ink">{preferredSlot}</span>
+                    </p>
                   </div>
 
                   <label className="flex items-start gap-2 text-[11px] text-forge-muted">

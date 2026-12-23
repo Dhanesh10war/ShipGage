@@ -143,12 +143,12 @@ export function AppShell({ currentPath, runsCount, monthlyLimit = 150, children 
           })}
         </nav>
 
-        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 pb-16 outline-none lg:pb-0">
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 outline-none">
           {children}
         </main>
-      </div>
 
-      <HelpWidget />
+        <HelpWidget />
+      </div>
     </div>
   );
 }

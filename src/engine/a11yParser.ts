@@ -412,9 +412,23 @@ export function collectDomA11ySnapshot(params: {
 
     const htmlEl = el as HTMLElement;
     const style = win?.getComputedStyle ? win.getComputedStyle(el) : null;
+    const isVisuallyHidden =
+      (Boolean(el.classList?.contains('sr-only')) &&
+        (!rect || (rect.width <= 2 && rect.height <= 2))) ||
+      Boolean(
+        style &&
+        rect &&
+        rect.width <= 2 &&
+        rect.height <= 2 &&
+        style.overflow === 'hidden' &&
+        (style.clip === 'rect(0px, 0px, 0px, 0px)' ||
+          style.clipPath === 'inset(50%)' ||
+          style.position === 'absolute')
+      );
     const overflowClipped =
       !style || style.overflowX === 'hidden' || style.textOverflow === 'ellipsis';
     const isClipped =
+      !isVisuallyHidden &&
       overflowClipped &&
       typeof htmlEl.scrollWidth === 'number' &&
       typeof htmlEl.clientWidth === 'number' &&

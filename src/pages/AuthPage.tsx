@@ -60,13 +60,19 @@ export function AuthPage({ mode, theme, onToggleTheme }: AuthPageProps) {
 
   const handleOAuth = (provider: 'github' | 'google') => {
     setError(null);
+    const providerLabel = provider === 'github' ? 'GitHub' : 'Google';
     if (mode === 'signup' && !acceptedPolicies) {
-      setError('Confirm you are at least 18 years old and accept the Terms and Privacy Policy.');
+      setError(
+        `Before continuing with ${providerLabel}, confirm you are at least 18 years old and accept the Terms and Privacy Policy.`
+      );
       return;
     }
     const cfg = resolveActiveConfig();
     if (!cfg) {
-      setError('Configure hosted or self-hosted Supabase URL & Anon Key first, or try Sandbox.');
+      setShowCustomSupabase(true);
+      setError(
+        `${providerLabel} OAuth requires a Supabase URL & Anon Key. Enter credentials below or open the Browser Sandbox.`
+      );
       return;
     }
     const url = buildSupabaseOAuthUrl({

@@ -35,12 +35,12 @@ export function HelpWidget() {
   };
 
   return (
-    <div className="fixed bottom-4 right-4 z-40 lg:left-4 lg:right-auto">
+    <div className="relative flex justify-end border-t border-forge-border bg-forge-surface px-4 py-2.5 lg:fixed lg:bottom-4 lg:left-4 lg:z-40 lg:block lg:border-t-0 lg:bg-transparent lg:p-0">
       {open && (
         <div
           role="dialog"
           aria-label="Help and Feedback"
-          className="modal-panel-enter panel-surface mb-2.5 w-80 overflow-hidden sm:w-96"
+          className="modal-panel-enter panel-surface absolute bottom-12 right-4 z-50 w-80 overflow-hidden sm:w-96 lg:static lg:mb-2.5"
         >
           <div className="flex items-center justify-between border-b border-forge-border px-4 py-3">
             <div className="flex items-center gap-2">
