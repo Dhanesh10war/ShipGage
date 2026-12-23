@@ -493,7 +493,12 @@ export function SettingsPage({ theme, onToggleTheme }: SettingsPageProps) {
                         <p className="mt-0.5 text-[11px] text-forge-muted">
                           Deletes organization projects/runs in Supabase and revokes active CI keys.
                           For full auth user record erasure, email{' '}
-                          <span className="font-mono">[TO FILL: privacy@yourdomain.com]</span>.
+                          <span className="font-mono">
+                            {!BRAND.supportEmail.startsWith('[TO FILL')
+                              ? BRAND.supportEmail
+                              : '[TO FILL: privacy@yourdomain.com]'}
+                          </span>
+                          .
                         </p>
                       </div>
                       <button

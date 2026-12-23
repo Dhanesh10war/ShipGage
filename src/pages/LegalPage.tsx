@@ -19,6 +19,15 @@ const TOPICS: ReadonlyArray<{ id: LegalPageTopic; to: string; label: string }> =
 ];
 
 export function LegalPage({ topic, theme, onToggleTheme }: LegalPageProps) {
+  const hasConfiguredEmail = !BRAND.supportEmail.startsWith('[TO FILL');
+  const hasConfiguredAddress = !BRAND.legalAddress.startsWith('[TO FILL');
+  const contactEmail = hasConfiguredEmail
+    ? BRAND.supportEmail
+    : '[TO FILL: privacy@yourdomain.com]';
+  const billingEmail = hasConfiguredEmail
+    ? BRAND.supportEmail
+    : '[TO FILL: billing@yourdomain.com]';
+
   const titleMap: Record<LegalPageTopic, string> = {
     terms: 'Terms of Service',
     privacy: 'Privacy & Data Retention Policy',
@@ -42,7 +51,7 @@ export function LegalPage({ topic, theme, onToggleTheme }: LegalPageProps) {
                 ) : (
                   <ShieldCheck className="h-3 w-3 text-forge-accent" aria-hidden="true" />
                 )}
-                <span>Last Updated: [TO FILL: Effective Date]</span>
+                <span>Last Updated: December 23, 2026</span>
               </div>
               <h1 className="mt-3 font-display text-3xl font-semibold tracking-tight text-forge-ink">
                 {titleMap[topic]}
@@ -148,9 +157,16 @@ export function LegalPage({ topic, theme, onToggleTheme }: LegalPageProps) {
                     </AppLink>
                     . To request complete account erasure under GDPR/CCPA/applicable law (or access,
                     correction, or export of server-side auth records), contact{' '}
-                    <span className="font-mono text-forge-ink">
-                      [TO FILL: privacy@yourdomain.com]
-                    </span>
+                    {hasConfiguredEmail ? (
+                      <a
+                        href={`mailto:${contactEmail}`}
+                        className="font-mono text-forge-accent underline"
+                      >
+                        {contactEmail}
+                      </a>
+                    ) : (
+                      <span className="font-mono text-forge-ink">{contactEmail}</span>
+                    )}
                     . Share links can be revoked immediately from the Workbench; presigned media
                     URLs expire automatically within 10 minutes.
                   </p>
@@ -203,9 +219,16 @@ export function LegalPage({ topic, theme, onToggleTheme }: LegalPageProps) {
                     runtime lock-in. Monthly run quotas apply per plan tier. The service is provided
                     &ldquo;as is&rdquo; during Early Access; operator liability and governing law
                     are governed by{' '}
-                    <span className="font-mono text-forge-ink">
-                      [TO FILL: Governing Law, Venue &amp; Liability Cap]
-                    </span>
+                    {hasConfiguredAddress ? (
+                      <span className="text-forge-ink">
+                        applicable law in {BRAND.legalAddress}, with aggregate liability capped at
+                        fees paid in the preceding 12 months
+                      </span>
+                    ) : (
+                      <span className="font-mono text-forge-ink">
+                        [TO FILL: Governing Law, Venue &amp; Liability Cap]
+                      </span>
+                    )}
                     .
                   </p>
                 </section>
@@ -300,14 +323,35 @@ export function LegalPage({ topic, theme, onToggleTheme }: LegalPageProps) {
                   <p className="mt-2">
                     Policy terms for initial subscription purchases, annual prorations, and billing
                     disputes:{' '}
-                    <span className="font-mono text-forge-ink">
-                      [TO FILL: e.g., Full refund within 14 days of initial Growth purchase; email
-                      billing@yourdomain.com with your organization ID]
-                    </span>
+                    {hasConfiguredEmail ? (
+                      <span className="text-forge-ink">
+                        refunds for initial subscription purchases and duplicate charges are
+                        reviewed upon request to{' '}
+                        <a
+                          href={`mailto:${billingEmail}`}
+                          className="font-mono text-forge-accent underline"
+                        >
+                          {billingEmail}
+                        </a>{' '}
+                        with your organization ID
+                      </span>
+                    ) : (
+                      <span className="font-mono text-forge-ink">
+                        [TO FILL: e.g., Full refund within 14 days of initial Growth purchase; email
+                        billing@yourdomain.com with your organization ID]
+                      </span>
+                    )}
                     . For duplicate charges or unauthorized billing errors, contact{' '}
-                    <span className="font-mono text-forge-ink">
-                      [TO FILL: billing@yourdomain.com]
-                    </span>
+                    {hasConfiguredEmail ? (
+                      <a
+                        href={`mailto:${billingEmail}`}
+                        className="font-mono text-forge-accent underline"
+                      >
+                        {billingEmail}
+                      </a>
+                    ) : (
+                      <span className="font-mono text-forge-ink">{billingEmail}</span>
+                    )}
                     .
                   </p>
                 </section>

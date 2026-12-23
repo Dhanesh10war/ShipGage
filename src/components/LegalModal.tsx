@@ -83,7 +83,9 @@ export function LegalModal({ topic, onClose }: LegalModalProps) {
                   time-limited presigned URLs (`X-Amz-Expires`). Local workspace data and telemetry
                   opt-outs can be purged inside Settings &rarr; Privacy Controls, or via{' '}
                   <span className="font-mono text-forge-ink">
-                    [TO FILL: privacy@yourdomain.com]
+                    {!BRAND.supportEmail.startsWith('[TO FILL')
+                      ? BRAND.supportEmail
+                      : '[TO FILL: privacy@yourdomain.com]'}
                   </span>
                   .
                 </li>
