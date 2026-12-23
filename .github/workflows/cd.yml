@@ -24,26 +24,38 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push QAForge worker image
+      - name: Normalize container owner lowercase
+        env:
+          RAW_OWNER: ${{ github.repository_owner }}
+        run: printf 'IMAGE_OWNER=%s\n' "$(printf '%s' "$RAW_OWNER" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
+
+      - name: Build and push ShipGage worker image
         uses: docker/build-push-action@v6
         with:
           context: .
           file: worker/Dockerfile
           push: true
           tags: |
-            ghcr.io/${{ github.repository_owner }}/qaforge-worker:latest
-            ghcr.io/${{ github.repository_owner }}/qaforge-worker:${{ github.sha }}
+            ghcr.io/${{ env.IMAGE_OWNER }}/shipgage-worker:latest
+            ghcr.io/${{ env.IMAGE_OWNER }}/shipgage-worker:${{ github.sha }}
 
   deploy-fly-worker:
     needs: publish-worker-image
-    if: ${{ secrets.FLY_API_TOKEN != '' }}
+    if: ${{ needs.publish-worker-image.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Deploy worker to Fly.io
+      - name: Setup Flyctl
         uses: superfly/flyctl-actions/setup-flyctl@master
-      - run: flyctl deploy --config worker/fly.toml --remote-only
+
+      - name: Deploy worker to Fly.io (if configured)
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          if [ -z "${FLY_API_TOKEN:-}" ]; then
+            echo "FLY_API_TOKEN secret is not configured; skipping Fly.io worker deployment."
+            exit 0
+          fi
+          flyctl deploy --config worker/fly.toml --remote-only
