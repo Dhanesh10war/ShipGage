@@ -5,7 +5,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Dhanesh10war/ShipGage.git"
+    "url": "git+https://github.com/Dhanesh10war/ShipGage.git"
   },
   "homepage": "https://shipgage.qaforge.workers.dev",
   "keywords": [
@@ -22,8 +22,8 @@
   },
   "type": "module",
   "bin": {
-    "shipgage": "./scripts/qaforge-agent.mjs",
-    "qaforge-agent": "./scripts/qaforge-agent.mjs"
+    "shipgage": "scripts/qaforge-agent.mjs",
+    "qaforge-agent": "scripts/qaforge-agent.mjs"
   },
   "files": [
     "scripts/qaforge-agent.mjs",
