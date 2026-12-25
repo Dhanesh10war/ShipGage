@@ -58,4 +58,4 @@ jobs:
             echo "FLY_API_TOKEN secret is not configured; skipping Fly.io worker deployment."
             exit 0
           fi
-          flyctl deploy --config worker/fly.toml --remote-only
+          flyctl deploy . --config worker/fly.toml --dockerfile worker/Dockerfile --remote-only

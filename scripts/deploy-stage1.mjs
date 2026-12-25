@@ -54,7 +54,7 @@ function runPreflight() {
             `     QAFORGE_WORKER_SECRET="${suggestedSecret}" \\\n` +
             `     QAFORGE_KMS_MASTER_KEY="${suggestedKms}" \\\n` +
             `     QAFORGE_EARLY_ACCESS_CODES="shipgage-pilot-2026"`,
-          '6. Deploy Chromium worker: fly deploy --config worker/fly.toml --remote-only',
+          '6. Deploy Chromium worker: fly deploy . --config worker/fly.toml --dockerfile worker/Dockerfile --remote-only',
           '7. Rebuild & redeploy frontend with VITE_QAFORGE_WORKER_URL="https://shipgage-worker.fly.dev"',
         ],
       },
