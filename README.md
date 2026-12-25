@@ -48,29 +48,32 @@ npm run dev
 QAFORGE_ROLE=all npm run start:worker
 ```
 
-### CLI & Coding-Agent MCP Usage
+### CLI, Agent Skill & MCP Usage
 
 ```bash
-# Optional user-local symlink (no sudo required)
-mkdir -p ~/.local/bin
-ln -sf "$(pwd)/scripts/qaforge-agent.mjs" ~/.local/bin/shipgage
+# Run headless Chromium audit directly via npm (no repo clone needed)
+npx -y shipgage --url https://staging.example.com --out-dir ./shipgage-specs --junit ./shipgage-junit.xml --fail-on-defect
 
-# Run headless Chromium audit with spec + JUnit output
-shipgage --url https://staging.example.com --out-dir ./shipgage-specs --junit ./shipgage-junit.xml --fail-on-defect
+# Install the Agent Skill for Claude Code, Cursor, Codex, or Antigravity
+npx skills add Dhanesh10war/ShipGage
 
 # Upload release source maps to R2
-shipgage sourcemaps upload --release "$GITHUB_SHA" ./dist
+npx -y shipgage sourcemaps upload --release "$GITHUB_SHA" ./dist
 
-# Run stdio MCP server for Antigravity, Cursor, or Claude Code
-shipgage mcp --allow-private
+# Run stdio MCP server for coding agents
+npx -y shipgage mcp --allow-private
 ```
 
-MCP client configuration example (without needing npm publish):
+MCP client configuration:
 
 ```json
 {
-  "command": "node",
-  "args": ["/path/to/ShipGage/scripts/qaforge-agent.mjs", "mcp", "--allow-private"]
+  "mcpServers": {
+    "shipgage": {
+      "command": "npx",
+      "args": ["-y", "shipgage", "mcp", "--allow-private"]
+    }
+  }
 }
 ```
 
