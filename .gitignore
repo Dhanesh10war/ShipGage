@@ -13,4 +13,5 @@ shipgage-specs
 qaforge-specs
 shipgage-junit.xml
 qaforge-junit.xml
+skills/*.zip
 .DS_Store

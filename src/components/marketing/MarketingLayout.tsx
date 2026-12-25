@@ -3,6 +3,7 @@ import { ArrowRight, Command, Menu, Moon, Sun, X } from 'lucide-react';
 import { BRAND } from '../../config/brand';
 import { navigate } from '../../router';
 import { AppLink } from '../AppLink';
+import { BrandMark } from '../BrandMark';
 import { CommandPalette, type CommandPaletteAction } from '../CommandPalette';
 
 interface MarketingLayoutProps {
@@ -110,33 +111,7 @@ export function MarketingLayout({
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-6">
             <AppLink to="/" className="flex items-center gap-2.5">
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-                className="shrink-0 text-forge-accent"
-              >
-                <rect
-                  x="3"
-                  y="3"
-                  width="18"
-                  height="18"
-                  rx="2"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                />
-                <path d="M12 1v5M12 18v5M1 12h5M18 12h5" stroke="currentColor" strokeWidth="1.5" />
-                <rect
-                  x="9.5"
-                  y="9.5"
-                  width="5"
-                  height="5"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                />
-              </svg>
+              <BrandMark size={20} className="h-5 w-5 shrink-0" />
               <span className="font-display text-lg font-semibold tracking-tight text-forge-ink">
                 {BRAND.name}
               </span>

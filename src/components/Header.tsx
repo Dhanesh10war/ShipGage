@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { AppLink } from './AppLink';
+import { BrandMark } from './BrandMark';
 import { BRAND } from '../config/brand';
 import type { Project } from '../types';
 
@@ -112,26 +113,7 @@ export function Header({
             title={`${BRAND.name} Home`}
             className="flex items-center gap-2 rounded-[3px] outline-none focus-visible:ring-2 focus-visible:ring-forge-accent"
           >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-              className="h-4 w-4 shrink-0 text-forge-accent"
-            >
-              <rect
-                x="3"
-                y="3"
-                width="18"
-                height="18"
-                rx="2"
-                stroke="currentColor"
-                strokeWidth="1.5"
-              />
-              <path d="M12 1v5M12 18v5M1 12h5M18 12h5" stroke="currentColor" strokeWidth="1.5" />
-              <rect x="9.5" y="9.5" width="5" height="5" stroke="currentColor" strokeWidth="1.5" />
-            </svg>
+            <BrandMark size={18} className="h-[18px] w-[18px] shrink-0" />
             <h1 className="font-display text-[17px] font-semibold tracking-tight text-forge-ink">
               {BRAND.name}
             </h1>
