@@ -2,8 +2,12 @@ FROM mcr.microsoft.com/playwright:v1.49.1-noble
 
 WORKDIR /app
 
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci \
+  && npx playwright install --with-deps chromium \
+  && rm -rf /root/.npm
 
 COPY . .
 RUN npm run build:worker \
