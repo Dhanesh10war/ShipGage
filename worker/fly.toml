@@ -1,8 +1,8 @@
 app = "shipgage-worker"
 primary_region = "iad"
 
-[build]
-  dockerfile = "worker/Dockerfile"
+# Deploy from repo root so COPY package.json & COPY . . see the workspace:
+# fly deploy . --config worker/fly.toml --dockerfile worker/Dockerfile --remote-only
 
 [env]
   NODE_ENV = "production"
