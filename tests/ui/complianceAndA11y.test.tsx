@@ -1,15 +1,19 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { ErrorBoundary } from '../../src/components/ErrorBoundary';
 import {
   isTelemetryOptedOut,
   loadProductEvents,
+  setTelemetryOptedOut,
   trackProductEvent,
 } from '../../src/engine/telemetryEvents';
+import { rateWebVital, recordWebVital } from '../../src/lib/vitals';
 import { AuthPage } from '../../src/pages/AuthPage';
 import { BillingPage } from '../../src/pages/BillingPage';
 import { DemoPage } from '../../src/pages/DemoPage';
 import { HomePage } from '../../src/pages/HomePage';
 import { LegalPage } from '../../src/pages/LegalPage';
+import { NotFoundPage } from '../../src/pages/NotFoundPage';
 import { SettingsPage } from '../../src/pages/SettingsPage';
 import { SharePage } from '../../src/pages/SharePage';
 import { deleteOrganizationWorkspaceData } from '../../src/storage/supabaseClient';
@@ -199,5 +203,58 @@ describe('Compliance, Consent, Deletion & WCAG AA Accessibility', () => {
     // Global Cmd+K / Ctrl+K palette on public marketing pages
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
     expect(screen.getByRole('dialog', { name: /Command Palette/i })).toBeInTheDocument();
+  });
+
+  it('renders branded 404 page with navigation recovery actions', () => {
+    render(<NotFoundPage pathname="/missing-route-abc" theme="dark" onToggleTheme={() => {}} />);
+    expect(screen.getByText(/HTTP 404/i)).toBeInTheDocument();
+    expect(screen.getByText(/Route Not Found/i)).toBeInTheDocument();
+    expect(screen.getByText('/missing-route-abc')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Return Home/i })).toHaveAttribute('href', '/');
+    expect(screen.getAllByRole('link', { name: /Open Workbench/i })[0]).toHaveAttribute(
+      'href',
+      '/dashboard'
+    );
+  });
+
+  it('captures client crash in ErrorBoundary with redacted secret logging and retry recovery', () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let shouldCrash = true;
+    function CrashOnce() {
+      if (shouldCrash) {
+        throw new Error('Boom with Authorization: Bearer top-secret-bearer-token-value');
+      }
+      return <div>Recovered Workspace</div>;
+    }
+
+    render(
+      <ErrorBoundary>
+        <CrashOnce />
+      </ErrorBoundary>
+    );
+
+    expect(screen.getByText(/Workspace Encountered an Error/i)).toBeInTheDocument();
+    const detail = screen.getByTestId('error-boundary-detail').textContent || '';
+    expect(detail).toMatch(/ERR-[A-F0-9]{8}/);
+    expect(detail).not.toContain('top-secret-bearer-token-value');
+
+    shouldCrash = false;
+    fireEvent.click(screen.getByRole('button', { name: /Retry Workspace/i }));
+    expect(screen.getByText('Recovered Workspace')).toBeInTheDocument();
+    consoleSpy.mockRestore();
+  });
+
+  it('rates Web Vitals accurately and respects telemetry opt-out', () => {
+    expect(rateWebVital('LCP', 1800)).toBe('good');
+    expect(rateWebVital('LCP', 3200)).toBe('needs-improvement');
+    expect(rateWebVital('CLS', 0.35)).toBe('poor');
+    expect(rateWebVital('INP', 120)).toBe('good');
+
+    setTelemetryOptedOut(true);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    recordWebVital({ name: 'LCP', value: 1400, pathname: '/' });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    setTelemetryOptedOut(false);
+    fetchSpy.mockRestore();
   });
 });

@@ -7,6 +7,7 @@ import { DemoPage } from './pages/DemoPage';
 import { FeaturesPage } from './pages/FeaturesPage';
 import { HomePage } from './pages/HomePage';
 import { LegalPage } from './pages/LegalPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { PricingPage } from './pages/PricingPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -88,5 +89,5 @@ export default function App() {
     return <DashboardPage theme={theme} onToggleTheme={toggleTheme} />;
   }
 
-  return <HomePage theme={theme} onToggleTheme={toggleTheme} />;
+  return <NotFoundPage pathname={pathname} theme={theme} onToggleTheme={toggleTheme} />;
 }

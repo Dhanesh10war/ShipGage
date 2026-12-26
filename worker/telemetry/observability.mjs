@@ -165,3 +165,61 @@ export function createBackendTelemetry() {
     },
   };
 }
+
+const LOG_SENSITIVE_KEY_RE =
+  /^(authorization|proxy-authorization|cookie|set-cookie|x-api-key|x-auth-token|x-qaforge-secret|password|pass|pwd|otp|totp|secret|token|access[_-]?token|refresh[_-]?token|session|private[_-]?key|api[_-]?key|kms[_-]?master[_-]?key|worker[_-]?secret)$/i;
+
+/**
+ * Redacts credentials, tokens, cookies, and sensitive URL query params from log payloads.
+ *
+ * @param {unknown} value
+ * @param {number} [depth]
+ * @returns {unknown}
+ */
+export function redactLogPayload(value, depth = 0) {
+  if (depth > 8 || value === null || value === undefined) return value;
+  if (typeof value === 'string') {
+    return value
+      .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{4,}/gi, '$1 [redacted]')
+      .replace(
+        /([?&][A-Za-z0-9_.-]*(?:token|key|secret|session|auth|code|sig)[A-Za-z0-9_.-]*=)[^&#\s"']+/gi,
+        '$1[redacted]'
+      )
+      .replace(
+        /\b([A-Za-z0-9_.-]*(?:token|secret|password|pwd|otp|totp|api[_-]?key|session|auth)=)[^&#\s"']+/gi,
+        '$1[redacted]'
+      );
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => redactLogPayload(item, depth + 1));
+  }
+  if (typeof value === 'object') {
+    /** @type {Record<string, unknown>} */
+    const out = {};
+    for (const [key, val] of Object.entries(value)) {
+      out[key] = LOG_SENSITIVE_KEY_RE.test(key) ? '[redacted]' : redactLogPayload(val, depth + 1);
+    }
+    return out;
+  }
+  return value;
+}
+
+/**
+ * Formats a redacting structured JSON log line with optional trace correlation.
+ *
+ * @param {'info' | 'warn' | 'error'} level
+ * @param {string} event
+ * @param {{ traceId?: string; [key: string]: unknown }} [attrs]
+ * @returns {string}
+ */
+export function formatStructuredLog(level, event, attrs = {}) {
+  const { traceId, ...rest } = attrs;
+  const safeAttrs = /** @type {Record<string, unknown>} */ (redactLogPayload(rest));
+  return JSON.stringify({
+    ts: new Date().toISOString(),
+    level,
+    event,
+    trace_id: traceId || undefined,
+    ...safeAttrs,
+  });
+}

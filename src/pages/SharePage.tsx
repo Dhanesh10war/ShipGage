@@ -256,6 +256,10 @@ export function SharePage({
                       <img
                         src={toSafeMediaUrl(snapshot.heatmapUrl)}
                         alt="Pixel mismatch heatmap"
+                        width={1366}
+                        height={900}
+                        loading="lazy"
+                        decoding="async"
                         className="h-44 w-full rounded-[4px] border border-forge-border object-contain bg-forge-bg"
                       />
                       <figcaption className="text-[11px] text-forge-muted">Diff heatmap</figcaption>
@@ -266,6 +270,10 @@ export function SharePage({
                       <img
                         src={toSafeMediaUrl(snapshot.screenshotUrls?.[0])}
                         alt="Failing frame screenshot"
+                        width={1366}
+                        height={900}
+                        loading="lazy"
+                        decoding="async"
                         className="h-44 w-full rounded-[4px] border border-forge-border object-contain bg-forge-bg"
                       />
                       <figcaption className="text-[11px] text-forge-muted">

@@ -71,6 +71,10 @@ function VisualViewportOverlay({ snapshot }: { snapshot: SnapshotFrame }) {
         <img
           src={toSafeMediaUrl(snapshot.screenshotDataUrl)}
           alt={`Snapshot at step ${snapshot.stepIndex} (${snapshot.url})`}
+          width={vpW}
+          height={vpH}
+          loading="lazy"
+          decoding="async"
           className="h-full w-full object-cover object-top"
         />
       ) : (
@@ -415,6 +419,10 @@ export function TimelineScrubberPane({
                     <img
                       src={compareAfterUrl}
                       alt="Current step after screenshot"
+                      width={1366}
+                      height={900}
+                      loading="lazy"
+                      decoding="async"
                       className="block w-full object-cover object-top"
                     />
                     <div
@@ -424,6 +432,10 @@ export function TimelineScrubberPane({
                       <img
                         src={compareBeforeUrl}
                         alt="Baseline or before screenshot"
+                        width={1366}
+                        height={900}
+                        loading="lazy"
+                        decoding="async"
                         className="block h-full w-full object-cover object-top"
                       />
                     </div>
@@ -452,6 +464,10 @@ export function TimelineScrubberPane({
                         compareBeforeUrl
                       }
                       alt="Pixel regression heatmap"
+                      width={1366}
+                      height={900}
+                      loading="lazy"
+                      decoding="async"
                       className="block w-full object-cover object-top"
                     />
                   </div>

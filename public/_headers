@@ -1,7 +1,50 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+/og-image.png
+  Cache-Control: public, max-age=86400
+
+/og-image.webp
+  Cache-Control: public, max-age=86400
+
+/shipgage-logo.svg
+  Cache-Control: public, max-age=86400
+
+/shipgage-logo.png
+  Cache-Control: public, max-age=86400
+
+/robots.txt
+  Cache-Control: public, max-age=3600
+
+/sitemap.xml
+  Cache-Control: public, max-age=3600
+
+/dashboard*
+  Cache-Control: private, no-store
+
+/settings*
+  Cache-Control: private, no-store
+
+/billing*
+  Cache-Control: private, no-store
+
+/onboarding*
+  Cache-Control: private, no-store
+
+/share/*
+  Cache-Control: private, no-store
+
+/login
+  Cache-Control: private, no-store
+
+/signup
+  Cache-Control: private, no-store
+
+/
+  Cache-Control: public, max-age=300, stale-while-revalidate=600
+
 /*
+  Cache-Control: public, max-age=0, must-revalidate
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin

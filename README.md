@@ -128,3 +128,17 @@ Runs all 9 headless Chromium & worker verification scripts sequentially:
 - `scripts/verify-fix-patches-e2e.mjs`: Deterministic fix synthesis, `git apply --check`, and re-verification
 - `scripts/verify-analytics-share-e2e.mjs`: Scrubbed `/share/:token` viewer, mobile overflow check, WebM playback, and revocation
 - `scripts/verify-deployments-e2e.mjs`: `deployment_status` deduplication, SSRF URL block event, and `/onboarding` CI YAML generator
+
+---
+
+## Production Hardening & Operations
+
+For staging isolation, rollback procedures, custom domain TLS, `SPF`/`DKIM`/`DMARC` email DNS records, spend caps, alerting rules, and database restore drills, see [`docs/PRODUCTION_RUNBOOK.md`](docs/PRODUCTION_RUNBOOK.md).
+
+Quick operational checks:
+
+```bash
+npm run check:secrets      # Verify no real API keys or tokens are tracked in Git
+npm run smoke              # Verify built routes, SEO assets, and _headers cache rules
+npm run db:restore-drill   # Run ephemeral pg_dump -> pg_restore integrity verification
+```

@@ -4,7 +4,85 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/shipgage-logo.svg" />
-    <title>ShipGage | Verification &amp; Playwright Synthesis Workbench</title>
+    <link rel="icon" type="image/png" sizes="512x512" href="/shipgage-logo.png" />
+    <link rel="apple-touch-icon" href="/shipgage-logo.png" />
+    <link rel="canonical" href="https://shipgage.qaforge.workers.dev/" />
+    <title>ShipGage | Deterministic Browser QA &amp; Playwright Synthesis</title>
+    <meta
+      name="description"
+      content="ShipGage autonomously crawls staging web apps via ARIA accessibility trees, confirms every defect with a 2/2 deterministic replay gate, and exports clean Playwright specs, JUnit XML, and patch diffs."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ShipGage" />
+    <meta
+      property="og:title"
+      content="ShipGage | Deterministic Browser QA &amp; Playwright Synthesis"
+    />
+    <meta
+      property="og:description"
+      content="Catch UI crashes, HTTP 5xx failures, and mobile layout overlaps before production with 2/2 replay verification and exportable Playwright test files."
+    />
+    <meta property="og:url" content="https://shipgage.qaforge.workers.dev/" />
+    <meta property="og:image" content="https://shipgage.qaforge.workers.dev/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="ShipGage | Deterministic Browser QA &amp; Playwright Synthesis"
+    />
+    <meta
+      name="twitter:description"
+      content="Autonomous staging exploration via accessibility trees, 2/2 deterministic replay confirmation, and portable Playwright test synthesis."
+    />
+    <meta name="twitter:image" content="https://shipgage.qaforge.workers.dev/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "name": "ShipGage",
+            "url": "https://shipgage.qaforge.workers.dev/",
+            "logo": "https://shipgage.qaforge.workers.dev/shipgage-logo.png"
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "ShipGage",
+            "applicationCategory": "DeveloperApplication",
+            "operatingSystem": "Linux, macOS, Windows",
+            "url": "https://shipgage.qaforge.workers.dev/",
+            "description": "Autonomous web QA platform that explores staging apps via accessibility trees, confirms defects with a 2/2 replay gate, and exports Playwright specs and JUnit XML.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            }
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "How does ShipGage eliminate flaky test alerts?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Every failure detected during exploration is replayed identically twice. Only defects that reproduce 2/2 times are escalated as VERIFIED_DEFECT."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Do synthesized Playwright tests lock teams into ShipGage?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. ShipGage exports standard @playwright/test .spec.ts files and JUnit XML reports with zero proprietary runtime dependencies."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body
     class="bg-forge-bg text-forge-ink antialiased selection:bg-sky-500/25 selection:text-forge-ink"

@@ -57,6 +57,17 @@ async function main() {
       throw new Error(`Unexpected console errors on QAForge boot: ${consoleErrors.join('; ')}`);
     }
 
+    // Verify JSON-LD structured data parses cleanly under CSP
+    const jsonLdValid = await page.evaluate(() => {
+      const tag = document.querySelector('script[type="application/ld+json"]');
+      if (!tag?.textContent) return false;
+      const parsed = JSON.parse(tag.textContent);
+      return Array.isArray(parsed['@graph']) && parsed['@graph'].length >= 3;
+    });
+    if (!jsonLdValid) {
+      throw new Error('Missing or invalid JSON-LD structured data in document head');
+    }
+
     // Verify theme switch + public Homepage (/) -> Pricing (/pricing) -> Workbench (/dashboard)
     await page.getByRole('button', { name: /Switch to light theme/i }).click();
     await page.getByRole('button', { name: /Switch to dark theme/i }).click();
@@ -165,7 +176,15 @@ async function main() {
       .waitFor({ timeout: 3_000 });
     await page.getByRole('button', { name: /Close code modal/i }).click();
 
-    // Verify responsive mobile layout (390x844) has zero horizontal overflow
+    // Verify responsive tablet (768x1024) and mobile (390x844) layouts have zero horizontal overflow
+    await page.setViewportSize({ width: 768, height: 1024 });
+    const tabletOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth
+    );
+    if (tabletOverflow) {
+      throw new Error('ShipGage dashboard has horizontal overflow on tablet 768x1024');
+    }
+
     await page.setViewportSize({ width: 390, height: 844 });
     const mobileOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth
@@ -174,8 +193,39 @@ async function main() {
       throw new Error('QAForge dashboard has horizontal overflow on mobile 390x844');
     }
 
+    // Verify real branded 404 route instead of silent Home fallback
+    await page.goto('http://127.0.0.1:4175/non-existent-route-check', {
+      waitUntil: 'networkidle',
+    });
+    await page.getByText(/Route Not Found/i).waitFor({ timeout: 3_000 });
+    await page.getByText(/HTTP 404/i).waitFor({ timeout: 3_000 });
+
+    // Verify throttled Slow-3G + CPU 4x load resilience on /dashboard
+    const cdpSession = await page.context().newCDPSession(page);
+    await cdpSession.send('Network.enable');
+    await cdpSession.send('Network.emulateNetworkConditions', {
+      offline: false,
+      downloadThroughput: (500 * 1024) / 8,
+      uploadThroughput: (500 * 1024) / 8,
+      latency: 400,
+    });
+    await cdpSession.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    await page.goto('http://127.0.0.1:4175/dashboard', { waitUntil: 'domcontentloaded' });
+    await page.getByLabel(/Target Staging URL/i).waitFor({ timeout: 15_000 });
+    await cdpSession.send('Network.emulateNetworkConditions', {
+      offline: false,
+      downloadThroughput: -1,
+      uploadThroughput: -1,
+      latency: 0,
+    });
+    await cdpSession.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+
+    if (consoleErrors.length > 0) {
+      throw new Error(`Unexpected console/page errors during UI E2E: ${consoleErrors.join('; ')}`);
+    }
+
     console.log(
-      '[PASS] QAForge live UI E2E verified in headless Chromium (0 boot errors, 0 desktop/mobile overflow, Light/Dark theme, all 11 marketing + app routes -> 2/2 Replay Gate -> Editable .spec.ts)'
+      '[PASS] ShipGage live UI E2E verified in headless Chromium (0 console errors, desktop/tablet/mobile 0 overflow, JSON-LD valid, 404 route, Slow-3G dashboard, 2/2 Replay Gate -> Editable .spec.ts)'
     );
   } finally {
     await browser.close();

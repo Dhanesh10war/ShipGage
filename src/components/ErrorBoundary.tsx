@@ -1,6 +1,8 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { AlertTriangle, RotateCcw, Trash2 } from 'lucide-react';
 import { BRAND } from '../config/brand';
+import { scrubStringSecrets } from '../engine/urlSecurity';
+import { createErrorReferenceId, reportClientError } from '../lib/vitals';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -9,27 +11,29 @@ interface ErrorBoundaryProps {
 interface ErrorBoundaryState {
   hasError: boolean;
   message: string;
+  refId: string;
 }
 
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   constructor(props: ErrorBoundaryProps) {
     super(props);
-    this.state = { hasError: false, message: '' };
+    this.state = { hasError: false, message: '', refId: '' };
   }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
     return {
       hasError: true,
-      message: error?.message || 'Unexpected rendering error.',
+      message: scrubStringSecrets(error?.message || 'Unexpected rendering error.'),
+      refId: createErrorReferenceId(),
     };
   }
 
-  componentDidCatch(_error: Error, _info: ErrorInfo): void {
-    // Error captured in UI recovery state; avoid leaking sensitive console internals
+  componentDidCatch(error: Error, _info: ErrorInfo): void {
+    reportClientError(error, 'react-boundary', this.state.refId || createErrorReferenceId());
   }
 
   handleRetry = () => {
-    this.setState({ hasError: false, message: '' });
+    this.setState({ hasError: false, message: '', refId: '' });
   };
 
   handleResetLocalCache = () => {
@@ -40,7 +44,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     } catch {
       // Ignore storage failures
     }
-    this.setState({ hasError: false, message: '' });
+    this.setState({ hasError: false, message: '', refId: '' });
   };
 
   render() {
@@ -61,8 +65,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             Your saved target configurations and scripts are safe. You can retry rendering or clear
             cached run data if a corrupted artifact triggered the crash.
           </p>
-          <pre className="mt-3 max-h-32 overflow-auto rounded-md border border-forge-border bg-forge-bg p-2.5 font-mono text-[11px] text-rose-400">
-            {this.state.message}
+          <pre
+            data-testid="error-boundary-detail"
+            className="mt-3 max-h-32 overflow-auto rounded-md border border-forge-border bg-forge-bg p-2.5 font-mono text-[11px] text-rose-400"
+          >
+            {import.meta.env.PROD
+              ? `Reference ID: ${this.state.refId || 'ERR-RUNTIME'}. Retry rendering or clear cached run data.`
+              : `[${this.state.refId || 'ERR-RUNTIME'}] ${this.state.message}`}
           </pre>
           <div className="mt-4 flex flex-wrap gap-2">
             <button

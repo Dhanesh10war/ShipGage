@@ -445,6 +445,10 @@ export function DefectEvidencePane({
                         <img
                           src={activeDefect.baselineScreenshotUrl}
                           alt="Approved baseline screenshot"
+                          width={1366}
+                          height={900}
+                          loading="lazy"
+                          decoding="async"
                           className="max-h-28 w-full object-contain"
                         />
                       </div>
@@ -457,6 +461,10 @@ export function DefectEvidencePane({
                         <img
                           src={activeDefect.snapshots[0].heatmapDataUrl}
                           alt="Masked visual regression heatmap"
+                          width={1366}
+                          height={900}
+                          loading="lazy"
+                          decoding="async"
                           className="max-h-28 w-full object-contain"
                         />
                       </div>

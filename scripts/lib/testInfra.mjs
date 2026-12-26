@@ -49,7 +49,7 @@ export async function getFreePort() {
 }
 
 /** @param {string} name */
-function resolvePgBin(name) {
+export function resolvePgBin(name) {
   const dynamicDirs = [];
   try {
     if (fs.existsSync('/usr/lib/postgresql')) {

@@ -601,14 +601,34 @@ export function createControlServer(options) {
 
       if (
         req.method === 'GET' &&
-        (reqUrl.pathname === '/health' || reqUrl.pathname === '/readyz')
+        (reqUrl.pathname === '/health' ||
+          reqUrl.pathname === '/api/health' ||
+          reqUrl.pathname === '/readyz')
       ) {
-        const isReady = !draining;
+        let dbReachable = pgPool ? false : 'unconfigured';
+        if (pgPool && typeof pgPool.query === 'function') {
+          let probeTimer;
+          try {
+            await Promise.race([
+              pgPool.query('SELECT 1'),
+              new Promise((_, reject) => {
+                probeTimer = setTimeout(() => reject(new Error('DB health probe timeout')), 1500);
+              }),
+            ]);
+            dbReachable = true;
+          } catch {
+            dbReachable = false;
+          } finally {
+            if (probeTimer) clearTimeout(probeTimer);
+          }
+        }
+        const isReady = !draining && (dbReachable === 'unconfigured' || dbReachable === true);
         const healthScope = resolveWorkerAuthScope(req.headers, env);
         const baseHealth = {
           ok: isReady,
           ready: isReady,
           draining,
+          dbReachable,
           service: 'qaforge-worker',
           role: env.QAFORGE_ROLE || 'all',
           version: '2.0.0',
@@ -617,7 +637,7 @@ export function createControlServer(options) {
         };
         if (healthScope !== null) {
           const queuedCount = broker ? await broker.getQueueDepth().catch(() => 0) : 0;
-          sendJson(res, reqUrl.pathname === '/readyz' && !isReady ? 503 : 200, {
+          sendJson(res, !isReady ? 503 : 200, {
             ...baseHealth,
             instanceId,
             activeAudits,
@@ -642,7 +662,7 @@ export function createControlServer(options) {
           });
           return;
         }
-        sendJson(res, reqUrl.pathname === '/readyz' && !isReady ? 503 : 200, baseHealth);
+        sendJson(res, !isReady ? 503 : 200, baseHealth);
         return;
       }
 

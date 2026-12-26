@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /settings
+Disallow: /billing
+Disallow: /onboarding
+Disallow: /login
+Disallow: /signup
+Disallow: /share/
+
+Sitemap: https://shipgage.qaforge.workers.dev/sitemap.xml

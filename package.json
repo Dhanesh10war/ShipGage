@@ -47,6 +47,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "node scripts/verify-mock-targets.mjs && node scripts/verify-synthesized-spec.mjs && node scripts/verify-worker-e2e.mjs && node scripts/verify-ui-e2e.mjs && node scripts/verify-distributed-e2e.mjs && node scripts/verify-engine-v2-e2e.mjs && node scripts/verify-fix-patches-e2e.mjs && node scripts/verify-analytics-share-e2e.mjs && node scripts/verify-deployments-e2e.mjs",
+    "smoke": "node scripts/smoke-check.mjs",
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "db:restore-drill": "node scripts/db-restore-drill.mjs",
     "chaos": "node scripts/chaos.mjs",
     "load:500": "node scripts/load-500.mjs",
     "audit": "node scripts/run-audit.mjs"
