@@ -387,7 +387,7 @@ export function MissionControlPreview() {
       {/* Three-Pane Simulation Grid */}
       <div className="grid grid-cols-1 divide-y divide-forge-border lg:grid-cols-12 lg:divide-x lg:divide-y-0">
         {/* Left Rail: Scenario Readiness Selector */}
-        <div className="sticky top-14 z-10 bg-forge-surface lg:static lg:col-span-3 lg:bg-forge-bg">
+        <div className="sticky top-14 z-10 min-w-0 bg-forge-surface lg:static lg:col-span-3 lg:bg-forge-bg">
           <p className="border-b border-forge-border px-3.5 py-2.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-forge-muted">
             Readiness Scenarios
           </p>
@@ -444,7 +444,7 @@ export function MissionControlPreview() {
         </div>
 
         {/* Center Pane: Readiness Gauge & Chronological Execution Stream */}
-        <div className="lg:col-span-5" aria-live="polite">
+        <div className="min-w-0 lg:col-span-4" aria-live="polite">
           <ReadinessGauge
             score={scenario.score}
             tone={scenario.tone}
@@ -489,13 +489,13 @@ export function MissionControlPreview() {
         </div>
 
         {/* Right Pane: Artifact Inspector */}
-        <div className="flex flex-col justify-between p-4 lg:col-span-4">
+        <div className="flex min-w-0 flex-col justify-between p-4 lg:col-span-5">
           <div>
             <div className="mb-3 border-b border-forge-border">
               <div
                 role="tablist"
                 aria-label="Artifact inspection tabs"
-                className="flex flex-wrap items-center gap-4"
+                className="flex flex-nowrap items-center gap-3.5 overflow-x-auto"
               >
                 {INSPECTION_TABS.map((t, idx) => (
                   <button
@@ -517,7 +517,7 @@ export function MissionControlPreview() {
                         );
                       }
                     }}
-                    className={`-mb-px border-b-2 pb-2 text-[11px] font-medium transition-colors ${
+                    className={`-mb-px shrink-0 whitespace-nowrap border-b-2 pb-2 text-[11px] font-medium transition-colors ${
                       inspectTab === t.id
                         ? 'border-forge-accent text-forge-ink'
                         : 'border-transparent text-forge-muted hover:text-forge-ink'

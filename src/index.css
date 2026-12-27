@@ -5,7 +5,7 @@
 @layer base {
   :root {
     color-scheme: light;
-    --forge-bg: 242 239 233;
+    --forge-bg: 243 240 234;
     --forge-surface: 250 249 246;
     --forge-elevated: 235 231 223;
     --forge-border: 214 209 198;
@@ -22,7 +22,7 @@
     color-scheme: dark;
     --forge-bg: 8 10 13;
     --forge-surface: 15 18 23;
-    --forge-elevated: 21 25 34;
+    --forge-elevated: 22 27 35;
     --forge-border: 36 42 54;
     --forge-ink: 242 240 235;
     --forge-secondary: 203 210 220;
@@ -138,9 +138,6 @@ html.dark .text-forge-accent {
   .btn-press {
     transition:
       transform 150ms var(--ease-out-expo),
-      background-color 150ms ease,
-      border-color 150ms ease,
-      color 150ms ease,
       opacity 150ms ease;
   }
 
@@ -175,5 +172,27 @@ html.dark .text-forge-accent {
 
   .tabular-metrics {
     font-variant-numeric: tabular-nums;
+  }
+
+  .scroll-stage {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  @media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+    @keyframes stage-settle {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .scroll-stage {
+      animation: stage-settle 220ms var(--ease-out-expo) both;
+    }
   }
 }

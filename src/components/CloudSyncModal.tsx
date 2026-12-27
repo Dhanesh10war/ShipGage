@@ -303,7 +303,7 @@ export function CloudSyncModal({
       }
       setStatusMessage({
         ok: true,
-        text: `Reserved ${planTier.toUpperCase()} Early Access slot inquiry. Paid Stripe Checkout unlocks after founding partner validation.`,
+        text: `Reserved ${planTier.toUpperCase()} Early Access slot inquiry. Paid Stripe Checkout activates after founding partner validation.`,
       });
       return;
     }

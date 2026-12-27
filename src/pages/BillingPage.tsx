@@ -91,7 +91,7 @@ export function BillingPage({ workerUrlOverride }: { workerUrlOverride?: string 
     if (!stripeEnabled) {
       setNotice({
         ok: true,
-        text: `Reserved ${planTier.toUpperCase()} Early Access inquiry. Self-serve Stripe Checkout unlocks after founding partner validation.`,
+        text: `Reserved ${planTier.toUpperCase()} Early Access inquiry. Self-serve Stripe Checkout activates after founding partner validation.`,
       });
       return;
     }
@@ -232,7 +232,7 @@ export function BillingPage({ workerUrlOverride }: { workerUrlOverride?: string 
               Limited Early Access Preview · Self-Serve Billing Paused
             </p>
             <p className="mt-1 opacity-90">
-              Enter your pilot invite pass below to unlock remote Playwright workers; Stripe
+              Enter your pilot invite pass below to enable remote Playwright workers; Stripe
               Checkout activates after founding partner validation.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">

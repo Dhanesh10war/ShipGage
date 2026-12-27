@@ -192,21 +192,24 @@ async function main() {
       .waitFor({ timeout: 3_000 });
     await page.getByRole('button', { name: /Close code modal/i }).click();
 
-    // Verify responsive tablet (768x1024) and mobile (390x844) layouts have zero horizontal overflow
-    await page.setViewportSize({ width: 768, height: 1024 });
-    const tabletOverflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth
-    );
-    if (tabletOverflow) {
-      throw new Error('ShipGage dashboard has horizontal overflow on tablet 768x1024');
-    }
-
-    await page.setViewportSize({ width: 390, height: 844 });
-    const mobileOverflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth
-    );
-    if (mobileOverflow) {
-      throw new Error('QAForge dashboard has horizontal overflow on mobile 390x844');
+    // Verify responsive desktop (1440x900), laptop (1024x768), tablet (768x1024), and mobile (375x812)
+    // across all core pages with zero horizontal overflow
+    for (const vp of [
+      { label: 'desktop-1440', width: 1440, height: 900 },
+      { label: 'laptop-1024', width: 1024, height: 768 },
+      { label: 'tablet-768', width: 768, height: 1024 },
+      { label: 'mobile-375', width: 375, height: 812 },
+    ]) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      for (const routePath of ['/', '/platform', '/docs', '/security', '/pricing', '/dashboard']) {
+        await page.goto(`http://127.0.0.1:4175${routePath}`, { waitUntil: 'domcontentloaded' });
+        const hasOverflow = await page.evaluate(
+          () => document.documentElement.scrollWidth > window.innerWidth
+        );
+        if (hasOverflow) {
+          throw new Error(`ShipGage route "${routePath}" overflows horizontally at ${vp.label}`);
+        }
+      }
     }
 
     // Verify real branded 404 and 500 system routes

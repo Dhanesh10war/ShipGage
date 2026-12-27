@@ -47,11 +47,11 @@ describe('Compliance, Consent, Deletion & WCAG AA Accessibility', () => {
     expect(contrastRatio([255, 255, 255], [15, 76, 129])).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio([15, 76, 129], [235, 231, 223])).toBeGreaterThanOrEqual(4.5);
 
-    // Dark mode: calibrated #0F1217 / #151922 surfaces, crisp ink/muted, accent link blue
+    // Dark mode: calibrated #0F1217 / #161B23 surfaces, crisp ink/muted, accent link blue
     expect(contrastRatio([242, 240, 235], [15, 18, 23])).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio([156, 163, 175], [21, 25, 34])).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio([156, 163, 175], [22, 27, 35])).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio([255, 255, 255], [14, 90, 138])).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio([96, 178, 232], [21, 25, 34])).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio([96, 178, 232], [22, 27, 35])).toBeGreaterThanOrEqual(4.5);
   });
 
   it('renders Privacy, Terms, Cookie/Storage, and Refund policies with operator placeholders', () => {

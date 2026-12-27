@@ -74,7 +74,7 @@ export function HeroQuickstartBar() {
   };
 
   return (
-    <div className="border border-forge-border bg-forge-surface">
+    <div className="rounded-[3px] border border-forge-border bg-forge-surface">
       <div className="flex items-center justify-between gap-2 border-b border-forge-border px-3">
         <div
           role="tablist"
@@ -144,9 +144,9 @@ export function HeroQuickstartBar() {
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-forge-border bg-forge-bg px-3.5 py-2 text-[11px] text-forge-muted">
-        <span>{current.note}</span>
-        <span className="font-mono text-[10px] uppercase tracking-wider text-forge-accent">
+      <div className="flex items-baseline justify-between gap-3 border-t border-forge-border bg-forge-bg px-3.5 py-2 text-[11px] text-forge-muted">
+        <span className="min-w-0 flex-1">{current.note}</span>
+        <span className="shrink-0 font-mono text-[10px] uppercase tracking-wider text-forge-accent">
           {current.tag}
         </span>
       </div>

@@ -62,7 +62,7 @@ export function HomePage({ theme, onToggleTheme }: HomePageProps) {
 
         <div className="relative z-10 mx-auto max-w-7xl space-y-12">
           <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-12">
-            <div className="lg:col-span-7">
+            <div className="min-w-0 lg:col-span-7">
               <div className="ledger-kicker border-b border-forge-border pb-2.5">
                 <span className="h-2 w-2 bg-forge-passed" aria-hidden="true" />
                 <span>Release Readiness &amp; Browser Gate · Engineering Teams</span>
@@ -125,7 +125,7 @@ export function HomePage({ theme, onToggleTheme }: HomePageProps) {
               </p>
             </div>
 
-            <div className="space-y-4 lg:col-span-5">
+            <div className="min-w-0 space-y-4 lg:col-span-5">
               <div className="flex items-center justify-between gap-2 border-b border-forge-border pb-2.5">
                 <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-forge-muted">
                   Next Step in CI or Terminal
@@ -178,7 +178,7 @@ export function HomePage({ theme, onToggleTheme }: HomePageProps) {
           </div>
 
           {/* Interactive 3-Pane Live ShipGage Console */}
-          <div className="space-y-3 pt-2">
+          <div className="scroll-stage space-y-3 pt-2">
             <div className="flex flex-wrap items-end justify-between gap-2">
               <div>
                 <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-forge-accent">
@@ -220,7 +220,7 @@ export function HomePage({ theme, onToggleTheme }: HomePageProps) {
       </section>
 
       {/* Asymmetric Workflow Comparison + Capability Architecture */}
-      <section className="px-4 py-20 sm:px-6 lg:py-24">
+      <section className="scroll-stage px-4 py-20 sm:px-6 lg:py-24">
         <div className="mx-auto max-w-7xl space-y-20">
           <WorkflowComparisonTimeline />
 

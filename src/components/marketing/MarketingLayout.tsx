@@ -153,21 +153,21 @@ export function MarketingLayout({
       </a>
 
       <header className="sticky top-0 z-30 h-14 border-b border-forge-border bg-forge-surface">
-        <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-          <div className="flex items-center gap-6">
-            <AppLink to="/" className="flex items-center gap-2.5">
+        <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-4 lg:gap-6">
+            <AppLink to="/" className="flex shrink-0 items-center gap-2 sm:gap-2.5">
               <BrandMark size={20} className="h-5 w-5 shrink-0" />
               <span className="font-display text-base font-semibold tracking-tight text-forge-ink sm:text-lg">
                 {BRAND.name}
               </span>
-              <span className="hidden font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-forge-muted lg:inline-block">
+              <span className="hidden font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-forge-muted xl:inline-block">
                 / v2 Gate
               </span>
             </AppLink>
 
             <nav
               aria-label="Primary marketing navigation"
-              className="hidden items-center gap-5 md:flex"
+              className="hidden items-center gap-3.5 md:flex lg:gap-5"
             >
               {NAV_LINKS.map((item) => {
                 const active = normalizedActive === item.to;
@@ -188,12 +188,12 @@ export function MarketingLayout({
             </nav>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
               aria-label="Open quick navigation palette (Ctrl+K)"
-              className="btn-press hidden h-8 items-center gap-1.5 rounded-[3px] border border-forge-border bg-forge-bg px-2.5 font-mono text-[11px] text-forge-muted hover:border-forge-accent/60 hover:text-forge-ink sm:inline-flex"
+              className="btn-press hidden h-8 items-center gap-1.5 rounded-[3px] border border-forge-border bg-forge-bg px-2.5 font-mono text-[11px] text-forge-muted hover:border-forge-accent/60 hover:text-forge-ink lg:inline-flex"
             >
               <Command className="h-3 w-3" aria-hidden="true" />
               <span>Cmd+K</span>
@@ -214,17 +214,17 @@ export function MarketingLayout({
 
             <AppLink
               to="/login"
-              className="hidden h-8 items-center rounded-[3px] border border-forge-border bg-forge-elevated px-3 text-xs font-medium text-forge-ink hover:border-forge-accent/60 sm:inline-flex"
+              className="hidden h-8 shrink-0 items-center whitespace-nowrap rounded-[3px] border border-forge-border bg-forge-elevated px-3 text-xs font-medium text-forge-ink hover:border-forge-accent/60 sm:inline-flex"
             >
               Sign In
             </AppLink>
 
             <AppLink
               to="/dashboard"
-              className="btn-press inline-flex h-8 items-center gap-1.5 rounded-[3px] bg-forge-accent px-3.5 text-xs font-semibold text-white hover:brightness-110"
+              className="btn-press inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-[3px] bg-forge-accent px-2.5 text-[11px] font-semibold text-white hover:brightness-110 sm:gap-1.5 sm:px-3.5 sm:text-xs"
             >
               <span>Open Workbench</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             </AppLink>
 
             <button
