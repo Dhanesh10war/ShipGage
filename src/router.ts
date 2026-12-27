@@ -2,13 +2,17 @@ import { useCallback, useEffect, useState } from 'react';
 
 export type QAForgeRoutePath =
   | '/'
+  | '/platform'
   | '/features'
+  | '/docs'
+  | '/security'
   | '/pricing'
   | '/demo'
   | '/terms'
   | '/privacy'
   | '/cookies'
   | '/refunds'
+  | '/500'
   | '/login'
   | '/signup'
   | '/onboarding'

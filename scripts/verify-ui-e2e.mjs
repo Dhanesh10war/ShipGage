@@ -94,9 +94,9 @@ async function main() {
       throw new Error('QAForge /pricing page has horizontal overflow at 1366x900');
     }
 
-    // Verify Features (/features), Demo (/demo), and Legal (/terms, /privacy)
+    // Verify Platform (/platform & alias /features), Docs (/docs), Security (/security), Demo (/demo), and Legal (/terms, /privacy)
     await page
-      .getByRole('link', { name: /^Features$/i })
+      .getByRole('link', { name: /^Platform$/i })
       .first()
       .click();
     await page
@@ -104,7 +104,23 @@ async function main() {
       .first()
       .waitFor({ timeout: 3_000 });
     await page
-      .getByRole('link', { name: /Book a Demo/i })
+      .getByRole('link', { name: /^Docs$/i })
+      .first()
+      .click();
+    await page
+      .getByText(/Quickstart & Technical Manual/i)
+      .first()
+      .waitFor({ timeout: 3_000 });
+    await page
+      .getByRole('link', { name: /^Security$/i })
+      .first()
+      .click();
+    await page
+      .getByText(/Isolation by construction/i)
+      .first()
+      .waitFor({ timeout: 3_000 });
+    await page
+      .getByRole('link', { name: /^Demo$/i })
       .first()
       .click();
     await page
@@ -112,7 +128,7 @@ async function main() {
       .first()
       .waitFor({ timeout: 3_000 });
     await page
-      .getByRole('link', { name: /^Terms$/i })
+      .getByRole('link', { name: /Terms of Service/i })
       .first()
       .click();
     await page
@@ -193,12 +209,18 @@ async function main() {
       throw new Error('QAForge dashboard has horizontal overflow on mobile 390x844');
     }
 
-    // Verify real branded 404 route instead of silent Home fallback
+    // Verify real branded 404 and 500 system routes
     await page.goto('http://127.0.0.1:4175/non-existent-route-check', {
       waitUntil: 'networkidle',
     });
     await page.getByText(/Route Not Found/i).waitFor({ timeout: 3_000 });
     await page.getByText(/HTTP 404/i).waitFor({ timeout: 3_000 });
+
+    await page.goto('http://127.0.0.1:4175/500', {
+      waitUntil: 'networkidle',
+    });
+    await page.getByText(/Unexpected Runtime Fault/i).waitFor({ timeout: 3_000 });
+    await page.getByText(/HTTP 500/i).waitFor({ timeout: 3_000 });
 
     // Verify throttled Slow-3G + CPU 4x load resilience on /dashboard
     const cdpSession = await page.context().newCDPSession(page);

@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { AlertTriangle, Play, Terminal } from 'lucide-react';
+import { Play, Terminal } from 'lucide-react';
 import { BRAND } from '../../config/brand';
 import { navigate } from '../../router';
+import { CodeBlock, ReadinessGauge, StatusBadge, type GateTone } from '../ui';
 
 interface PreviewScenario {
   id: string;
@@ -9,6 +10,9 @@ interface PreviewScenario {
   suiteSubtitle: string;
   route: string;
   viewport: string;
+  score: number;
+  tone: GateTone;
+  statusLabel: string;
   type: string;
   badge: string;
   error: string;
@@ -36,9 +40,12 @@ const PREVIEW_SCENARIOS: readonly PreviewScenario[] = [
   {
     id: 'proj-mock-network-500',
     tab: 'Checkout Payment Edge Cases',
-    suiteSubtitle: 'Checkout HTTP 500',
+    suiteSubtitle: 'Blocked Gate',
     route: 'POST /api/pay',
     viewport: '1366x900',
+    score: 34,
+    tone: 'blocked',
+    statusLabel: 'BLOCKED · 2/2 VERIFIED',
     type: 'Network500 · CRITICAL',
     badge: 'VERIFIED_DEFECT · 2/2 Replays',
     error: 'HTTP 500 on POST /api/pay triggered after clicking "Complete Checkout"',
@@ -98,16 +105,19 @@ const PREVIEW_SCENARIOS: readonly PreviewScenario[] = [
   {
     id: 'proj-mock-console-crash',
     tab: 'Auth & Unhandled Crash Audit',
-    suiteSubtitle: 'Session Crash',
+    suiteSubtitle: 'Blocked Gate',
     route: '/reports/export',
     viewport: '1366x900',
+    score: 46,
+    tone: 'blocked',
+    statusLabel: 'BLOCKED · 2/2 VERIFIED',
     type: 'Console · HIGH',
     badge: 'VERIFIED_DEFECT · 2/2 Replays',
     error: "Uncaught TypeError: Cannot read properties of undefined (reading 'serializeReport')",
     httpLog: 'GET /api/session -> 401 SessionExpired (empty report fallback dereference)',
     selectorDetail: 'getByRole("button", { name: "Download CSV" })',
     rootCause: 'Runtime Null / Undefined Dereference (94% Confidence)',
-    fix: 'Add nullish/optional-chaining guard (`report?.serializeReport`) before rendering export action.',
+    fix: 'Add nullish optional-chaining guard (`report?.serializeReport`) before rendering export action.',
     diffSnippet: `--- a/src/components/ReportExportButton.tsx
 +++ b/src/components/ReportExportButton.tsx
 @@ -18,3 +18,3 @@
@@ -159,9 +169,12 @@ const PREVIEW_SCENARIOS: readonly PreviewScenario[] = [
   {
     id: 'proj-mock-visual-overlap',
     tab: 'Responsive Layout Shift Audit',
-    suiteSubtitle: 'Mobile Overlap 390px',
+    suiteSubtitle: 'Degraded Layout',
     route: '/pricing',
     viewport: '390x844',
+    score: 72,
+    tone: 'degraded',
+    statusLabel: 'DEGRADED · 390PX OVERLAP',
     type: 'VisualOverlap · HIGH',
     badge: 'VERIFIED_DEFECT · 2/2 Replays',
     error: '"Start Pro Trial" collides with "Contact Enterprise Sales" at 390x844 viewport.',
@@ -216,6 +229,61 @@ const PREVIEW_SCENARIOS: readonly PreviewScenario[] = [
       },
     ],
   },
+  {
+    id: 'proj-mock-healthy-app',
+    tab: 'Release Candidate Staging Gate',
+    suiteSubtitle: 'Ready to Ship',
+    route: '/checkout',
+    viewport: '1366x900 + 390x844',
+    score: 98,
+    tone: 'ready',
+    statusLabel: 'READY TO SHIP · 0 DEFECTS',
+    type: 'GatePassed · CLEAN',
+    badge: 'READY · All Vectors Passed',
+    error: 'Zero verified defects across 10 routes, 6 vectors, and desktop/mobile sweeps.',
+    httpLog: 'All sampled fetch/XHR & GraphQL payloads returned 2xx with zero ProtocolErrors',
+    selectorDetail:
+      'Verified 28 interactive ARIA locators across / , /features , /pricing , /checkout',
+    rootCause: 'Release Gate Satisfied (98/100 Readiness Score)',
+    fix: 'No blocking patch required. Eligible for automatic PR Check Run pass and baseline promotion.',
+    diffSnippet: `# No defect patch generated on clean staging run.
+# Readiness score 98/100 >= threshold 90.
+npx shipgage --url https://staging.app --junit ./shipgage-junit.xml --fail-on-defect`,
+    snapshotSummary: {
+      domBox: '0 horizontal overflows across 1366x900 & 390x844',
+      expected: 'Zero uncaught errors, 5xx failures, or layout collisions',
+      observed: '10 routes crawled cleanly; 0 verified defects',
+      replayRatio: '2 / 2 Isolated Contexts',
+    },
+    events: [
+      {
+        seq: '01',
+        phase: 'crawl',
+        detail: 'Mapped 28 ARIA nodes at / and discovered 9 internal routes',
+        timing: '92ms',
+      },
+      {
+        seq: '02',
+        phase: 'protocol',
+        detail: 'Inspected fetch/XHR & GraphQL responses (all 2xx clean)',
+        timing: '114ms',
+      },
+      {
+        seq: '03',
+        phase: 'mobile',
+        detail: 'Verified 390x844 responsive geometry across 6 sampled routes',
+        timing: '88ms',
+        tone: 'pass',
+      },
+      {
+        seq: '04',
+        phase: 'verdict',
+        detail: 'Readiness Score 98/100 >= 90 threshold (PASSED)',
+        timing: '4ms',
+        tone: 'pass',
+      },
+    ],
+  },
 ];
 
 type InspectionTab = 'trace' | 'diff' | 'snapshot';
@@ -246,7 +314,7 @@ const ENVIRONMENT_SURFACES: ReadonlyArray<{
 ];
 
 /**
- * Three-pane Mission Control QA workspace simulation with environment/surface switcher.
+ * Three-pane Live ShipGage Console with Readiness Gauge, scenario selector, and inspector.
  */
 export function MissionControlPreview() {
   const [selectedIdx, setSelectedIdx] = useState(0);
@@ -264,13 +332,13 @@ export function MissionControlPreview() {
   ] as const;
 
   return (
-    <div className="border border-forge-border bg-forge-surface">
-      {/* Top Mission Control Status Bar & Lifecycle Surface Switcher */}
+    <div className="rounded-[3px] border border-forge-border bg-forge-surface">
+      {/* Top Console Status Bar & Lifecycle Surface Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-forge-border px-4 text-xs">
         <div className="flex items-center gap-2 py-2.5">
           <span className="h-2 w-2 bg-forge-passed" aria-hidden="true" />
           <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-forge-ink">
-            Mission Control · QA Workspace
+            Live {BRAND.name} Console · Readiness Gate
           </span>
         </div>
 
@@ -318,18 +386,24 @@ export function MissionControlPreview() {
 
       {/* Three-Pane Simulation Grid */}
       <div className="grid grid-cols-1 divide-y divide-forge-border lg:grid-cols-12 lg:divide-x lg:divide-y-0">
-        {/* Left Rail: Active Runs & Suites */}
+        {/* Left Rail: Scenario Readiness Selector */}
         <div className="sticky top-14 z-10 bg-forge-surface lg:static lg:col-span-3 lg:bg-forge-bg">
           <p className="border-b border-forge-border px-3.5 py-2.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-forge-muted">
-            Active Runs &amp; Suites
+            Readiness Scenarios
           </p>
           <div
             role="tablist"
-            aria-label="Sample defects"
+            aria-label="Sample readiness scenarios"
             className="flex flex-row divide-x divide-forge-border overflow-x-auto lg:flex-col lg:divide-x-0 lg:divide-y"
           >
             {PREVIEW_SCENARIOS.map((item, idx) => {
               const active = idx === selectedIdx;
+              const pillText =
+                item.tone === 'ready'
+                  ? '100'
+                  : item.tone === 'degraded'
+                    ? '72'
+                    : String(item.score);
               return (
                 <button
                   key={item.id}
@@ -355,8 +429,10 @@ export function MissionControlPreview() {
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span>{item.tab}</span>
-                    <span className="font-mono text-[10px] text-forge-accent">2/2</span>
+                    <span className="truncate">{item.tab}</span>
+                    <span className="tabular-metrics font-mono text-[10px] text-forge-accent">
+                      {item.tone === 'ready' ? 'PASS' : `${pillText}/100`}
+                    </span>
                   </div>
                   <p className="mt-0.5 truncate font-mono text-[10px] text-forge-muted">
                     {item.suiteSubtitle} · {item.route}
@@ -367,44 +443,49 @@ export function MissionControlPreview() {
           </div>
         </div>
 
-        {/* Center Pane: Chronological Execution Stream */}
-        <div className="p-4 lg:col-span-5">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-forge-border pb-2.5">
-            <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-forge-muted">
-              <Terminal className="h-3.5 w-3.5 text-forge-accent" aria-hidden="true" />
-              <span>Execution Stream</span>
+        {/* Center Pane: Readiness Gauge & Chronological Execution Stream */}
+        <div className="lg:col-span-5" aria-live="polite">
+          <ReadinessGauge
+            score={scenario.score}
+            tone={scenario.tone}
+            statusLabel={scenario.statusLabel}
+          />
+
+          <div className="p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-forge-border pb-2.5">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-forge-muted">
+                <Terminal className="h-3.5 w-3.5 text-forge-accent" aria-hidden="true" />
+                <span>Execution Signal Stream</span>
+              </div>
+              <StatusBadge tone={scenario.tone} label={scenario.badge} />
             </div>
-            <span className="badge-failed">
-              <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-              <span>{scenario.badge}</span>
-            </span>
+
+            <ol className="divide-y divide-forge-border border-y border-forge-border font-mono text-[11px]">
+              {scenario.events.map((evt) => (
+                <li
+                  key={evt.seq}
+                  className={`flex items-start justify-between gap-2 py-2 ${
+                    evt.tone === 'error'
+                      ? 'text-rose-800 dark:text-rose-200'
+                      : evt.tone === 'pass'
+                        ? 'text-emerald-800 dark:text-emerald-200'
+                        : 'text-forge-ink'
+                  }`}
+                >
+                  <div className="flex min-w-0 items-start gap-2">
+                    <span className="tabular-metrics shrink-0 text-forge-muted">{evt.seq}</span>
+                    <span className="shrink-0 uppercase text-forge-accent">{evt.phase}</span>
+                    <span className="break-words">{evt.detail}</span>
+                  </div>
+                  <span className="tabular-metrics shrink-0 text-forge-muted">{evt.timing}</span>
+                </li>
+              ))}
+            </ol>
+
+            <p className="mt-3 pt-1 font-mono text-[11px] text-forge-muted">
+              <strong className="text-forge-ink">{envInfo.label}:</strong> {envInfo.telemetryNote}
+            </p>
           </div>
-
-          <ol className="divide-y divide-forge-border border-y border-forge-border font-mono text-[11px]">
-            {scenario.events.map((evt) => (
-              <li
-                key={evt.seq}
-                className={`flex items-start justify-between gap-2 py-2 ${
-                  evt.tone === 'error'
-                    ? 'text-rose-800 dark:text-rose-200'
-                    : evt.tone === 'pass'
-                      ? 'text-emerald-800 dark:text-emerald-200'
-                      : 'text-forge-ink'
-                }`}
-              >
-                <div className="flex min-w-0 items-start gap-2">
-                  <span className="tabular-metrics shrink-0 text-forge-muted">{evt.seq}</span>
-                  <span className="shrink-0 uppercase text-forge-accent">{evt.phase}</span>
-                  <span className="break-words">{evt.detail}</span>
-                </div>
-                <span className="tabular-metrics shrink-0 text-forge-muted">{evt.timing}</span>
-              </li>
-            ))}
-          </ol>
-
-          <p className="mt-3 pt-1 font-mono text-[11px] text-forge-muted">
-            <strong className="text-forge-ink">{envInfo.label}:</strong> {envInfo.telemetryNote}
-          </p>
         </div>
 
         {/* Right Pane: Artifact Inspector */}
@@ -450,7 +531,13 @@ export function MissionControlPreview() {
 
             {inspectTab === 'trace' && (
               <div className="space-y-3 text-xs">
-                <div className="border-b border-rose-700/35 pb-2.5 font-medium text-rose-800 dark:text-rose-200">
+                <div
+                  className={`border-b pb-2.5 font-medium ${
+                    scenario.tone === 'ready'
+                      ? 'border-emerald-700/35 text-emerald-800 dark:text-emerald-200'
+                      : 'border-rose-700/35 text-rose-800 dark:text-rose-200'
+                  }`}
+                >
                   <p>{scenario.error}</p>
                   <p className="mt-1 font-mono text-[11px] text-forge-ink">{scenario.rootCause}</p>
                 </div>
@@ -477,9 +564,12 @@ export function MissionControlPreview() {
                     {scenario.fix}
                   </p>
                 </div>
-                <pre className="code-surface overflow-x-auto border border-forge-border p-3 font-mono text-[11px] text-emerald-300">
-                  {scenario.diffSnippet}
-                </pre>
+                <CodeBlock
+                  code={scenario.diffSnippet}
+                  language={scenario.tone === 'ready' ? 'bash' : 'diff'}
+                  title={scenario.tone === 'ready' ? 'ci-gate.sh' : 'proposed.patch'}
+                  showLineNumbers={false}
+                />
               </div>
             )}
 
@@ -499,8 +589,14 @@ export function MissionControlPreview() {
                     </dd>
                   </div>
                   <div className="py-2">
-                    <dt className="text-forge-muted">Observed Defect State</dt>
-                    <dd className="mt-0.5 text-rose-700 dark:text-rose-300">
+                    <dt className="text-forge-muted">Observed Gate State</dt>
+                    <dd
+                      className={`mt-0.5 ${
+                        scenario.tone === 'ready'
+                          ? 'text-emerald-700 dark:text-emerald-300'
+                          : 'text-rose-700 dark:text-rose-300'
+                      }`}
+                    >
                       {scenario.snapshotSummary.observed}
                     </dd>
                   </div>
@@ -522,7 +618,7 @@ export function MissionControlPreview() {
             <button
               type="button"
               onClick={() => navigate(`/dashboard?scenario=${scenario.id}`)}
-              className="btn-press inline-flex h-9 items-center gap-1.5 bg-forge-accent px-3.5 text-xs font-semibold text-white hover:brightness-110"
+              className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[3px] bg-forge-accent px-3.5 text-xs font-semibold text-white hover:brightness-110"
             >
               <Play className="h-3 w-3 fill-current" aria-hidden="true" />
               <span>Run in Workbench</span>

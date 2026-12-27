@@ -79,9 +79,20 @@ function CellValue({ val }: { val: string | boolean }) {
 export function PricingPage({ theme, onToggleTheme }: PricingPageProps) {
   const [annual, setAnnual] = useState(true);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
+  const [pagesPerRun, setPagesPerRun] = useState(10);
+  const [weeklyRuns, setWeeklyRuns] = useState(50);
+  const [recordVideo, setRecordVideo] = useState(true);
   const stripeEnabled = import.meta.env.VITE_ENABLE_STRIPE_BILLING === 'true';
 
   const growthMonthlyPrice = annual ? 159 : 199;
+  const cuPerRun = 1 + Math.max(0, Math.ceil((pagesPerRun - 5) / 5)) + (recordVideo ? 1 : 0);
+  const estimatedMonthlyCus = cuPerRun * weeklyRuns * 4;
+  const recommendedPlan =
+    estimatedMonthlyCus <= 150
+      ? 'Starter Sandbox ($0/mo)'
+      : estimatedMonthlyCus <= 2000
+        ? `Growth CI Pool ($${growthMonthlyPrice}/mo)`
+        : 'Enterprise Private-VPC (Custom)';
 
   return (
     <MarketingLayout currentPath="/pricing" theme={theme} onToggleTheme={onToggleTheme}>
@@ -275,6 +286,86 @@ export function PricingPage({ theme, onToggleTheme }: PricingPageProps) {
               Terms of Service
             </AppLink>
             .
+          </div>
+
+          {/* Transparent Unit-Economics Estimator */}
+          <div className="mt-12 grid grid-cols-1 divide-y divide-forge-border border border-forge-border bg-forge-surface lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+            <div className="space-y-4 p-5 lg:col-span-7">
+              <div>
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-forge-accent">
+                  Unit Economics Estimator
+                </p>
+                <h2 className="mt-1 font-display text-xl font-semibold text-forge-ink">
+                  Calculate Monthly Compute Units (CUs)
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label className="block text-xs">
+                  <span className="flex justify-between font-mono text-[11px] text-forge-muted">
+                    <span>Pages per audit</span>
+                    <span className="tabular-metrics text-forge-ink">{pagesPerRun} pages</span>
+                  </span>
+                  <input
+                    type="range"
+                    min={5}
+                    max={30}
+                    step={5}
+                    value={pagesPerRun}
+                    onChange={(e) => setPagesPerRun(Number(e.target.value))}
+                    className="mt-2 w-full accent-forge-accent"
+                  />
+                </label>
+
+                <label className="block text-xs">
+                  <span className="flex justify-between font-mono text-[11px] text-forge-muted">
+                    <span>PR audits / week</span>
+                    <span className="tabular-metrics text-forge-ink">{weeklyRuns} runs</span>
+                  </span>
+                  <input
+                    type="range"
+                    min={10}
+                    max={300}
+                    step={10}
+                    value={weeklyRuns}
+                    onChange={(e) => setWeeklyRuns(Number(e.target.value))}
+                    className="mt-2 w-full accent-forge-accent"
+                  />
+                </label>
+              </div>
+
+              <label className="inline-flex cursor-pointer items-center gap-2 font-mono text-xs text-forge-ink">
+                <input
+                  type="checkbox"
+                  checked={recordVideo}
+                  onChange={(e) => setRecordVideo(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-forge-accent"
+                />
+                <span>Include WebM replay video &amp; trace.zip artifact (+1 CU/run)</span>
+              </label>
+            </div>
+
+            <div className="flex flex-col justify-between p-5 lg:col-span-5" aria-live="polite">
+              <dl className="divide-y divide-forge-border font-mono text-xs">
+                <div className="flex justify-between py-2">
+                  <dt className="text-forge-muted">CUs per audit</dt>
+                  <dd className="tabular-metrics font-semibold text-forge-ink">{cuPerRun} CU</dd>
+                </div>
+                <div className="flex justify-between py-2">
+                  <dt className="text-forge-muted">Estimated monthly demand</dt>
+                  <dd className="tabular-metrics font-semibold text-forge-ink">
+                    {estimatedMonthlyCus.toLocaleString()} CUs/mo
+                  </dd>
+                </div>
+                <div className="flex justify-between py-2">
+                  <dt className="text-forge-muted">Recommended tier</dt>
+                  <dd className="font-semibold text-forge-accent">{recommendedPlan}</dd>
+                </div>
+              </dl>
+              <p className="mt-3 font-mono text-[11px] text-forge-muted">
+                Formula: 1 base CU (up to 5 pages) + 1 CU per extra 5 pages + 1 CU for video/trace.
+              </p>
+            </div>
           </div>
 
           {/* Open Architectural Capability Matrix */}

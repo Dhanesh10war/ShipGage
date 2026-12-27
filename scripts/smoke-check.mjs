@@ -78,7 +78,17 @@ async function main() {
       }
     }
 
-    for (const route of ['/features', '/pricing', '/demo', '/terms', '/privacy']) {
+    const routesToCheck = [
+      '/platform',
+      '/docs',
+      '/security',
+      '/features',
+      '/pricing',
+      '/demo',
+      '/terms',
+      '/privacy',
+    ];
+    for (const route of routesToCheck) {
       await fetchOk(`${baseUrl}${route}`, 'text/html');
     }
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-export type ProbeMode = 'drift' | 'parallel' | 'regression' | 'sandbox';
+export type ProbeMode = 'drift' | 'parallel' | 'gauge' | 'regression' | 'sandbox';
 
 interface HeroVectorFieldProps {
   probeMode: ProbeMode;
@@ -46,6 +46,30 @@ function computeProbeTarget(
     return {
       tx: width * (0.1 + (col / Math.max(1, cols - 1)) * 0.8),
       ty: height * (0.16 + (row / Math.max(1, rows - 1)) * 0.68),
+    };
+  }
+
+  if (mode === 'gauge') {
+    // Align into a precision semicircular readiness arc + radial tick needles
+    const cx = width * 0.56;
+    const cy = height * 0.72;
+    const isOuterArc = index < Math.floor(total * 0.72);
+    if (isOuterArc) {
+      const frac = index / Math.max(1, Math.floor(total * 0.72) - 1);
+      const angle = Math.PI * (1 - frac);
+      const r = Math.min(width * 0.34, height * 0.56);
+      return {
+        tx: cx + Math.cos(angle) * r,
+        ty: cy - Math.sin(angle) * r,
+      };
+    }
+    const innerIdx = index - Math.floor(total * 0.72);
+    const innerFrac = innerIdx / Math.max(1, total - Math.floor(total * 0.72) - 1);
+    const innerAngle = Math.PI * (1 - innerFrac);
+    const innerR = Math.min(width * 0.22, height * 0.36);
+    return {
+      tx: cx + Math.cos(innerAngle) * innerR,
+      ty: cy - Math.sin(innerAngle) * innerR,
     };
   }
 

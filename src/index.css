@@ -5,28 +5,32 @@
 @layer base {
   :root {
     color-scheme: light;
-    --forge-bg: 245 243 238;
-    --forge-surface: 250 249 245;
-    --forge-elevated: 237 234 226;
+    --forge-bg: 242 239 233;
+    --forge-surface: 250 249 246;
+    --forge-elevated: 235 231 223;
     --forge-border: 214 209 198;
     --forge-ink: 24 23 20;
+    --forge-secondary: 58 55 50;
     --forge-muted: 92 89 82;
     --forge-accent: 15 76 129;
-    --forge-code-bg: 18 20 24;
+    --forge-code-bg: 15 18 23;
+    --forge-grid-line: rgba(24, 23, 20, 0.045);
     --ease-out-expo: cubic-bezier(0.23, 1, 0.32, 1);
   }
 
   html.dark {
     color-scheme: dark;
-    --forge-bg: 14 16 18;
-    --forge-surface: 21 24 28;
-    --forge-elevated: 29 33 39;
-    --forge-border: 46 51 59;
+    --forge-bg: 8 10 13;
+    --forge-surface: 15 18 23;
+    --forge-elevated: 21 25 34;
+    --forge-border: 36 42 54;
     --forge-ink: 242 240 235;
+    --forge-secondary: 203 210 220;
     --forge-muted: 156 163 175;
     --forge-accent: 14 90 138;
     --forge-accent-link: 96 178 232;
-    --forge-code-bg: 10 12 14;
+    --forge-code-bg: 8 10 13;
+    --forge-grid-line: rgba(96, 178, 232, 0.055);
   }
 
   body {
@@ -76,6 +80,33 @@ html.dark .text-forge-accent {
 }
 
 @layer components {
+  .instrument-grid {
+    background-image:
+      linear-gradient(to right, var(--forge-grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--forge-grid-line) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+
+  .type-hero {
+    @apply font-display text-4xl font-semibold tracking-[-0.03em] text-forge-ink sm:text-5xl lg:text-[3.25rem] lg:leading-[1.06];
+  }
+
+  .type-h2 {
+    @apply font-display text-2xl font-semibold tracking-[-0.02em] text-forge-ink sm:text-3xl;
+  }
+
+  .type-h3 {
+    @apply font-display text-base font-semibold tracking-[-0.01em] text-forge-ink sm:text-lg;
+  }
+
+  .type-lead {
+    @apply max-w-[62ch] text-[17px] leading-[1.55] text-forge-secondary sm:text-[18px];
+  }
+
+  .type-mono {
+    @apply tabular-metrics font-mono text-xs;
+  }
+
   .ledger-kicker {
     @apply inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-forge-muted;
   }
@@ -97,11 +128,11 @@ html.dark .text-forge-accent {
   }
 
   .panel-surface {
-    @apply rounded-none border border-forge-border bg-forge-surface;
+    @apply rounded-[3px] border border-forge-border bg-forge-surface;
   }
 
   .panel-inset {
-    @apply rounded-none border border-forge-border bg-forge-bg;
+    @apply rounded-[3px] border border-forge-border bg-forge-bg;
   }
 
   .btn-press {

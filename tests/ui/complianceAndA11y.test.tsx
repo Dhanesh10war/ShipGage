@@ -11,9 +11,14 @@ import { rateWebVital, recordWebVital } from '../../src/lib/vitals';
 import { AuthPage } from '../../src/pages/AuthPage';
 import { BillingPage } from '../../src/pages/BillingPage';
 import { DemoPage } from '../../src/pages/DemoPage';
+import { Error500Page } from '../../src/pages/Error500Page';
 import { HomePage } from '../../src/pages/HomePage';
 import { LegalPage } from '../../src/pages/LegalPage';
 import { NotFoundPage } from '../../src/pages/NotFoundPage';
+import { PlatformPage } from '../../src/pages/PlatformPage';
+import { SecurityPage } from '../../src/pages/SecurityPage';
+import { DocsPage } from '../../src/pages/DocsPage';
+import { ReadinessGauge, StatusBadge } from '../../src/components/ui';
 import { SettingsPage } from '../../src/pages/SettingsPage';
 import { SharePage } from '../../src/pages/SharePage';
 import { deleteOrganizationWorkspaceData } from '../../src/storage/supabaseClient';
@@ -36,17 +41,17 @@ function contrastRatio(rgb1: [number, number, number], rgb2: [number, number, nu
 
 describe('Compliance, Consent, Deletion & WCAG AA Accessibility', () => {
   it('verifies core light and dark palette tokens meet WCAG AA (>= 4.5:1)', () => {
-    // Light mode: ink & muted on surface/elevated, white on accent
-    expect(contrastRatio([24, 23, 20], [250, 249, 245])).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio([92, 89, 82], [237, 234, 226])).toBeGreaterThanOrEqual(4.5);
+    // Light mode: ink & muted on warm architectural surface/elevated, white on accent
+    expect(contrastRatio([24, 23, 20], [250, 249, 246])).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio([92, 89, 82], [235, 231, 223])).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio([255, 255, 255], [15, 76, 129])).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio([15, 76, 129], [237, 234, 226])).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio([15, 76, 129], [235, 231, 223])).toBeGreaterThanOrEqual(4.5);
 
-    // Dark mode: ink & muted on surface/elevated, white on accent fill, link blue on elevated
-    expect(contrastRatio([242, 240, 235], [21, 24, 28])).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio([156, 163, 175], [29, 33, 39])).toBeGreaterThanOrEqual(4.5);
+    // Dark mode: calibrated #0F1217 / #151922 surfaces, crisp ink/muted, accent link blue
+    expect(contrastRatio([242, 240, 235], [15, 18, 23])).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio([156, 163, 175], [21, 25, 34])).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio([255, 255, 255], [14, 90, 138])).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio([96, 178, 232], [29, 33, 39])).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio([96, 178, 232], [21, 25, 34])).toBeGreaterThanOrEqual(4.5);
   });
 
   it('renders Privacy, Terms, Cookie/Storage, and Refund policies with operator placeholders', () => {
@@ -256,5 +261,43 @@ describe('Compliance, Consent, Deletion & WCAG AA Accessibility', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
     setTelemetryOptedOut(false);
     fetchSpy.mockRestore();
+  });
+
+  it('renders Platform, 3-column Docs, Security Architecture, System 500, and Design System Primitives', () => {
+    const { unmount } = render(<PlatformPage theme="dark" onToggleTheme={() => {}} />);
+    expect(screen.getByText(/Release Gate Scoring Model/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /1x Network500/i }));
+    expect(screen.getByRole('meter', { name: /Release readiness score/i })).toHaveAttribute(
+      'aria-valuenow',
+      '45'
+    );
+    unmount();
+
+    const docsRender = render(<DocsPage theme="dark" onToggleTheme={() => {}} />);
+    expect(screen.getByText(/Quickstart & Technical Manual/i)).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText(/Search CLI flags/i), {
+      target: { value: '--junit' },
+    });
+    expect(screen.getByText('--junit <path>')).toBeInTheDocument();
+    docsRender.unmount();
+
+    const secRender = render(<SecurityPage theme="dark" onToggleTheme={() => {}} />);
+    expect(screen.getByText(/Isolation by construction/i)).toBeInTheDocument();
+    expect(screen.getByText(/CTRL-01/i)).toBeInTheDocument();
+    secRender.unmount();
+
+    const err500Render = render(<Error500Page theme="dark" onToggleTheme={() => {}} />);
+    expect(screen.getByText(/HTTP 500/i)).toBeInTheDocument();
+    expect(screen.getByText(/Unexpected Runtime Fault/i)).toBeInTheDocument();
+    err500Render.unmount();
+
+    render(
+      <div>
+        <ReadinessGauge score={96} tone="ready" statusLabel="READY" />
+        <StatusBadge tone="degraded" label="DEGRADED" />
+      </div>
+    );
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '96');
+    expect(screen.getByText('DEGRADED')).toBeInTheDocument();
   });
 });

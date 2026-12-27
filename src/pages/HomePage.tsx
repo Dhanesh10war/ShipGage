@@ -20,12 +20,12 @@ const INTEGRATIONS = [
   'Linear GraphQL Issues',
   'Slack Alerts',
   'Supabase RLS',
-  'Cloudflare R2 Presigned Traces',
+  'Cloudflare R2 Traces',
 ] as const;
 
 const PROBE_PILLS: ReadonlyArray<{ id: ProbeMode; label: string; hint: string }> = [
   { id: 'parallel', label: 'Parallel Suites', hint: 'Synchronized lanes' },
-  { id: 'regression', label: 'Regression Guard', hint: 'Ordered matrix' },
+  { id: 'gauge', label: 'Readiness Gauge', hint: 'Arc calibration' },
   { id: 'sandbox', label: 'Sandboxed Runners', hint: 'Containment perimeter' },
 ];
 
@@ -52,23 +52,23 @@ export function HomePage({ theme, onToggleTheme }: HomePageProps) {
 
   return (
     <MarketingLayout currentPath="/" theme={theme} onToggleTheme={onToggleTheme}>
-      {/* Hero Section with Semantic Probe Physics & Stack-Aware Quickstart */}
+      {/* Hero Section with Calibrated Telemetry Grid, Vector Field & Quickstart */}
       <section
         onPointerMove={handleHeroPointerMove}
         onPointerLeave={handleHeroPointerLeave}
-        className="relative overflow-hidden border-b border-forge-border px-4 pb-12 pt-10 sm:px-6 lg:pb-14 lg:pt-12"
+        className="instrument-grid relative overflow-hidden border-b border-forge-border px-4 pb-14 pt-12 sm:px-6 lg:pb-16 lg:pt-14"
       >
         <HeroVectorField probeMode={probeMode} pointerRef={pointerRef} />
 
-        <div className="relative z-10 mx-auto max-w-6xl space-y-12">
+        <div className="relative z-10 mx-auto max-w-7xl space-y-12">
           <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-12">
             <div className="lg:col-span-7">
               <div className="ledger-kicker border-b border-forge-border pb-2.5">
                 <span className="h-2 w-2 bg-forge-passed" aria-hidden="true" />
-                <span>Autonomous Browser QA Engine · For Product &amp; QA Engineering Teams</span>
+                <span>Release Readiness &amp; Browser Gate · Engineering Teams</span>
               </div>
 
-              <h1 className="mt-5 font-display text-4xl font-semibold tracking-[-0.025em] text-forge-ink sm:text-5xl lg:text-[3.25rem] lg:leading-[1.06]">
+              <h1 className="type-hero mt-5">
                 Catch real staging bugs before merge. Export verified{' '}
                 <code className="border-b border-forge-accent/50 pb-0.5 font-mono text-[0.76em] tracking-[-0.03em] text-forge-accent">
                   .spec.ts
@@ -76,28 +76,29 @@ export function HomePage({ theme, onToggleTheme }: HomePageProps) {
                 tests.
               </h1>
 
-              <p className="mt-4 max-w-[58ch] text-base leading-relaxed text-forge-muted sm:text-[1.0625rem]">
-                {BRAND.name} is a browser verification platform built for engineering teams shipping
-                staging builds and PR previews.
+              <p className="type-lead mt-4">
+                {BRAND.name} crawls staging deployments via ARIA accessibility trees, confirms every
+                failure across two isolated Chromium contexts, and compiles deterministic
+                regressions before production ships.
               </p>
 
-              <dl className="mt-5 grid grid-cols-1 divide-y divide-forge-border border-y border-forge-border text-xs sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-                <div className="py-3 sm:pr-5">
+              <dl className="mt-6 grid grid-cols-1 divide-y divide-forge-border border-y border-forge-border text-xs sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+                <div className="py-3.5 sm:pr-5">
                   <dt className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-forge-accent">
                     Why It Matters
                   </dt>
                   <dd className="mt-1 leading-relaxed text-forge-ink">
-                    Cuts CI false alarms by replaying failures 2/2 across isolated Chromium contexts
-                    with root-cause diffs before blocking merge.
+                    Cuts CI noise by replaying candidate failures 2/2 with source-mapped diffs
+                    before failing a pull request check.
                   </dd>
                 </div>
-                <div className="py-3 sm:pl-5">
+                <div className="py-3.5 sm:pl-5">
                   <dt className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-forge-accent">
                     What To Do Next
                   </dt>
                   <dd className="mt-1 leading-relaxed text-forge-ink">
-                    Test a live staging URL or failing fixture in the free sandbox below, or paste
-                    the CLI trigger into CI.
+                    Inspect a failing staging fixture in the interactive console below or run{' '}
+                    <code className="font-mono">npx {BRAND.cliBin}</code> locally.
                   </dd>
                 </div>
               </dl>
@@ -105,22 +106,22 @@ export function HomePage({ theme, onToggleTheme }: HomePageProps) {
               <div className="mt-6 flex flex-wrap items-center gap-3">
                 <AppLink
                   to="/dashboard"
-                  className="btn-press inline-flex h-11 items-center gap-2 rounded-[2px] bg-forge-accent px-6 text-sm font-semibold text-white hover:brightness-110"
+                  className="btn-press inline-flex h-11 items-center gap-2 rounded-[3px] bg-forge-accent px-6 text-sm font-semibold text-white hover:brightness-110"
                 >
                   <span>Start Free Sandbox</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </AppLink>
                 <AppLink
-                  to="/demo"
-                  className="btn-press inline-flex h-11 items-center gap-2 rounded-[2px] border border-forge-border bg-transparent px-5 text-sm font-medium text-forge-ink hover:border-forge-accent hover:bg-forge-surface"
+                  to="/docs"
+                  className="btn-press inline-flex h-11 items-center gap-2 rounded-[3px] border border-forge-border bg-forge-surface px-5 text-sm font-medium text-forge-ink hover:border-forge-accent"
                 >
-                  <span>Book a Demo</span>
+                  <span>Read Docs</span>
                 </AppLink>
               </div>
 
               <p className="mt-3.5 font-mono text-[11px] text-forge-muted">
-                Starter Sandbox: $0/mo, 150 runs across desktop &amp; 390px mobile. No card
-                required.
+                Starter Sandbox: $0/mo, 150 runs across 1366x900 desktop &amp; 390x844 mobile. No
+                card required.
               </p>
             </div>
 
@@ -133,13 +134,12 @@ export function HomePage({ theme, onToggleTheme }: HomePageProps) {
               </div>
               <HeroQuickstartBar />
 
-              {/* Probe Physics Formation Controls in aligned 3-cell instrument bar */}
               <div className="pt-1">
                 <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.12em] text-forge-muted">
-                  Inspect canvas probe formations
+                  Inspect canvas telemetry formations
                 </p>
                 <div
-                  className="grid grid-cols-1 divide-y divide-forge-border border border-forge-border bg-forge-surface sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+                  className="grid grid-cols-1 divide-y divide-forge-border rounded-[3px] border border-forge-border bg-forge-surface sm:grid-cols-3 sm:divide-x sm:divide-y-0"
                   role="group"
                   aria-label="Inspect autonomous probe modes"
                 >
@@ -177,19 +177,19 @@ export function HomePage({ theme, onToggleTheme }: HomePageProps) {
             </div>
           </div>
 
-          {/* Interactive 3-Pane Mission Control Simulation Above/Near Fold */}
+          {/* Interactive 3-Pane Live ShipGage Console */}
           <div className="space-y-3 pt-2">
             <div className="flex flex-wrap items-end justify-between gap-2">
               <div>
                 <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-forge-accent">
-                  Interactive Workspace Preview
+                  Interactive Product Proof
                 </p>
                 <h2 className="mt-1 font-display text-lg font-semibold tracking-tight text-forge-ink sm:text-xl">
-                  Inspect real traces, fix diffs, and execution context
+                  Inspect deterministic readiness gauges, replay traces, and suggested diffs
                 </h2>
               </div>
               <p className="font-mono text-[11px] text-forge-muted">
-                Click any queued scenario or inspector tab below
+                Switch scenarios (Blocked, Degraded, Ready) or inspector tabs below
               </p>
             </div>
             <MissionControlPreview />
@@ -202,7 +202,7 @@ export function HomePage({ theme, onToggleTheme }: HomePageProps) {
         aria-label="Supported integrations"
         className="border-b border-forge-border bg-forge-surface"
       >
-        <div className="mx-auto grid max-w-6xl grid-cols-1 divide-y divide-forge-border lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 divide-y divide-forge-border lg:grid-cols-12 lg:divide-x lg:divide-y-0">
           <div className="flex items-center px-4 py-4 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-forge-muted sm:px-6 lg:col-span-3">
             Production CI &amp; Stack
           </div>
@@ -210,7 +210,7 @@ export function HomePage({ theme, onToggleTheme }: HomePageProps) {
             {INTEGRATIONS.map((name) => (
               <span
                 key={name}
-                className="flex items-center justify-center px-3 py-4 font-mono text-xs text-forge-ink/90"
+                className="flex items-center justify-center px-3 py-4 text-center font-mono text-xs text-forge-ink/90"
               >
                 {name}
               </span>
@@ -219,31 +219,37 @@ export function HomePage({ theme, onToggleTheme }: HomePageProps) {
         </div>
       </section>
 
-      {/* Steppable Workflow Comparison Timeline */}
-      <section className="px-4 py-14 sm:px-6 lg:py-16">
-        <div className="mx-auto max-w-6xl space-y-16">
+      {/* Asymmetric Workflow Comparison + Capability Architecture */}
+      <section className="px-4 py-20 sm:px-6 lg:py-24">
+        <div className="mx-auto max-w-7xl space-y-20">
           <WorkflowComparisonTimeline />
 
-          {/* Asymmetric Signal Architecture Split (Unboxed Ledger) */}
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
             <div className="lg:col-span-5">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-forge-accent">
                 Verification Discipline
               </p>
-              <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight text-forge-ink">
-                Engineered to filter out one-off test flakiness
-              </h2>
+              <h2 className="type-h2 mt-2">Engineered to filter out one-off test flakiness</h2>
               <p className="mt-3 text-sm leading-relaxed text-forge-muted">
                 Engineering teams mute flaky QA alerts within a week. {BRAND.name} refuses to raise
                 a blocking issue unless two fresh, isolated browser contexts reproduce the identical
                 failure signature.
               </p>
+              <div className="mt-5">
+                <AppLink
+                  to="/platform"
+                  className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-forge-accent hover:underline"
+                >
+                  <span>Explore Platform Scoring Engine</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </AppLink>
+              </div>
             </div>
 
             <div className="lg:col-span-7">
               <div className="divide-y divide-forge-border border-y border-forge-border">
                 <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:gap-4">
-                  <div className="font-display text-2xl font-semibold text-forge-accent sm:col-span-2">
+                  <div className="tabular-metrics font-mono text-xl font-semibold text-forge-accent sm:col-span-2">
                     01
                   </div>
                   <div className="sm:col-span-10">
@@ -258,7 +264,7 @@ export function HomePage({ theme, onToggleTheme }: HomePageProps) {
                 </div>
 
                 <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:gap-4">
-                  <div className="font-display text-2xl font-semibold text-forge-accent sm:col-span-2">
+                  <div className="tabular-metrics font-mono text-xl font-semibold text-forge-accent sm:col-span-2">
                     02
                   </div>
                   <div className="sm:col-span-10">
@@ -274,7 +280,7 @@ export function HomePage({ theme, onToggleTheme }: HomePageProps) {
                 </div>
 
                 <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:gap-4">
-                  <div className="font-display text-2xl font-semibold text-forge-accent sm:col-span-2">
+                  <div className="tabular-metrics font-mono text-xl font-semibold text-forge-accent sm:col-span-2">
                     03
                   </div>
                   <div className="sm:col-span-10">
@@ -295,15 +301,23 @@ export function HomePage({ theme, onToggleTheme }: HomePageProps) {
       </section>
 
       {/* Interactive Trust & Security Boundary Explorer */}
-      <section className="border-y border-forge-border bg-forge-surface px-4 py-14 sm:px-6">
-        <div className="mx-auto max-w-6xl">
-          <div className="mb-8 max-w-2xl">
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-forge-accent">
-              Architecture &amp; Trust Boundaries
-            </p>
-            <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight text-forge-ink">
-              Inspect what runs locally, what runs isolated, and what requires approval
-            </h2>
+      <section className="border-y border-forge-border bg-forge-surface px-4 py-20 sm:px-6">
+        <div className="mx-auto max-w-7xl">
+          <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+            <div className="max-w-2xl">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-forge-accent">
+                Architecture &amp; Trust Boundaries
+              </p>
+              <h2 className="type-h2 mt-2">
+                Inspect what runs locally, what runs isolated, and what requires approval
+              </h2>
+            </div>
+            <AppLink
+              to="/security"
+              className="font-mono text-xs font-medium text-forge-accent hover:underline"
+            >
+              Read Full Security Architecture -&gt;
+            </AppLink>
           </div>
 
           <TrustBoundaryDiagram />
@@ -311,13 +325,13 @@ export function HomePage({ theme, onToggleTheme }: HomePageProps) {
       </section>
 
       {/* Pipeline Specification Table */}
-      <section className="border-b border-forge-border px-4 py-14 sm:px-6">
-        <div className="mx-auto max-w-6xl">
+      <section className="border-b border-forge-border px-4 py-20 sm:px-6">
+        <div className="mx-auto max-w-7xl">
           <div className="max-w-2xl">
             <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-forge-accent">
               Execution Sequence
             </p>
-            <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight text-forge-ink">
+            <h2 className="type-h2 mt-2">
               From preview deployment URL to PR regression test in three stages
             </h2>
           </div>
@@ -374,16 +388,14 @@ export function HomePage({ theme, onToggleTheme }: HomePageProps) {
         </div>
       </section>
 
-      {/* Open Architectural Conversion Band (Zero enclosing card box) */}
-      <section className="px-4 py-16 sm:px-6">
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 border-t-2 border-forge-ink pt-10 sm:flex-row sm:items-end">
+      {/* Conversion Band */}
+      <section className="px-4 py-20 sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 border-t-2 border-forge-ink pt-10 sm:flex-row sm:items-end">
           <div>
             <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-forge-accent">
               Ready When You Push
             </p>
-            <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight text-forge-ink">
-              Launch your first replay-verified audit
-            </h2>
+            <h2 className="type-h2 mt-2">Launch your first replay-verified audit</h2>
             <p className="mt-1.5 max-w-xl text-sm text-forge-muted">
               Run interactive bug scenarios in the browser sandbox or inspect deployment and VPC
               runner pricing.
@@ -392,14 +404,14 @@ export function HomePage({ theme, onToggleTheme }: HomePageProps) {
           <div className="flex flex-wrap items-center gap-3">
             <AppLink
               to="/dashboard"
-              className="btn-press inline-flex h-11 items-center gap-2 rounded-[2px] bg-forge-accent px-6 text-sm font-semibold text-white hover:brightness-110"
+              className="btn-press inline-flex h-11 items-center gap-2 rounded-[3px] bg-forge-accent px-6 text-sm font-semibold text-white hover:brightness-110"
             >
               <span>Start Free Sandbox</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </AppLink>
             <AppLink
               to="/pricing"
-              className="btn-press inline-flex h-11 items-center rounded-[2px] border border-forge-border bg-transparent px-5 text-sm font-medium text-forge-ink hover:border-forge-accent hover:bg-forge-surface"
+              className="btn-press inline-flex h-11 items-center rounded-[3px] border border-forge-border bg-forge-surface px-5 text-sm font-medium text-forge-ink hover:border-forge-accent"
             >
               View Pricing
             </AppLink>

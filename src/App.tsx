@@ -4,12 +4,16 @@ import { AuthPage } from './pages/AuthPage';
 import { BillingPage } from './pages/BillingPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { DemoPage } from './pages/DemoPage';
+import { DocsPage } from './pages/DocsPage';
+import { Error500Page } from './pages/Error500Page';
 import { FeaturesPage } from './pages/FeaturesPage';
 import { HomePage } from './pages/HomePage';
 import { LegalPage } from './pages/LegalPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { OnboardingPage } from './pages/OnboardingPage';
+import { PlatformPage } from './pages/PlatformPage';
 import { PricingPage } from './pages/PricingPage';
+import { SecurityPage } from './pages/SecurityPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SharePage } from './pages/SharePage';
 import { extractShareTokenFromPath, navigate, useRouteLocation } from './router';
@@ -32,8 +36,24 @@ export default function App() {
     return <HomePage theme={theme} onToggleTheme={toggleTheme} />;
   }
 
+  if (pathname === '/platform') {
+    return <PlatformPage theme={theme} onToggleTheme={toggleTheme} />;
+  }
+
   if (pathname === '/features') {
     return <FeaturesPage theme={theme} onToggleTheme={toggleTheme} />;
+  }
+
+  if (pathname === '/docs') {
+    return <DocsPage theme={theme} onToggleTheme={toggleTheme} />;
+  }
+
+  if (pathname === '/security') {
+    return <SecurityPage theme={theme} onToggleTheme={toggleTheme} />;
+  }
+
+  if (pathname === '/500') {
+    return <Error500Page theme={theme} onToggleTheme={toggleTheme} />;
   }
 
   if (pathname === '/pricing') {

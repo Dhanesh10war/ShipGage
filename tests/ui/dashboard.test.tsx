@@ -568,7 +568,7 @@ describe('QAForge Public Marketing & Routing (Phase A)', () => {
 
     expect(screen.getByText(/Catch real staging bugs before merge/i)).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /Start Free/i }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('link', { name: /Book a Demo/i }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: /Demo/i }).length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole('tab', { name: /Unhandled Crash/i }));
     expect(screen.getByText(/Runtime Null \/ Undefined Dereference/i)).toBeInTheDocument();
@@ -583,7 +583,7 @@ describe('QAForge Public Marketing & Routing (Phase A)', () => {
     expect(screen.getByText('$199')).toBeInTheDocument();
 
     // Enterprise routes to /demo
-    const demoLinks = screen.getAllByRole('link', { name: /Book a Demo/i });
+    const demoLinks = screen.getAllByRole('link', { name: /Book a Demo|Demo/i });
     expect(demoLinks.some((a) => a.getAttribute('href') === '/demo')).toBe(true);
 
     // Click Start Free -> enters /dashboard workbench
@@ -592,18 +592,18 @@ describe('QAForge Public Marketing & Routing (Phase A)', () => {
     expect(screen.getByLabelText(/Target Staging URL/i)).toBeInTheDocument();
   });
 
-  it('renders Features (/features), Book a Demo (/demo) lead capture, and Legal (/terms, /privacy) pages', () => {
+  it('renders Platform (/platform), Book a Demo (/demo) lead capture, and Legal (/terms, /privacy) pages', () => {
     render(<App />);
 
-    // Features page
-    fireEvent.click(screen.getAllByRole('link', { name: /^Features$/i })[0]);
-    expect(window.location.pathname).toBe('/features');
+    // Platform page
+    fireEvent.click(screen.getAllByRole('link', { name: /^Platform$/i })[0]);
+    expect(window.location.pathname).toBe('/platform');
     expect(screen.getByText(/Deterministic 2\/2 Replay Verification Gate/i)).toBeInTheDocument();
-    expect(screen.getByText(/Root-Cause Forensics Record/i)).toBeInTheDocument();
+    expect(screen.getByText(/6 Runtime Defect Vectors/i)).toBeInTheDocument();
     expect(screen.getByText(/Self-Healing Playwright Specs/i)).toBeInTheDocument();
 
     // Demo page validation & submission
-    fireEvent.click(screen.getAllByRole('link', { name: /Book a Demo/i })[0]);
+    fireEvent.click(screen.getAllByRole('link', { name: /^Demo$/i })[0]);
     expect(window.location.pathname).toBe('/demo');
     fireEvent.click(screen.getByRole('button', { name: /Book Pilot Demo/i }));
     expect(screen.getByRole('alert')).toHaveTextContent(/Please enter your full name/i);
@@ -618,11 +618,11 @@ describe('QAForge Public Marketing & Routing (Phase A)', () => {
     expect(screen.getByText(/Demo Request Recorded for Maya Lin/i)).toBeInTheDocument();
 
     // Legal pages (/terms -> /privacy)
-    fireEvent.click(screen.getAllByRole('link', { name: /^Terms$/i })[0]);
+    fireEvent.click(screen.getAllByRole('link', { name: /Terms of Service/i })[0]);
     expect(window.location.pathname).toBe('/terms');
     expect(screen.getByText(/1\. Authorized Testing Scope/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getAllByRole('link', { name: /^Privacy$/i })[0]);
+    fireEvent.click(screen.getAllByRole('link', { name: /Privacy & Data Retention/i })[0]);
     expect(window.location.pathname).toBe('/privacy');
     expect(screen.getByText(/2\. Where Data Is Stored & Subprocessors/i)).toBeInTheDocument();
   });
