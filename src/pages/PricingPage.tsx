@@ -178,7 +178,7 @@ export function PricingPage({ theme, onToggleTheme }: PricingPageProps) {
                     </div>
                     <AppLink
                       to="/dashboard"
-                      className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[2px] border border-forge-border bg-transparent px-3.5 text-xs font-medium text-forge-ink hover:border-forge-accent hover:bg-forge-surface"
+                      className="btn-press inline-flex h-9 items-center gap-1.5 rounded-none border border-forge-border bg-transparent px-3.5 text-xs font-medium text-forge-ink hover:border-forge-accent hover:bg-forge-surface"
                     >
                       <span>Start Free</span>
                       <ArrowRight className="h-3.5 w-3.5" />
@@ -210,7 +210,7 @@ export function PricingPage({ theme, onToggleTheme }: PricingPageProps) {
                     </div>
                     <AppLink
                       to={stripeEnabled ? '/settings/billing' : '/demo'}
-                      className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[2px] bg-forge-accent px-4 text-xs font-semibold text-white hover:brightness-110"
+                      className="btn-press inline-flex h-9 items-center gap-1.5 rounded-none bg-forge-accent px-4 text-xs font-semibold text-white hover:brightness-110"
                     >
                       <span>{stripeEnabled ? 'Upgrade' : 'Request Access'}</span>
                       <ArrowRight className="h-3.5 w-3.5" />
@@ -262,7 +262,7 @@ export function PricingPage({ theme, onToggleTheme }: PricingPageProps) {
                 </div>
                 <AppLink
                   to="/demo"
-                  className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[2px] border border-forge-border bg-transparent px-4 text-xs font-semibold text-forge-ink hover:border-forge-accent hover:bg-forge-surface"
+                  className="btn-press inline-flex h-9 items-center gap-1.5 rounded-none border border-forge-border bg-transparent px-4 text-xs font-semibold text-forge-ink hover:border-forge-accent hover:bg-forge-surface"
                 >
                   <span>Book a Demo</span>
                   <ArrowRight className="h-3.5 w-3.5" />

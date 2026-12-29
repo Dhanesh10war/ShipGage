@@ -47,7 +47,7 @@ function MetricDefinitionTip({ label, definition }: { label: string; definition:
       {open && (
         <div
           role="tooltip"
-          className="absolute right-0 top-6 z-20 w-64 rounded-[4px] border border-forge-border bg-forge-surface p-2.5 text-[11px] font-normal leading-relaxed text-forge-ink"
+          className="absolute right-0 top-6 z-20 w-64 rounded-none border border-forge-border bg-forge-surface p-2.5 text-[11px] font-normal leading-relaxed text-forge-ink"
         >
           {definition}
         </div>
@@ -132,7 +132,7 @@ export function QualityAnalyticsPanel({
               type="button"
               onClick={() => setWindowDays(w)}
               aria-pressed={windowDays === w}
-              className={`tabular-metrics btn-press h-8 rounded-[4px] border px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-accent ${
+              className={`tabular-metrics btn-press h-8 rounded-none border px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-accent ${
                 windowDays === w
                   ? 'border-forge-accent bg-forge-accent/15 text-forge-ink'
                   : 'border-forge-border bg-forge-bg text-forge-muted hover:text-forge-ink'
@@ -157,7 +157,7 @@ export function QualityAnalyticsPanel({
       {!effectiveLoading && effectiveError && (
         <div
           role="alert"
-          className="rounded-[4px] border border-rose-700/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-800 dark:text-rose-200"
+          className="rounded-none border border-rose-700/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-800 dark:text-rose-200"
         >
           {effectiveError}
         </div>
@@ -194,7 +194,7 @@ export function QualityAnalyticsPanel({
                   </p>
                 </div>
               ) : (
-                <p className="tabular-metrics rounded-[3px] border border-dashed border-forge-border bg-forge-bg px-3 py-2 text-xs text-forge-muted">
+                <p className="tabular-metrics rounded-none border border-dashed border-forge-border bg-forge-bg px-3 py-2 text-xs text-forge-muted">
                   Not enough data yet (n = {activeSummary.escapeRate.sampleSize} of{' '}
                   {activeSummary.escapeRate.minRequired} signatures)
                 </p>
@@ -219,7 +219,7 @@ export function QualityAnalyticsPanel({
                   </p>
                 </div>
               ) : (
-                <p className="tabular-metrics rounded-[3px] border border-dashed border-forge-border bg-forge-bg px-3 py-2 text-xs text-forge-muted">
+                <p className="tabular-metrics rounded-none border border-dashed border-forge-border bg-forge-bg px-3 py-2 text-xs text-forge-muted">
                   Not enough data yet (n = {activeSummary.mttr.sampleSize} of{' '}
                   {activeSummary.mttr.minRequired} resolved)
                 </p>
@@ -285,7 +285,7 @@ export function QualityAnalyticsPanel({
                 />
               </div>
               {activeSummary.endpointLatencies.length === 0 ? (
-                <div className="rounded-[4px] border border-dashed border-forge-border px-3 py-4 text-center text-xs text-forge-muted">
+                <div className="rounded-none border border-dashed border-forge-border px-3 py-4 text-center text-xs text-forge-muted">
                   No persisted HTTP latency histograms in this window.
                 </div>
               ) : (

@@ -124,13 +124,13 @@ export function SecurityPage({ theme, onToggleTheme }: SecurityPageProps) {
           <div className="flex flex-wrap gap-3">
             <AppLink
               to="/settings"
-              className="btn-press inline-flex h-10 items-center rounded-[3px] border border-forge-border bg-forge-surface px-4 text-xs font-medium text-forge-ink hover:border-forge-accent sm:text-sm"
+              className="btn-press inline-flex h-10 items-center rounded-none border border-forge-border bg-forge-surface px-4 text-xs font-medium text-forge-ink hover:border-forge-accent sm:text-sm"
             >
               Self-Serve Data Deletion
             </AppLink>
             <AppLink
               to="/demo"
-              className="btn-press inline-flex h-10 items-center gap-1.5 rounded-[3px] bg-forge-accent px-5 text-xs font-semibold text-white hover:brightness-110 sm:text-sm"
+              className="btn-press inline-flex h-10 items-center gap-1.5 rounded-none bg-forge-accent px-5 text-xs font-semibold text-white hover:brightness-110 sm:text-sm"
             >
               <span>Schedule Security Review</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

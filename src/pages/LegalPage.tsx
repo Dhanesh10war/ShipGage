@@ -41,7 +41,7 @@ export function LegalPage({ topic, theme, onToggleTheme }: LegalPageProps) {
         <div className="mx-auto max-w-3xl">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-forge-border pb-6">
             <div>
-              <div className="inline-flex items-center gap-1.5 rounded-[3px] border border-forge-border bg-forge-surface px-2.5 py-0.5 font-mono text-[11px] font-medium text-forge-muted">
+              <div className="inline-flex items-center gap-1.5 rounded-none border border-forge-border bg-forge-surface px-2.5 py-0.5 font-mono text-[11px] font-medium text-forge-muted">
                 {topic === 'privacy' ? (
                   <Lock className="h-3 w-3 text-forge-accent" aria-hidden="true" />
                 ) : topic === 'cookies' ? (
@@ -67,7 +67,7 @@ export function LegalPage({ topic, theme, onToggleTheme }: LegalPageProps) {
                   key={item.id}
                   to={item.to}
                   aria-current={topic === item.id ? 'page' : undefined}
-                  className={`rounded-[3px] border px-3 py-1.5 font-medium ${
+                  className={`rounded-none border px-3 py-1.5 font-medium ${
                     topic === item.id
                       ? 'border-forge-accent bg-forge-accent/10 text-forge-ink'
                       : 'border-forge-border bg-forge-surface text-forge-muted hover:text-forge-ink'
@@ -79,7 +79,7 @@ export function LegalPage({ topic, theme, onToggleTheme }: LegalPageProps) {
             </nav>
           </div>
 
-          <div className="mt-6 rounded-[4px] border border-forge-border bg-forge-surface p-4 text-xs text-forge-muted">
+          <div className="mt-6 rounded-none border border-forge-border bg-forge-surface p-4 text-xs text-forge-muted">
             <p className="font-semibold text-forge-ink">
               Service Operator &amp; Legal Contact ({BRAND.name})
             </p>
@@ -362,7 +362,7 @@ export function LegalPage({ topic, theme, onToggleTheme }: LegalPageProps) {
           <div className="mt-10 border-t border-forge-border pt-6">
             <AppLink
               to="/dashboard"
-              className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[4px] bg-forge-accent px-4 text-xs font-semibold text-white hover:brightness-110"
+              className="btn-press inline-flex h-9 items-center gap-1.5 rounded-none bg-forge-accent px-4 text-xs font-semibold text-white hover:brightness-110"
             >
               <span>Open Verification Workbench</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

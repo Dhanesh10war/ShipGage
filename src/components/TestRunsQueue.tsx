@@ -95,7 +95,7 @@ export function TestRunsQueue({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-forge-border px-4 py-3 sm:px-5">
         <div className="flex flex-wrap items-center gap-2.5">
           <h2 className="text-sm font-semibold text-forge-ink">Test Runs Overview</h2>
-          <span className="tabular-metrics rounded-[3px] border border-forge-border bg-forge-bg px-2 py-0.5 font-mono text-[10px] text-forge-muted">
+          <span className="tabular-metrics rounded-none border border-forge-border bg-forge-bg px-2 py-0.5 font-mono text-[10px] text-forge-muted">
             {filteredRuns.length}/{runs.length}
           </span>
         </div>
@@ -109,21 +109,21 @@ export function TestRunsQueue({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter runs or URL..."
               aria-label="Filter test runs"
-              className="h-8 w-44 rounded-[4px] border border-forge-border bg-forge-bg pl-8 pr-2.5 text-xs text-forge-ink placeholder:text-forge-muted outline-none transition-colors focus:border-forge-accent sm:w-52"
+              className="h-8 w-44 rounded-none border border-forge-border bg-forge-bg pl-8 pr-2.5 text-xs text-forge-ink placeholder:text-forge-muted outline-none transition-colors focus:border-forge-accent sm:w-52"
             />
           </div>
 
           <div
             role="group"
             aria-label="Filter runs by status"
-            className="flex rounded-[4px] border border-forge-border bg-forge-bg p-0.5 text-xs"
+            className="flex flex-wrap rounded-none border border-forge-border bg-forge-bg p-0.5 text-xs"
           >
             {(['ALL', 'PASSED', 'FAILED', 'COVERAGE_INCOMPLETE', 'RUNNING'] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
                 onClick={() => setStatusFilter(tab)}
-                className={`btn-press rounded-[3px] px-2.5 py-1 text-[11px] font-medium ${
+                className={`btn-press inline-flex h-8 items-center rounded-none px-2.5 text-[11px] font-medium ${
                   statusFilter === tab
                     ? 'bg-forge-accent text-white'
                     : 'text-forge-muted hover:text-forge-ink'
@@ -189,7 +189,7 @@ export function TestRunsQueue({
                     type="button"
                     aria-label={`Remove run ${run.id}`}
                     onClick={() => onDeleteRun(run.id)}
-                    className="btn-press rounded-[3px] p-1.5 text-forge-muted hover:bg-rose-500/10 hover:text-rose-500"
+                    className="btn-press rounded-none p-1.5 text-forge-muted hover:bg-rose-500/10 hover:text-rose-500"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -283,7 +283,7 @@ export function TestRunsQueue({
                       {(run.durationMs / 1000).toFixed(2)}s
                     </td>
                     <td className="px-4 py-2.5">
-                      <span className="rounded-[3px] border border-forge-border bg-forge-bg px-2 py-0.5 font-mono text-[10px] text-forge-muted">
+                      <span className="rounded-none border border-forge-border bg-forge-bg px-2 py-0.5 font-mono text-[10px] text-forge-muted">
                         {run.triggerType}
                       </span>
                     </td>
@@ -298,7 +298,7 @@ export function TestRunsQueue({
                               e.stopPropagation();
                               onDeleteRun(run.id);
                             }}
-                            className="btn-press rounded-[3px] p-1.5 text-forge-muted hover:bg-rose-500/10 hover:text-rose-500"
+                            className="btn-press rounded-none p-1.5 text-forge-muted hover:bg-rose-500/10 hover:text-rose-500"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>

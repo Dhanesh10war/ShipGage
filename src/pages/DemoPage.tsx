@@ -165,7 +165,7 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
                   <div className="flex flex-wrap gap-3 pt-2">
                     <AppLink
                       to="/dashboard"
-                      className="btn-press inline-flex h-9 items-center gap-2 rounded-[4px] bg-forge-accent px-4 text-xs font-semibold text-white hover:brightness-110"
+                      className="btn-press inline-flex h-9 items-center gap-2 rounded-none bg-forge-accent px-4 text-xs font-semibold text-white hover:brightness-110"
                     >
                       <span>Launch Live Workbench</span>
                       <ArrowRight className="h-3.5 w-3.5" />
@@ -173,14 +173,14 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
                     <button
                       type="button"
                       onClick={() => setSubmitted(null)}
-                      className="btn-press h-9 rounded-[4px] border border-forge-border px-4 text-xs font-medium text-forge-ink hover:border-forge-accent"
+                      className="btn-press h-9 rounded-none border border-forge-border px-4 text-xs font-medium text-forge-ink hover:border-forge-accent"
                     >
                       Submit Another Request
                     </button>
                     {waitlistMailUrl.startsWith('mailto:') && (
                       <a
                         href={waitlistMailUrl}
-                        className="btn-press inline-flex h-9 items-center rounded-[4px] border border-forge-border px-4 text-xs font-medium text-forge-ink hover:border-forge-accent"
+                        className="btn-press inline-flex h-9 items-center rounded-none border border-forge-border px-4 text-xs font-medium text-forge-ink hover:border-forge-accent"
                       >
                         Send via Email App
                       </a>
@@ -195,7 +195,7 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
                         }
                         setSubmitted(null);
                       }}
-                      className="btn-press h-9 rounded-[4px] border border-forge-border px-4 text-xs font-medium text-rose-700 hover:border-rose-500 dark:text-rose-300"
+                      className="btn-press h-9 rounded-none border border-forge-border px-4 text-xs font-medium text-rose-700 hover:border-rose-500 dark:text-rose-300"
                     >
                       Delete Saved Inquiry
                     </button>
@@ -228,7 +228,7 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
                   {error && (
                     <div
                       role="alert"
-                      className="rounded-[4px] border border-rose-700/40 bg-rose-500/10 px-3 py-2 text-rose-800 dark:text-rose-200"
+                      className="rounded-none border border-rose-700/40 bg-rose-500/10 px-3 py-2 text-rose-800 dark:text-rose-200"
                     >
                       {error}
                     </div>
@@ -248,7 +248,7 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         placeholder="Engineering Lead"
-                        className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
+                        className="h-9 w-full rounded-none border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
                       />
                     </div>
                     <div>
@@ -264,7 +264,7 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
                         value={workEmail}
                         onChange={(e) => setWorkEmail(e.target.value)}
                         placeholder="ops@yourcompany.com"
-                        className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
+                        className="h-9 w-full rounded-none border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
                       />
                     </div>
                   </div>
@@ -281,7 +281,7 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
                         id="demo-company-size"
                         value={companySize}
                         onChange={(e) => setCompanySize(e.target.value)}
-                        className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
+                        className="h-9 w-full rounded-none border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
                       >
                         <option value="1-10 engineers">1-10 engineers</option>
                         <option value="11-50 engineers">11-50 engineers</option>
@@ -300,7 +300,7 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
                         id="demo-use-case"
                         value={primaryUseCase}
                         onChange={(e) => setPrimaryUseCase(e.target.value)}
-                        className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
+                        className="h-9 w-full rounded-none border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
                       >
                         <option value="PR Merge Gate & Playwright Export">
                           PR Merge Gate &amp; Playwright Export
@@ -331,7 +331,7 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
                       value={stagingUrl}
                       onChange={(e) => setStagingUrl(e.target.value)}
                       placeholder="https://staging.yourapp.com"
-                      className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 font-mono text-forge-ink outline-none focus:border-forge-accent"
+                      className="h-9 w-full rounded-none border border-forge-border bg-forge-bg px-3 font-mono text-forge-ink outline-none focus:border-forge-accent"
                     />
                   </div>
 
@@ -348,7 +348,7 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
                           type="button"
                           aria-pressed={preferredSlot === slot}
                           onClick={() => setPreferredSlot(slot)}
-                          className={`btn-press rounded-[3px] border px-2.5 py-2 text-left text-[11px] font-medium ${
+                          className={`btn-press rounded-none border px-2.5 py-2 text-left text-[11px] font-medium ${
                             preferredSlot === slot
                               ? 'border-forge-accent bg-forge-accent/10 text-forge-ink'
                               : 'border-forge-border bg-forge-surface text-forge-muted hover:text-forge-ink'
@@ -369,7 +369,7 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
                       type="checkbox"
                       checked={consentAccepted}
                       onChange={(e) => setConsentAccepted(e.target.checked)}
-                      className="mt-0.5 rounded-[2px] border border-forge-border accent-forge-accent"
+                      className="mt-0.5 rounded-none border border-forge-border accent-forge-accent"
                     />
                     <span>
                       I agree to {BRAND.name} storing this pilot inquiry locally in my browser (no
@@ -387,7 +387,7 @@ export function DemoPage({ theme, onToggleTheme }: DemoPageProps) {
 
                   <button
                     type="submit"
-                    className="btn-press inline-flex h-10 w-full items-center justify-center gap-2 rounded-[4px] bg-forge-accent px-5 text-xs font-semibold text-white hover:brightness-110"
+                    className="btn-press inline-flex h-10 w-full items-center justify-center gap-2 rounded-none bg-forge-accent px-5 text-xs font-semibold text-white hover:brightness-110"
                   >
                     <span>Book Pilot Demo</span>
                     <ArrowRight className="h-3.5 w-3.5" />

@@ -37,7 +37,7 @@ export function AppShell({ currentPath, runsCount, monthlyLimit = 150, children 
     <div className="flex min-h-screen bg-forge-bg text-forge-ink">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-[4px] focus:bg-forge-accent focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-none focus:bg-forge-accent focus:px-3 focus:py-2 focus:font-mono focus:text-[11px] focus:font-light focus:uppercase focus:tracking-[0.1em] focus:text-white"
       >
         Skip to main content
       </a>
@@ -59,7 +59,7 @@ export function AppShell({ currentPath, runsCount, monthlyLimit = 150, children 
               type="button"
               onClick={() => setCollapsed((v) => !v)}
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="btn-press inline-flex h-8 w-8 items-center justify-center rounded-[3px] text-forge-muted hover:bg-forge-elevated hover:text-forge-ink"
+              className="btn-press inline-flex h-8 w-8 items-center justify-center rounded-none text-forge-muted hover:bg-forge-elevated hover:text-forge-ink"
             >
               {collapsed ? (
                 <PanelLeftOpen className="h-4 w-4" />
@@ -78,7 +78,7 @@ export function AppShell({ currentPath, runsCount, monthlyLimit = 150, children 
                   key={item.to}
                   to={item.to}
                   title={collapsed ? item.label : undefined}
-                  className={`btn-press flex items-center gap-2.5 rounded-[4px] px-2.5 py-2 text-xs font-medium ${
+                  className={`btn-press flex items-center gap-2.5 rounded-none px-2.5 py-2 text-xs font-medium ${
                     active
                       ? 'bg-forge-accent/10 text-forge-ink'
                       : 'text-forge-muted hover:bg-forge-elevated hover:text-forge-ink'
@@ -104,7 +104,7 @@ export function AppShell({ currentPath, runsCount, monthlyLimit = 150, children 
                   {usedRuns}/{monthlyLimit}
                 </span>
               </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-[2px] bg-forge-border">
+              <div className="h-1.5 w-full overflow-hidden rounded-none bg-forge-border">
                 <div className="h-full bg-forge-accent" style={{ width: `${pct}%` }} />
               </div>
               <AppLink
@@ -119,11 +119,11 @@ export function AppShell({ currentPath, runsCount, monthlyLimit = 150, children 
         )}
       </aside>
 
-      {/* Main Content Area + Compact Mobile App Switcher */}
+      {/* Main Content Area + Wrapped Mobile App Switcher */}
       <div className="flex min-w-0 flex-1 flex-col">
         <nav
           aria-label="Mobile workspace links"
-          className="flex items-center gap-4 overflow-x-auto border-b border-forge-border bg-forge-surface px-4 text-xs lg:hidden"
+          className="flex flex-wrap items-center gap-x-4 gap-y-0.5 border-b border-forge-border bg-forge-surface px-4 text-xs lg:hidden"
         >
           {APP_NAV_ITEMS.map((item) => {
             const active = currentPath === item.to;

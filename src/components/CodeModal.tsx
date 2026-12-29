@@ -215,7 +215,7 @@ export function CodeModal({
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-xs text-forge-muted">{script.scriptTitle}</p>
                 {(script.healedToLocator || defect?.healedToLocator) && (
-                  <span className="inline-flex items-center gap-1 rounded-[3px] border border-amber-700/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
+                  <span className="inline-flex items-center gap-1 rounded-none border border-amber-700/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
                     <Wrench className="h-3 w-3" />
                     Selector Healed
                   </span>
@@ -228,7 +228,7 @@ export function CodeModal({
             <button
               type="button"
               onClick={() => setIsEditing((v) => !v)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-forge-border bg-forge-elevated px-2.5 text-xs font-medium text-forge-ink transition hover:border-forge-accent"
+              className="inline-flex h-8 items-center gap-1.5 rounded-none border border-forge-border bg-forge-elevated px-2.5 text-xs font-medium text-forge-ink transition hover:border-forge-accent"
             >
               {isEditing ? <Eye className="h-3.5 w-3.5" /> : <Edit3 className="h-3.5 w-3.5" />}
               <span>{isEditing ? 'Preview' : 'Edit Script'}</span>
@@ -238,7 +238,7 @@ export function CodeModal({
               <button
                 type="button"
                 onClick={() => setShowControls((v) => !v)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-forge-border bg-forge-elevated px-2.5 text-xs font-medium text-forge-ink transition hover:border-forge-accent"
+                className="inline-flex h-8 items-center gap-1.5 rounded-none border border-forge-border bg-forge-elevated px-2.5 text-xs font-medium text-forge-ink transition hover:border-forge-accent"
               >
                 <Sliders className="h-3.5 w-3.5" />
                 <span>Controls</span>
@@ -249,7 +249,7 @@ export function CodeModal({
               <button
                 type="button"
                 onClick={handleUndo}
-                className="inline-flex h-8 items-center gap-1 rounded-[4px] border border-forge-border bg-forge-elevated px-2.5 text-xs font-medium text-forge-ink transition hover:border-forge-accent"
+                className="inline-flex h-8 items-center gap-1 rounded-none border border-forge-border bg-forge-elevated px-2.5 text-xs font-medium text-forge-ink transition hover:border-forge-accent"
               >
                 <Undo2 className="h-3.5 w-3.5" />
                 <span>Undo</span>
@@ -261,7 +261,7 @@ export function CodeModal({
                 type="button"
                 onClick={handleVerifyLive}
                 disabled={verifying}
-                className="inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-emerald-700/40 bg-emerald-500/15 px-2.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-500/25 disabled:opacity-50 dark:text-emerald-300"
+                className="inline-flex h-8 items-center gap-1.5 rounded-none border border-emerald-700/40 bg-emerald-500/15 px-2.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-500/25 disabled:opacity-50 dark:text-emerald-300"
               >
                 <Play className="h-3 w-3 fill-current" />
                 <span>{verifying ? 'Verifying...' : 'Verify Live'}</span>
@@ -271,7 +271,7 @@ export function CodeModal({
             <button
               type="button"
               onClick={handleCopy}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-forge-border bg-forge-elevated px-2.5 text-xs font-medium text-forge-ink transition hover:border-forge-accent"
+              className="inline-flex h-8 items-center gap-1.5 rounded-none border border-forge-border bg-forge-elevated px-2.5 text-xs font-medium text-forge-ink transition hover:border-forge-accent"
             >
               {copied ? (
                 <Check className="h-3.5 w-3.5 text-emerald-500" />
@@ -284,7 +284,7 @@ export function CodeModal({
             <button
               type="button"
               onClick={handleDownload}
-              className="btn-press inline-flex h-8 items-center gap-1.5 rounded-[4px] bg-forge-accent px-3 text-xs font-semibold text-white hover:brightness-110"
+              className="btn-press inline-flex h-8 items-center gap-1.5 rounded-none bg-forge-accent px-3 text-xs font-semibold text-white hover:brightness-110"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Download .spec.ts</span>
@@ -294,7 +294,7 @@ export function CodeModal({
               type="button"
               onClick={onClose}
               aria-label="Close code modal"
-              className="rounded-[3px] p-1.5 text-forge-muted transition hover:bg-forge-elevated hover:text-forge-ink"
+              className="rounded-none p-1.5 text-forge-muted transition hover:bg-forge-elevated hover:text-forge-ink"
             >
               <X className="h-4 w-4" />
             </button>

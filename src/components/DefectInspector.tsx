@@ -201,7 +201,7 @@ export function DefectInspector({
                   triggerFileDownload(`${run.id}-junit.xml`, xml, 'application/xml');
                   onNotify?.('Exported JUnit XML', `${run.id}-junit.xml`);
                 }}
-                className="btn-press inline-flex h-7 items-center gap-1 rounded-[3px] border border-forge-border bg-forge-elevated px-2 text-[11px] font-medium text-forge-ink hover:border-forge-accent"
+                className="btn-press inline-flex h-7 items-center gap-1 rounded-none border border-forge-border bg-forge-elevated px-2 text-[11px] font-medium text-forge-ink hover:border-forge-accent"
               >
                 <Download className="h-3 w-3" />
                 <span>JUnit XML</span>
@@ -213,7 +213,7 @@ export function DefectInspector({
                   triggerFileDownload(`${run.id}-report.json`, json, 'application/json');
                   onNotify?.('Exported Run JSON', `${run.id}-report.json`);
                 }}
-                className="btn-press inline-flex h-7 items-center gap-1 rounded-[3px] border border-forge-border bg-forge-elevated px-2 text-[11px] font-medium text-forge-ink hover:border-forge-accent"
+                className="btn-press inline-flex h-7 items-center gap-1 rounded-none border border-forge-border bg-forge-elevated px-2 text-[11px] font-medium text-forge-ink hover:border-forge-accent"
               >
                 <FileJson className="h-3 w-3" />
                 <span>Run JSON</span>
@@ -225,7 +225,7 @@ export function DefectInspector({
             <div
               role="group"
               aria-label="Filter findings by verification"
-              className="flex rounded-[3px] border border-forge-border bg-forge-bg p-0.5 text-[11px]"
+              className="flex rounded-none border border-forge-border bg-forge-bg p-0.5 text-[11px]"
             >
               {(['ALL', 'VERIFIED', 'FLAKY'] as const).map((mode) => (
                 <button
@@ -236,7 +236,7 @@ export function DefectInspector({
                     setSelectedDefectIdx(0);
                     setStepCursor(null);
                   }}
-                  className={`btn-press rounded-[2px] px-2 py-0.5 capitalize ${
+                  className={`btn-press rounded-none px-2 py-0.5 capitalize ${
                     defectFilter === mode
                       ? 'bg-forge-accent text-white'
                       : 'text-forge-muted hover:text-forge-ink'
@@ -264,7 +264,7 @@ export function DefectInspector({
                       setStepCursor(null);
                       setIsPlaying(false);
                     }}
-                    className={`btn-press inline-flex items-center gap-1.5 rounded-[4px] border px-2.5 py-1 text-xs font-medium ${
+                    className={`btn-press inline-flex items-center gap-1.5 rounded-none border px-2.5 py-1 text-xs font-medium ${
                       isSelected
                         ? 'border-forge-accent bg-forge-accent/10 text-forge-ink'
                         : 'border-forge-border bg-forge-bg text-forge-muted hover:text-forge-ink'
@@ -302,7 +302,7 @@ export function DefectInspector({
             return (
               <div
                 key={phase.id}
-                className={`flex items-center gap-2 rounded-[4px] border px-2.5 py-1.5 text-[11px] font-medium ${
+                className={`flex items-center gap-2 rounded-none border px-2.5 py-1.5 text-[11px] font-medium ${
                   current
                     ? 'border-sky-700/45 bg-sky-500/10 text-sky-800 dark:text-sky-300'
                     : done

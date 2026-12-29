@@ -137,7 +137,7 @@ describe('QAForge Verification Bench UI (Phases 3 & 4)', () => {
   it('starts honestly with zero fake history and guides first-run users in OnboardingHero', () => {
     render(<App />);
 
-    expect(screen.getByText('ShipGage')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'ShipGage' })).toBeInTheDocument();
     expect(screen.getByText('Open Verified Blockers')).toBeInTheDocument();
     expect(screen.getByText('Flakes Quarantined')).toBeInTheDocument();
     expect(screen.getByText('Executed Audits')).toBeInTheDocument();

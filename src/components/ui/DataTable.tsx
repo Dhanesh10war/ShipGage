@@ -90,7 +90,7 @@ export function DataTable<T>({
               onChange={(e) => setQuery(e.target.value)}
               placeholder={filterPlaceholder}
               aria-label={filterPlaceholder}
-              className="h-8 w-full max-w-xs rounded-[3px] border border-forge-border bg-forge-bg px-2.5 text-xs text-forge-ink placeholder:text-forge-muted outline-none focus:border-forge-accent"
+              className="h-8 w-full max-w-xs rounded-none border border-forge-border bg-forge-bg px-2.5 text-xs text-forge-ink placeholder:text-forge-muted outline-none focus:border-forge-accent"
             />
           )}
         </div>

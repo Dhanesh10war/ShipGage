@@ -517,7 +517,7 @@ export function MissionControlPreview() {
                         );
                       }
                     }}
-                    className={`-mb-px shrink-0 whitespace-nowrap border-b-2 pb-2 text-[11px] font-medium transition-colors ${
+                    className={`-mb-px inline-flex h-8 shrink-0 items-center whitespace-nowrap border-b-2 text-[11px] font-medium transition-colors ${
                       inspectTab === t.id
                         ? 'border-forge-accent text-forge-ink'
                         : 'border-transparent text-forge-muted hover:text-forge-ink'
@@ -618,7 +618,7 @@ export function MissionControlPreview() {
             <button
               type="button"
               onClick={() => navigate(`/dashboard?scenario=${scenario.id}`)}
-              className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[3px] bg-forge-accent px-3.5 text-xs font-semibold text-white hover:brightness-110"
+              className="btn-press inline-flex h-9 items-center gap-1.5 rounded-none bg-forge-accent px-3.5 text-xs font-semibold text-white hover:brightness-110"
             >
               <Play className="h-3 w-3 fill-current" aria-hidden="true" />
               <span>Run in Workbench</span>

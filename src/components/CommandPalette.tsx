@@ -106,7 +106,7 @@ export function CommandPalette({ isOpen, theme, actions, onClose }: CommandPalet
                         onClose();
                         item.onSelect();
                       }}
-                      className={`flex w-full items-center justify-between rounded-[3px] px-3 py-2 text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-accent ${
+                      className={`flex w-full items-center justify-between rounded-none px-3 py-2 text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-accent ${
                         isActive ? 'bg-forge-elevated text-forge-ink' : 'hover:bg-forge-elevated/70'
                       }`}
                     >

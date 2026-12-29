@@ -979,7 +979,7 @@ export function DashboardPage({ theme: propTheme, onToggleTheme }: DashboardPage
           {selectedProject?.storageStateLocked && (
             <form
               onSubmit={handleUnlockVault}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-amber-700/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-900 dark:text-amber-200"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-none border border-amber-700/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-900 dark:text-amber-200"
             >
               <div className="flex items-center gap-2">
                 <Lock className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
@@ -995,11 +995,11 @@ export function DashboardPage({ theme: propTheme, onToggleTheme }: DashboardPage
                   onChange={(e) => setVaultUnlockInput(e.target.value)}
                   placeholder="Vault passphrase..."
                   aria-label="Dashboard vault passphrase"
-                  className="h-8 rounded-[4px] border border-forge-border bg-forge-bg px-3 text-xs text-forge-ink outline-none focus:border-forge-accent"
+                  className="h-8 rounded-none border border-forge-border bg-forge-bg px-3 text-xs text-forge-ink outline-none focus:border-forge-accent"
                 />
                 <button
                   type="submit"
-                  className="inline-flex h-8 items-center gap-1.5 rounded-[4px] bg-amber-500 px-3 font-semibold text-slate-950 transition hover:bg-amber-400"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-none bg-amber-500 px-3 font-semibold text-slate-950 transition hover:bg-amber-400"
                 >
                   <Unlock className="h-3.5 w-3.5" />
                   <span>Unlock Vault</span>
@@ -1011,7 +1011,7 @@ export function DashboardPage({ theme: propTheme, onToggleTheme }: DashboardPage
           {auditError && (
             <div
               role="alert"
-              className="rounded-[4px] border border-rose-700/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-800 dark:text-rose-200"
+              className="rounded-none border border-rose-700/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-800 dark:text-rose-200"
             >
               <strong>Audit Execution Notice:</strong> {auditError}
             </div>
@@ -1022,6 +1022,7 @@ export function DashboardPage({ theme: propTheme, onToggleTheme }: DashboardPage
             hasRuns={runs.length > 0}
             playwrightBridgeAvailable={playwrightBridgeAvailable}
             remoteWorkerConfigured={Boolean(effectiveRemoteWorkerUrl)}
+            workerHealth={activeWorkerHealth}
             isRunning={runningCount > 0}
             onRunUrlAudit={handleRunUrlAudit}
             onRunScenarioProject={handleRunScenarioProject}
@@ -1039,7 +1040,7 @@ export function DashboardPage({ theme: propTheme, onToggleTheme }: DashboardPage
                 role="tab"
                 aria-selected={dashboardTab === 'runs'}
                 onClick={() => setDashboardTab('runs')}
-                className={`btn-press h-8 rounded-[4px] px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-accent ${
+                className={`btn-press h-8 rounded-none px-3 font-mono text-[11px] font-light uppercase tracking-[0.08em] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-accent ${
                   dashboardTab === 'runs'
                     ? 'bg-forge-accent text-white'
                     : 'border border-forge-border bg-forge-surface text-forge-muted hover:text-forge-ink'
@@ -1052,7 +1053,7 @@ export function DashboardPage({ theme: propTheme, onToggleTheme }: DashboardPage
                 role="tab"
                 aria-selected={dashboardTab === 'quality'}
                 onClick={() => setDashboardTab('quality')}
-                className={`btn-press h-8 rounded-[4px] px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-accent ${
+                className={`btn-press h-8 rounded-none px-3 font-mono text-[11px] font-light uppercase tracking-[0.08em] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-accent ${
                   dashboardTab === 'quality'
                     ? 'bg-forge-accent text-white'
                     : 'border border-forge-border bg-forge-surface text-forge-muted hover:text-forge-ink'

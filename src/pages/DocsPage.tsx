@@ -144,7 +144,7 @@ export function DocsPage({ theme, onToggleTheme }: DocsPageProps) {
           <button
             type="button"
             onClick={triggerPalette}
-            className="btn-press inline-flex h-9 items-center gap-2 rounded-[3px] border border-forge-border bg-forge-bg px-3 font-mono text-xs text-forge-muted hover:border-forge-accent hover:text-forge-ink"
+            className="btn-press inline-flex h-9 items-center gap-2 rounded-none border border-forge-border bg-forge-bg px-3 font-mono text-xs text-forge-muted hover:border-forge-accent hover:text-forge-ink"
           >
             <Command className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Search commands &amp; routes (Cmd+K)</span>
@@ -372,7 +372,7 @@ export function DocsPage({ theme, onToggleTheme }: DocsPageProps) {
               </p>
               <AppLink
                 to="/dashboard"
-                className="btn-press mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-[3px] bg-forge-accent px-3 text-xs font-semibold text-white hover:brightness-110"
+                className="btn-press mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-none bg-forge-accent px-3 text-xs font-semibold text-white hover:brightness-110"
               >
                 <span>Open Workbench</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

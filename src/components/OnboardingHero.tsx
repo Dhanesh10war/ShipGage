@@ -8,6 +8,7 @@ interface OnboardingHeroProps {
   hasRuns: boolean;
   playwrightBridgeAvailable: boolean;
   remoteWorkerConfigured: boolean;
+  workerHealth?: { status: 'online' | 'offline' | 'checking'; latencyMs?: number };
   isRunning: boolean;
   onRunUrlAudit: (url: string) => void;
   onRunScenarioProject: (projectId: string) => void;
@@ -42,6 +43,7 @@ export function OnboardingHero({
   hasRuns,
   playwrightBridgeAvailable,
   remoteWorkerConfigured,
+  workerHealth,
   isRunning,
   onRunUrlAudit,
   onRunScenarioProject,
@@ -49,7 +51,8 @@ export function OnboardingHero({
 }: OnboardingHeroProps) {
   const [urlInput, setUrlInput] = useState('');
   const [urlError, setUrlError] = useState<string | null>(null);
-  const canAuditExternal = playwrightBridgeAvailable || remoteWorkerConfigured;
+  const workerReachable = remoteWorkerConfigured && workerHealth?.status !== 'offline';
+  const canAuditExternal = playwrightBridgeAvailable || workerReachable;
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -87,13 +90,13 @@ export function OnboardingHero({
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
                 placeholder="https://staging.yourapp.com"
-                className="h-9 w-full rounded-[2px] border border-forge-border bg-forge-bg px-3 font-mono text-xs text-forge-ink placeholder:text-forge-muted outline-none transition-colors focus:border-forge-accent"
+                className="h-9 w-full rounded-none border border-forge-border bg-forge-bg px-3 font-mono text-xs text-forge-ink placeholder:text-forge-muted outline-none transition-colors focus:border-forge-accent"
               />
             </div>
             <button
               type="submit"
               disabled={isRunning}
-              className="btn-press inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-[2px] bg-forge-accent px-4 text-xs font-semibold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+              className="btn-press inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-none bg-forge-accent px-4 font-mono text-[11px] font-light uppercase tracking-[0.08em] text-white hover:brightness-110 active:bg-[#4338CA] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Play className="h-3 w-3 fill-current" />
               <span>Audit Live URL</span>
@@ -117,7 +120,7 @@ export function OnboardingHero({
               type="button"
               disabled={isRunning}
               onClick={() => onRunScenarioProject(scenario.id)}
-              className="btn-press inline-flex h-7 items-center gap-1 rounded-[2px] border border-forge-border bg-forge-surface px-2.5 text-[11px] font-medium text-forge-ink hover:border-forge-accent disabled:opacity-50"
+              className="btn-press inline-flex h-8 items-center gap-1 rounded-none border border-forge-border bg-forge-surface px-2.5 text-[11px] font-medium text-forge-ink hover:border-forge-accent disabled:opacity-50"
             >
               <Play className="h-2.5 w-2.5 text-forge-accent" />
               <span>{scenario.label}</span>
@@ -127,7 +130,7 @@ export function OnboardingHero({
             <button
               type="button"
               onClick={onOpenWorkerConfig}
-              className="btn-press inline-flex h-7 items-center gap-1 rounded-[2px] border border-amber-700/35 bg-amber-500/10 px-2.5 text-[11px] font-medium text-amber-800 hover:bg-amber-500/20 dark:text-amber-300"
+              className="btn-press inline-flex h-8 items-center gap-1 rounded-none border border-amber-700/35 bg-amber-500/10 px-2.5 text-[11px] font-medium text-amber-800 hover:bg-amber-500/20 dark:text-amber-300"
             >
               <Server className="h-3 w-3" />
               <span>Connect Worker</span>
@@ -153,9 +156,11 @@ export function OnboardingHero({
 
           <span
             className={`inline-flex items-center gap-1.5 font-mono text-[11px] font-medium ${
-              canAuditExternal
+              canAuditExternal && workerHealth?.status !== 'checking'
                 ? 'text-emerald-800 dark:text-emerald-300'
-                : 'text-amber-800 dark:text-amber-300'
+                : workerHealth?.status === 'offline'
+                  ? 'text-rose-700 dark:text-rose-300'
+                  : 'text-amber-800 dark:text-amber-300'
             }`}
           >
             <Server className="h-3 w-3" />
@@ -163,7 +168,15 @@ export function OnboardingHero({
               {playwrightBridgeAvailable
                 ? 'Local Chromium Ready'
                 : remoteWorkerConfigured
-                  ? 'Remote Worker Connected'
+                  ? workerHealth?.status === 'online'
+                    ? typeof workerHealth.latencyMs === 'number'
+                      ? `Worker Online (${workerHealth.latencyMs}ms)`
+                      : 'Remote Worker Connected'
+                    : workerHealth?.status === 'offline'
+                      ? 'Remote Worker Unreachable'
+                      : workerHealth?.status === 'checking'
+                        ? 'Checking Remote Worker...'
+                        : 'Remote Worker Connected'
                   : 'Local Sandbox Mode (Remote Worker Offline)'}
             </span>
           </span>
@@ -190,12 +203,12 @@ export function OnboardingHero({
             value={urlInput}
             onChange={(e) => setUrlInput(e.target.value)}
             placeholder="https://staging.yourapp.com"
-            className="h-11 flex-1 rounded-[2px] border border-forge-border bg-forge-bg px-3.5 font-mono text-sm text-forge-ink placeholder:text-forge-muted outline-none transition-colors focus:border-forge-accent"
+            className="h-11 flex-1 rounded-none border border-forge-border bg-forge-bg px-3.5 font-mono text-sm text-forge-ink placeholder:text-forge-muted outline-none transition-colors focus:border-forge-accent"
           />
           <button
             type="submit"
             disabled={isRunning}
-            className="btn-press inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-[2px] bg-forge-accent px-6 text-sm font-semibold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+            className="btn-press inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-none bg-forge-accent px-6 font-mono text-[11px] font-light uppercase tracking-[0.08em] text-white hover:brightness-110 active:bg-[#4338CA] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Play className="h-3.5 w-3.5 fill-current" />
             <span>Audit Live URL</span>

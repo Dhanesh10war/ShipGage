@@ -124,7 +124,7 @@ export function AuthPage({ mode, theme, onToggleTheme }: AuthPageProps) {
       <section className="px-4 py-14 sm:px-6">
         <div className="panel-surface mx-auto max-w-md p-6 sm:p-8">
           <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 rounded-[3px] border border-forge-border bg-forge-bg px-2.5 py-0.5 font-mono text-[11px] font-medium text-forge-muted">
+            <span className="inline-flex items-center gap-1.5 rounded-none border border-forge-border bg-forge-bg px-2.5 py-0.5 font-mono text-[11px] font-light uppercase tracking-[0.08em] text-forge-muted">
               <Lock className="h-3 w-3 text-forge-accent" />
               <span>Workspace Access</span>
             </span>
@@ -148,7 +148,7 @@ export function AuthPage({ mode, theme, onToggleTheme }: AuthPageProps) {
           {error && (
             <div
               role="alert"
-              className="mt-4 rounded-[4px] border border-rose-700/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-800 dark:text-rose-200"
+              className="mt-4 rounded-none border border-rose-700/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-800 dark:text-rose-200"
             >
               {error}
             </div>
@@ -158,14 +158,14 @@ export function AuthPage({ mode, theme, onToggleTheme }: AuthPageProps) {
             <button
               type="button"
               onClick={() => handleOAuth('github')}
-              className="btn-press inline-flex h-9 items-center justify-center rounded-[4px] border border-forge-border bg-forge-elevated px-3 text-xs font-semibold text-forge-ink hover:border-forge-accent"
+              className="btn-press inline-flex h-9 items-center justify-center rounded-none border border-forge-border bg-forge-elevated px-3 text-xs font-semibold text-forge-ink hover:border-forge-accent"
             >
               Continue with GitHub
             </button>
             <button
               type="button"
               onClick={() => handleOAuth('google')}
-              className="btn-press inline-flex h-9 items-center justify-center rounded-[4px] border border-forge-border bg-forge-elevated px-3 text-xs font-semibold text-forge-ink hover:border-forge-accent"
+              className="btn-press inline-flex h-9 items-center justify-center rounded-none border border-forge-border bg-forge-elevated px-3 text-xs font-semibold text-forge-ink hover:border-forge-accent"
             >
               Continue with Google
             </button>
@@ -189,7 +189,7 @@ export function AuthPage({ mode, theme, onToggleTheme }: AuthPageProps) {
                   value={workspaceName}
                   onChange={(e) => setWorkspaceName(e.target.value)}
                   placeholder="Platform Engineering"
-                  className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
+                  className="h-9 w-full rounded-none border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
                 />
               </div>
             )}
@@ -204,7 +204,7 @@ export function AuthPage({ mode, theme, onToggleTheme }: AuthPageProps) {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="ops@yourcompany.com"
-                className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
+                className="h-9 w-full rounded-none border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
               />
             </div>
 
@@ -218,16 +218,16 @@ export function AuthPage({ mode, theme, onToggleTheme }: AuthPageProps) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter password"
-                className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
+                className="h-9 w-full rounded-none border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
               />
             </div>
 
             {!hostedEnv && (
-              <div>
+              <div className="pt-0.5">
                 <button
                   type="button"
                   onClick={() => setShowCustomSupabase((v) => !v)}
-                  className="inline-flex items-center gap-1 text-[11px] text-forge-muted hover:text-forge-ink"
+                  className="inline-flex h-8 items-center gap-1.5 text-[11px] text-forge-muted transition-colors hover:text-forge-ink"
                 >
                   <KeyRound className="h-3 w-3" />
                   <span>
@@ -237,14 +237,14 @@ export function AuthPage({ mode, theme, onToggleTheme }: AuthPageProps) {
                   </span>
                 </button>
                 {showCustomSupabase && (
-                  <div className="mt-2 space-y-2 rounded-[4px] border border-forge-border bg-forge-bg p-2.5">
+                  <div className="mt-2 space-y-2 rounded-none border border-forge-border bg-forge-bg p-2.5">
                     <input
                       type="text"
                       aria-label="Supabase URL"
                       value={supabaseUrl}
                       onChange={(e) => setSupabaseUrl(e.target.value)}
                       placeholder="https://your-project.supabase.co"
-                      className="h-8 w-full rounded-[3px] border border-forge-border bg-forge-surface px-2.5 font-mono text-[11px] text-forge-ink outline-none"
+                      className="h-8 w-full rounded-none border border-forge-border bg-forge-surface px-2.5 font-mono text-[11px] text-forge-ink outline-none"
                     />
                     <input
                       type="password"
@@ -252,7 +252,7 @@ export function AuthPage({ mode, theme, onToggleTheme }: AuthPageProps) {
                       value={anonKey}
                       onChange={(e) => setAnonKey(e.target.value)}
                       placeholder="eyJ..."
-                      className="h-8 w-full rounded-[3px] border border-forge-border bg-forge-surface px-2.5 font-mono text-[11px] text-forge-ink outline-none"
+                      className="h-8 w-full rounded-none border border-forge-border bg-forge-surface px-2.5 font-mono text-[11px] text-forge-ink outline-none"
                     />
                   </div>
                 )}
@@ -267,7 +267,7 @@ export function AuthPage({ mode, theme, onToggleTheme }: AuthPageProps) {
                     type="checkbox"
                     checked={acceptedPolicies}
                     onChange={(e) => setAcceptedPolicies(e.target.checked)}
-                    className="mt-0.5 rounded-[2px] border border-forge-border accent-forge-accent"
+                    className="mt-0.5 rounded-none border border-forge-border accent-forge-accent"
                   />
                   <span>
                     I am 18 or older and agree to the{' '}
@@ -288,7 +288,7 @@ export function AuthPage({ mode, theme, onToggleTheme }: AuthPageProps) {
                     type="checkbox"
                     checked={marketingOptIn}
                     onChange={(e) => setMarketingOptIn(e.target.checked)}
-                    className="mt-0.5 rounded-[2px] border border-forge-border accent-forge-accent"
+                    className="mt-0.5 rounded-none border border-forge-border accent-forge-accent"
                   />
                   <span>
                     Optional: Send product changelog updates and early-access emails (unsubscribe
@@ -301,7 +301,7 @@ export function AuthPage({ mode, theme, onToggleTheme }: AuthPageProps) {
             <button
               type="submit"
               disabled={busy}
-              className="btn-press inline-flex h-10 w-full items-center justify-center gap-2 rounded-[4px] bg-forge-accent px-4 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-60"
+              className="btn-press inline-flex h-10 w-full items-center justify-center gap-2 rounded-none bg-forge-accent px-4 font-mono text-[11px] font-light uppercase tracking-[0.08em] text-white hover:brightness-110 active:bg-[#4338CA] disabled:opacity-60"
             >
               <span>
                 {busy
@@ -317,9 +317,10 @@ export function AuthPage({ mode, theme, onToggleTheme }: AuthPageProps) {
           <div className="mt-5 border-t border-forge-border pt-4 text-center">
             <AppLink
               to="/dashboard"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+              className="inline-flex h-8 items-center gap-1.5 font-mono text-[11px] font-light uppercase tracking-[0.08em] text-forge-ink transition-colors hover:text-forge-accent"
             >
               <span>Skip login: Launch Browser Sandbox immediately</span>
+              <ArrowRight className="h-3 w-3" />
             </AppLink>
           </div>
         </div>

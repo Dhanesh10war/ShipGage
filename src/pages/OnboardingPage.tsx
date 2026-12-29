@@ -120,7 +120,7 @@ export function OnboardingPage() {
               {(deploymentsEnabled ? [1, 2, 3, 4] : [1, 2, 3]).map((n) => (
                 <span
                   key={n}
-                  className={`h-1.5 w-7 rounded-[2px] ${
+                  className={`h-1.5 w-7 rounded-none ${
                     n <= step ? 'bg-forge-accent' : 'bg-forge-border'
                   }`}
                 />
@@ -131,7 +131,7 @@ export function OnboardingPage() {
           {error && (
             <div
               role="alert"
-              className="mt-4 rounded-[4px] border border-rose-700/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-800 dark:text-rose-200"
+              className="mt-4 rounded-none border border-rose-700/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-800 dark:text-rose-200"
             >
               {error}
             </div>
@@ -148,7 +148,7 @@ export function OnboardingPage() {
                   type="text"
                   value={projectName}
                   onChange={(e) => setProjectName(e.target.value)}
-                  className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
+                  className="h-9 w-full rounded-none border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
                 />
               </div>
 
@@ -161,7 +161,7 @@ export function OnboardingPage() {
                   type="text"
                   value={baseUrl}
                   onChange={(e) => setBaseUrl(e.target.value)}
-                  className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 font-mono text-forge-ink outline-none focus:border-forge-accent"
+                  className="h-9 w-full rounded-none border border-forge-border bg-forge-bg px-3 font-mono text-forge-ink outline-none focus:border-forge-accent"
                 />
               </div>
 
@@ -184,7 +184,7 @@ export function OnboardingPage() {
                 <button
                   type="button"
                   onClick={handleStep1Next}
-                  className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[4px] bg-forge-accent px-4 font-semibold text-white hover:brightness-110"
+                  className="btn-press inline-flex h-9 items-center gap-1.5 rounded-none bg-forge-accent px-4 font-semibold text-white hover:brightness-110"
                 >
                   <span>Continue</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -205,7 +205,7 @@ export function OnboardingPage() {
                   value={remoteWorkerUrl}
                   onChange={(e) => setRemoteWorkerUrl(e.target.value)}
                   placeholder="https://shipgage-worker.fly.dev (leave blank for Browser Sandbox)"
-                  className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 font-mono text-forge-ink outline-none focus:border-forge-accent"
+                  className="h-9 w-full rounded-none border border-forge-border bg-forge-bg px-3 font-mono text-forge-ink outline-none focus:border-forge-accent"
                 />
                 <p className="mt-1.5 text-[11px] text-forge-muted">
                   You can configure AES-GCM-256 auth cookies &amp; 2FA TOTP secrets anytime inside
@@ -217,7 +217,7 @@ export function OnboardingPage() {
                 <button
                   type="button"
                   onClick={() => setStep(1)}
-                  className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[4px] border border-forge-border px-3 font-medium text-forge-ink"
+                  className="btn-press inline-flex h-9 items-center gap-1.5 rounded-none border border-forge-border px-3 font-medium text-forge-ink"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   <span>Back</span>
@@ -225,7 +225,7 @@ export function OnboardingPage() {
                 <button
                   type="button"
                   onClick={() => setStep(3)}
-                  className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[4px] bg-forge-accent px-4 font-semibold text-white hover:brightness-110"
+                  className="btn-press inline-flex h-9 items-center gap-1.5 rounded-none bg-forge-accent px-4 font-semibold text-white hover:brightness-110"
                 >
                   <span>Continue</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -245,7 +245,7 @@ export function OnboardingPage() {
                     id="ci-trigger"
                     value={ciTrigger}
                     onChange={(e) => setCiTrigger(e.target.value as CiTriggerType)}
-                    className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
+                    className="h-9 w-full rounded-none border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
                   >
                     <option value="deployment_status">
                       deployment_status (Preview / Prod URL)
@@ -262,7 +262,7 @@ export function OnboardingPage() {
                     id="ci-threshold"
                     value={ciFailThreshold}
                     onChange={(e) => setCiFailThreshold(e.target.value as CiFailThreshold)}
-                    className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
+                    className="h-9 w-full rounded-none border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
                   >
                     <option value="any_verified">Fail on any verified defect</option>
                     <option value="critical_only">Fail on critical defects only</option>
@@ -280,7 +280,7 @@ export function OnboardingPage() {
                     type="url"
                     value={baseUrl}
                     onChange={(e) => setBaseUrl(e.target.value)}
-                    className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 font-mono text-forge-ink outline-none focus:border-forge-accent"
+                    className="h-9 w-full rounded-none border border-forge-border bg-forge-bg px-3 font-mono text-forge-ink outline-none focus:border-forge-accent"
                   />
                 </div>
               )}
@@ -298,7 +298,7 @@ export function OnboardingPage() {
                     type="text"
                     value={ciApiKeySecret}
                     onChange={(e) => setCiApiKeySecret(e.target.value)}
-                    className="h-8 w-full rounded-[4px] border border-forge-border bg-forge-bg px-2.5 font-mono text-[11px] text-forge-ink outline-none focus:border-forge-accent"
+                    className="h-8 w-full rounded-none border border-forge-border bg-forge-bg px-2.5 font-mono text-[11px] text-forge-ink outline-none focus:border-forge-accent"
                   />
                 </div>
                 <div>
@@ -313,7 +313,7 @@ export function OnboardingPage() {
                     type="text"
                     value={ciWorkerUrlSecret}
                     onChange={(e) => setCiWorkerUrlSecret(e.target.value)}
-                    className="h-8 w-full rounded-[4px] border border-forge-border bg-forge-bg px-2.5 font-mono text-[11px] text-forge-ink outline-none focus:border-forge-accent"
+                    className="h-8 w-full rounded-none border border-forge-border bg-forge-bg px-2.5 font-mono text-[11px] text-forge-ink outline-none focus:border-forge-accent"
                   />
                 </div>
                 <div>
@@ -328,12 +328,12 @@ export function OnboardingPage() {
                     type="text"
                     value={ciCookieSecret}
                     onChange={(e) => setCiCookieSecret(e.target.value)}
-                    className="h-8 w-full rounded-[4px] border border-forge-border bg-forge-bg px-2.5 font-mono text-[11px] text-forge-ink outline-none focus:border-forge-accent"
+                    className="h-8 w-full rounded-none border border-forge-border bg-forge-bg px-2.5 font-mono text-[11px] text-forge-ink outline-none focus:border-forge-accent"
                   />
                 </div>
               </div>
 
-              <div className="code-surface space-y-2 rounded-[4px] border border-forge-border p-3">
+              <div className="code-surface space-y-2 rounded-none border border-forge-border p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono text-[11px] text-slate-300">
                     .github/workflows/qaforge.yml
@@ -342,7 +342,7 @@ export function OnboardingPage() {
                     <button
                       type="button"
                       onClick={handleCopyYaml}
-                      className="btn-press inline-flex h-7 items-center gap-1 rounded-[3px] border border-slate-700 bg-slate-800 px-2.5 text-[11px] font-medium text-slate-100 hover:border-forge-accent"
+                      className="btn-press inline-flex h-7 items-center gap-1 rounded-none border border-slate-700 bg-slate-800 px-2.5 text-[11px] font-medium text-slate-100 hover:border-forge-accent"
                     >
                       {copiedYaml ? (
                         <Check className="h-3 w-3 text-emerald-400" />
@@ -354,7 +354,7 @@ export function OnboardingPage() {
                     <button
                       type="button"
                       onClick={handleDownloadYaml}
-                      className="btn-press inline-flex h-7 items-center gap-1 rounded-[3px] bg-forge-accent px-2.5 text-[11px] font-semibold text-white hover:brightness-110"
+                      className="btn-press inline-flex h-7 items-center gap-1 rounded-none bg-forge-accent px-2.5 text-[11px] font-semibold text-white hover:brightness-110"
                     >
                       <Download className="h-3 w-3" />
                       <span>Download .github/workflows/qaforge.yml</span>
@@ -370,7 +370,7 @@ export function OnboardingPage() {
                 <button
                   type="button"
                   onClick={() => setStep(2)}
-                  className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[4px] border border-forge-border px-3 font-medium text-forge-ink"
+                  className="btn-press inline-flex h-9 items-center gap-1.5 rounded-none border border-forge-border px-3 font-medium text-forge-ink"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   <span>Back</span>
@@ -378,7 +378,7 @@ export function OnboardingPage() {
                 <button
                   type="button"
                   onClick={() => setStep(4)}
-                  className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[4px] bg-forge-accent px-4 font-semibold text-white hover:brightness-110"
+                  className="btn-press inline-flex h-9 items-center gap-1.5 rounded-none bg-forge-accent px-4 font-semibold text-white hover:brightness-110"
                 >
                   <span>Continue</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -404,7 +404,7 @@ export function OnboardingPage() {
                 <button
                   type="button"
                   onClick={() => handleFinishAndLaunch('proj-mock-network-500')}
-                  className="btn-press inline-flex h-10 items-center justify-center gap-1.5 rounded-[4px] border border-forge-border bg-forge-elevated px-3 font-semibold text-forge-ink hover:border-forge-accent"
+                  className="btn-press inline-flex h-10 items-center justify-center gap-1.5 rounded-none border border-forge-border bg-forge-elevated px-3 font-semibold text-forge-ink hover:border-forge-accent"
                 >
                   <Play className="h-3.5 w-3.5 text-forge-accent" />
                   <span>Launch Checkout 500 Sandbox</span>
@@ -412,7 +412,7 @@ export function OnboardingPage() {
                 <button
                   type="button"
                   onClick={() => handleFinishAndLaunch()}
-                  className="btn-press inline-flex h-10 items-center justify-center gap-1.5 rounded-[4px] bg-forge-accent px-4 font-semibold text-white hover:brightness-110"
+                  className="btn-press inline-flex h-10 items-center justify-center gap-1.5 rounded-none bg-forge-accent px-4 font-semibold text-white hover:brightness-110"
                 >
                   <span>Save Target &amp; Open Workbench</span>
                   <ArrowRight className="h-3.5 w-3.5" />

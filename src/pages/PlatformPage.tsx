@@ -245,7 +245,7 @@ export function PlatformPage({
                       role="tab"
                       aria-selected={active}
                       onClick={() => setProfileId(prof.id)}
-                      className={`rounded-[3px] border px-3 py-1.5 font-mono text-[11px] transition-colors ${
+                      className={`rounded-none border px-3 py-1.5 font-mono text-[11px] transition-colors ${
                         active
                           ? 'border-forge-accent bg-forge-elevated text-forge-ink'
                           : 'border-forge-border bg-forge-bg text-forge-muted hover:text-forge-ink'
@@ -393,14 +393,14 @@ export function PlatformPage({
           <div className="flex flex-wrap items-center gap-3">
             <AppLink
               to="/dashboard"
-              className="btn-press inline-flex h-11 items-center gap-2 rounded-[3px] bg-forge-accent px-6 text-sm font-semibold text-white hover:brightness-110"
+              className="btn-press inline-flex h-11 items-center gap-2 rounded-none bg-forge-accent px-6 text-sm font-semibold text-white hover:brightness-110"
             >
               <span>Open Sandbox Workbench</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </AppLink>
             <AppLink
               to="/docs"
-              className="btn-press inline-flex h-11 items-center rounded-[3px] border border-forge-border bg-forge-surface px-5 text-sm font-medium text-forge-ink hover:border-forge-accent"
+              className="btn-press inline-flex h-11 items-center rounded-none border border-forge-border bg-forge-surface px-5 text-sm font-medium text-forge-ink hover:border-forge-accent"
             >
               Read Quickstart
             </AppLink>

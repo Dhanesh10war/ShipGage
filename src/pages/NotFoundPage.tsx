@@ -13,7 +13,7 @@ export function NotFoundPage({ pathname, theme, onToggleTheme }: NotFoundPagePro
     <MarketingLayout currentPath={pathname} theme={theme} onToggleTheme={onToggleTheme}>
       <section className="px-4 py-20 sm:px-6">
         <div className="panel-surface mx-auto max-w-xl p-8 text-center">
-          <div className="mx-auto inline-flex items-center gap-2 rounded-[3px] border border-forge-border bg-forge-elevated px-2.5 py-1 font-mono text-xs font-semibold text-forge-accent">
+          <div className="mx-auto inline-flex items-center gap-2 rounded-none border border-forge-border bg-forge-elevated px-2.5 py-1 font-mono text-xs font-semibold text-forge-accent">
             <Compass className="h-3.5 w-3.5" aria-hidden="true" />
             <span>HTTP 404</span>
           </div>

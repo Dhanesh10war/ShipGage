@@ -105,7 +105,7 @@ export function BarList({
 }) {
   if (items.length === 0) {
     return (
-      <div className="rounded-[4px] border border-dashed border-forge-border px-3 py-4 text-center text-xs text-forge-muted">
+      <div className="rounded-none border border-dashed border-forge-border px-3 py-4 text-center text-xs text-forge-muted">
         {emptyLabel}
       </div>
     );
@@ -121,7 +121,7 @@ export function BarList({
           <li
             key={item.id}
             tabIndex={0}
-            className="rounded-[4px] border border-forge-border bg-forge-bg px-3 py-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-forge-accent"
+            className="rounded-none border border-forge-border bg-forge-bg px-3 py-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-forge-accent"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="truncate font-mono text-forge-ink" title={item.label}>
@@ -134,7 +134,7 @@ export function BarList({
             <svg
               viewBox="0 0 100 4"
               preserveAspectRatio="none"
-              className="mt-1.5 h-1.5 w-full overflow-hidden rounded-[2px] bg-forge-border/50"
+              className="mt-1.5 h-1.5 w-full overflow-hidden rounded-none bg-forge-border/50"
               role="img"
               aria-label={`${item.label}: ${item.meta}`}
             >
@@ -171,7 +171,7 @@ export function PercentileStrip({
   return (
     <div
       tabIndex={0}
-      className="rounded-[4px] border border-forge-border bg-forge-bg px-3 py-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-forge-accent"
+      className="rounded-none border border-forge-border bg-forge-bg px-3 py-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-forge-accent"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="truncate font-mono text-forge-ink" title={label}>

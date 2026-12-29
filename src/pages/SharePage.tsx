@@ -146,7 +146,7 @@ export function SharePage({
       <header className="border-b border-forge-border bg-forge-surface px-4 py-3 sm:px-6">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border border-forge-accent/40 bg-forge-accent/15 font-mono text-xs font-bold text-forge-accent">
+            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-none border border-forge-accent/40 bg-forge-accent/15 font-mono text-xs font-bold text-forge-accent">
               {BRAND.name.slice(0, 2).toUpperCase()}
             </span>
             <div className="min-w-0">
@@ -163,7 +163,7 @@ export function SharePage({
             type="button"
             onClick={onToggleTheme}
             aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-            className="btn-press inline-flex h-8 w-8 items-center justify-center rounded-[4px] border border-forge-border bg-forge-elevated text-forge-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-accent"
+            className="btn-press inline-flex h-8 w-8 items-center justify-center rounded-none border border-forge-border bg-forge-elevated text-forge-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-accent"
           >
             {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
@@ -237,10 +237,10 @@ export function SharePage({
                     controls
                     playsInline
                     preload="metadata"
-                    className="w-full rounded-[4px] border border-forge-border bg-black"
+                    className="w-full rounded-none border border-forge-border bg-black"
                   />
                 ) : (
-                  <div className="flex h-44 items-center justify-center rounded-[4px] border border-dashed border-forge-border bg-forge-bg text-xs text-forge-muted">
+                  <div className="flex h-44 items-center justify-center rounded-none border border-dashed border-forge-border bg-forge-bg text-xs text-forge-muted">
                     No WebM video attachment included in this snapshot.
                   </div>
                 )}
@@ -260,7 +260,7 @@ export function SharePage({
                         height={900}
                         loading="lazy"
                         decoding="async"
-                        className="h-44 w-full rounded-[4px] border border-forge-border object-contain bg-forge-bg"
+                        className="h-44 w-full rounded-none border border-forge-border object-contain bg-forge-bg"
                       />
                       <figcaption className="text-[11px] text-forge-muted">Diff heatmap</figcaption>
                     </figure>
@@ -274,7 +274,7 @@ export function SharePage({
                         height={900}
                         loading="lazy"
                         decoding="async"
-                        className="h-44 w-full rounded-[4px] border border-forge-border object-contain bg-forge-bg"
+                        className="h-44 w-full rounded-none border border-forge-border object-contain bg-forge-bg"
                       />
                       <figcaption className="text-[11px] text-forge-muted">
                         Captured viewport
@@ -282,7 +282,7 @@ export function SharePage({
                     </figure>
                   ) : (
                     !toSafeMediaUrl(snapshot.heatmapUrl) && (
-                      <div className="col-span-full flex h-44 items-center justify-center rounded-[4px] border border-dashed border-forge-border bg-forge-bg text-xs text-forge-muted">
+                      <div className="col-span-full flex h-44 items-center justify-center rounded-none border border-dashed border-forge-border bg-forge-bg text-xs text-forge-muted">
                         No raster heatmap or screenshot preserved.
                       </div>
                     )
@@ -324,7 +324,7 @@ export function SharePage({
                       ))}
                     </div>
                     {activeStep && (
-                      <div className="space-y-1.5 rounded-[4px] border border-forge-border bg-forge-bg p-3 text-xs">
+                      <div className="space-y-1.5 rounded-none border border-forge-border bg-forge-bg p-3 text-xs">
                         <p className="font-medium text-forge-ink">
                           {activeStep.actionType.toUpperCase()}: {activeStep.targetLabel}
                         </p>
@@ -348,7 +348,7 @@ export function SharePage({
                     Root Cause Analysis
                   </h2>
                   {snapshot.rootCause && (
-                    <span className="tabular-metrics rounded-[3px] border border-emerald-700/35 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] text-emerald-800 dark:text-emerald-300">
+                    <span className="tabular-metrics rounded-none border border-emerald-700/35 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] text-emerald-800 dark:text-emerald-300">
                       {snapshot.rootCause.confidenceScore}% confidence
                     </span>
                   )}
@@ -357,7 +357,7 @@ export function SharePage({
                   <div className="space-y-2 text-xs">
                     <p className="font-semibold text-forge-ink">{snapshot.rootCause.category}</p>
                     <p className="text-forge-muted">{snapshot.rootCause.suspectedCause}</p>
-                    <p className="rounded-[4px] border border-forge-border bg-forge-bg p-2.5 text-forge-ink">
+                    <p className="rounded-none border border-forge-border bg-forge-bg p-2.5 text-forge-ink">
                       {snapshot.rootCause.suggestedFix}
                     </p>
                   </div>
@@ -379,7 +379,7 @@ export function SharePage({
                     <button
                       type="button"
                       onClick={handleCopySpec}
-                      className="btn-press inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-forge-border bg-forge-bg px-3 text-xs font-medium text-forge-ink hover:border-forge-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-accent"
+                      className="btn-press inline-flex h-8 items-center gap-1.5 rounded-none border border-forge-border bg-forge-bg px-3 text-xs font-medium text-forge-ink hover:border-forge-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-accent"
                     >
                       {copiedSpec ? (
                         <Check className="h-3.5 w-3.5 text-emerald-500" />
@@ -391,14 +391,14 @@ export function SharePage({
                     <button
                       type="button"
                       onClick={handleDownloadSpec}
-                      className="btn-press inline-flex h-8 items-center gap-1.5 rounded-[4px] bg-forge-accent px-3 text-xs font-semibold text-white hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-accent"
+                      className="btn-press inline-flex h-8 items-center gap-1.5 rounded-none bg-forge-accent px-3 text-xs font-semibold text-white hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-accent"
                     >
                       <Download className="h-3.5 w-3.5" />
                       <span>Download .spec.ts</span>
                     </button>
                   </div>
                 </div>
-                <pre className="max-h-64 overflow-x-auto rounded-[4px] border border-forge-border bg-forge-code-bg p-3 font-mono text-[11px] text-slate-100">
+                <pre className="max-h-64 overflow-x-auto rounded-none border border-forge-border bg-forge-code-bg p-3 font-mono text-[11px] text-slate-100">
                   {snapshot.script.codeContent}
                 </pre>
               </section>
@@ -418,7 +418,7 @@ export function SharePage({
                 ? `/signup?ref=share&d=${encodeURIComponent(snapshot.defectIdHash)}`
                 : '/signup?ref=share'
             }
-            className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[4px] bg-forge-accent px-4 text-xs font-semibold text-white hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-accent"
+            className="btn-press inline-flex h-9 items-center gap-1.5 rounded-none bg-forge-accent px-4 text-xs font-semibold text-white hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-accent"
           >
             <span>Run {BRAND.name} on your app</span>
             <ArrowRight className="h-3.5 w-3.5" />

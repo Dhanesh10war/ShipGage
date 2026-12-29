@@ -4,7 +4,7 @@ export function Skeleton({ className = '' }: { className?: string }) {
   return (
     <div
       aria-hidden="true"
-      className={`animate-pulse rounded-[2px] bg-forge-elevated motion-reduce:animate-none ${className}`}
+      className={`animate-pulse rounded-none bg-forge-elevated motion-reduce:animate-none ${className}`}
     />
   );
 }

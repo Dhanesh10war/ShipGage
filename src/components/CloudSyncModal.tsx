@@ -390,7 +390,7 @@ export function CloudSyncModal({
             type="button"
             onClick={onClose}
             aria-label="Close cloud sync modal"
-            className="rounded-[3px] p-1 text-forge-muted transition hover:bg-forge-elevated hover:text-forge-ink"
+            className="rounded-none p-1 text-forge-muted transition hover:bg-forge-elevated hover:text-forge-ink"
           >
             <X className="h-4 w-4" />
           </button>
@@ -426,7 +426,7 @@ export function CloudSyncModal({
         <div className="max-h-[78vh] space-y-4 overflow-y-auto p-5 text-xs">
           {statusMessage && (
             <div
-              className={`rounded-[4px] border px-3 py-2 ${
+              className={`rounded-none border px-3 py-2 ${
                 statusMessage.ok
                   ? 'border-emerald-700/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300'
                   : 'border-rose-700/35 bg-rose-500/10 text-rose-800 dark:text-rose-300'
@@ -439,13 +439,13 @@ export function CloudSyncModal({
           {activeTab === 'sync' && (
             <>
               {session ? (
-                <div className="space-y-3 rounded-[4px] border border-forge-border bg-forge-bg p-4">
+                <div className="space-y-3 rounded-none border border-forge-border bg-forge-bg p-4">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300">
                       <Cloud className="h-4 w-4" />
                       <span className="font-semibold">Connected to {BRAND.name} Cloud Tenant</span>
                     </div>
-                    <span className="rounded-[3px] bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] text-emerald-800 dark:text-emerald-300">
+                    <span className="rounded-none bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] text-emerald-800 dark:text-emerald-300">
                       {session.orgName}
                     </span>
                   </div>
@@ -458,7 +458,7 @@ export function CloudSyncModal({
                       type="button"
                       onClick={handleSyncAll}
                       disabled={busy}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-[4px] bg-forge-accent px-3 font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-none bg-forge-accent px-3 font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
                     >
                       <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} />
                       <span>{busy ? 'Syncing...' : 'Sync Projects & Runs Now'}</span>
@@ -466,7 +466,7 @@ export function CloudSyncModal({
                     <button
                       type="button"
                       onClick={handleSignOut}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-forge-border bg-forge-elevated px-3 font-medium text-forge-ink transition hover:border-forge-accent"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-none border border-forge-border bg-forge-elevated px-3 font-medium text-forge-ink transition hover:border-forge-accent"
                     >
                       <LogOut className="h-3.5 w-3.5" />
                       <span>Sign Out</span>
@@ -487,14 +487,14 @@ export function CloudSyncModal({
                     <button
                       type="button"
                       onClick={() => handleOAuthStart('github')}
-                      className="inline-flex h-9 items-center justify-center gap-2 rounded-[4px] border border-forge-border bg-forge-elevated px-3 font-semibold text-forge-ink transition hover:border-forge-accent"
+                      className="inline-flex h-9 items-center justify-center gap-2 rounded-none border border-forge-border bg-forge-elevated px-3 font-semibold text-forge-ink transition hover:border-forge-accent"
                     >
                       <span>Continue with GitHub</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleOAuthStart('google')}
-                      className="inline-flex h-9 items-center justify-center gap-2 rounded-[4px] border border-forge-border bg-forge-elevated px-3 font-semibold text-forge-ink transition hover:border-forge-accent"
+                      className="inline-flex h-9 items-center justify-center gap-2 rounded-none border border-forge-border bg-forge-elevated px-3 font-semibold text-forge-ink transition hover:border-forge-accent"
                     >
                       <span>Continue with Google</span>
                     </button>
@@ -530,7 +530,7 @@ export function CloudSyncModal({
                                 value={supabaseUrl}
                                 onChange={(e) => setSupabaseUrl(e.target.value)}
                                 placeholder="https://xyzcompany.supabase.co"
-                                className="w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 py-2 text-sm text-forge-ink outline-none focus:border-forge-accent"
+                                className="w-full rounded-none border border-forge-border bg-forge-bg px-3 py-2 text-sm text-forge-ink outline-none focus:border-forge-accent"
                               />
                             </div>
                             <div>
@@ -546,7 +546,7 @@ export function CloudSyncModal({
                                 value={anonKey}
                                 onChange={(e) => setAnonKey(e.target.value)}
                                 placeholder="eyJ..."
-                                className="w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 py-2 text-sm text-forge-ink outline-none focus:border-forge-accent"
+                                className="w-full rounded-none border border-forge-border bg-forge-bg px-3 py-2 text-sm text-forge-ink outline-none focus:border-forge-accent"
                               />
                             </div>
                           </div>
@@ -565,7 +565,7 @@ export function CloudSyncModal({
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="ops@yourcompany.com"
-                          className="w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 py-2 text-sm text-forge-ink outline-none focus:border-forge-accent"
+                          className="w-full rounded-none border border-forge-border bg-forge-bg px-3 py-2 text-sm text-forge-ink outline-none focus:border-forge-accent"
                         />
                       </div>
                       <div>
@@ -578,7 +578,7 @@ export function CloudSyncModal({
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           placeholder="Enter password"
-                          className="w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 py-2 text-sm text-forge-ink outline-none focus:border-forge-accent"
+                          className="w-full rounded-none border border-forge-border bg-forge-bg px-3 py-2 text-sm text-forge-ink outline-none focus:border-forge-accent"
                         />
                       </div>
                     </div>
@@ -593,7 +593,7 @@ export function CloudSyncModal({
                           type="text"
                           value={orgName}
                           onChange={(e) => setOrgName(e.target.value)}
-                          className="w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 py-2 text-sm text-forge-ink outline-none focus:border-forge-accent"
+                          className="w-full rounded-none border border-forge-border bg-forge-bg px-3 py-2 text-sm text-forge-ink outline-none focus:border-forge-accent"
                         />
                       </div>
                     )}
@@ -603,7 +603,7 @@ export function CloudSyncModal({
                         type="checkbox"
                         checked={rememberSession}
                         onChange={(e) => setRememberSession(e.target.checked)}
-                        className="rounded-[2px] border-forge-border accent-sky-600"
+                        className="rounded-none border-forge-border accent-sky-600"
                       />
                       <span>
                         Remember session token across tab restarts (unchecked = sessionStorage only)
@@ -623,7 +623,7 @@ export function CloudSyncModal({
                       <button
                         type="submit"
                         disabled={busy}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-[4px] bg-forge-accent px-4 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
+                        className="inline-flex h-9 items-center gap-1.5 rounded-none bg-forge-accent px-4 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
                       >
                         <span>
                           {busy
@@ -652,7 +652,7 @@ export function CloudSyncModal({
                   <button
                     type="button"
                     onClick={handleClearData}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-rose-700/35 bg-rose-500/10 px-3 font-medium text-rose-800 transition hover:bg-rose-500/20 dark:text-rose-300"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-none border border-rose-700/35 bg-rose-500/10 px-3 font-medium text-rose-800 transition hover:bg-rose-500/20 dark:text-rose-300"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     <span>Clear Local Runs &amp; Artifacts</span>
@@ -660,7 +660,7 @@ export function CloudSyncModal({
                   <button
                     type="button"
                     onClick={handleResetCloudConfig}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-forge-border bg-forge-elevated px-3 font-medium text-forge-ink transition hover:border-forge-accent"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-none border border-forge-border bg-forge-elevated px-3 font-medium text-forge-ink transition hover:border-forge-accent"
                   >
                     <span>Forget Cloud Credentials</span>
                   </button>
@@ -671,7 +671,7 @@ export function CloudSyncModal({
 
           {activeTab === 'team' && (
             <div className="space-y-4">
-              <div className="rounded-[4px] border border-forge-border bg-forge-bg p-4">
+              <div className="rounded-none border border-forge-border bg-forge-bg p-4">
                 <div className="mb-2 flex items-center justify-between">
                   <div className="flex items-center gap-1.5 font-semibold text-forge-ink">
                     <KeyRound className="h-3.5 w-3.5 text-forge-accent" />
@@ -686,20 +686,20 @@ export function CloudSyncModal({
                     onChange={(e) => setNewKeyName(e.target.value)}
                     placeholder="Key label (e.g., GitHub Actions)"
                     aria-label="New API key name"
-                    className="h-8 flex-1 rounded-[4px] border border-forge-border bg-forge-bg px-2.5 text-xs text-forge-ink outline-none focus:border-forge-accent"
+                    className="h-8 flex-1 rounded-none border border-forge-border bg-forge-bg px-2.5 text-xs text-forge-ink outline-none focus:border-forge-accent"
                   />
                   <button
                     type="button"
                     disabled={!session || busy}
                     onClick={handleCreateApiKey}
-                    className="inline-flex h-8 items-center gap-1 rounded-[4px] bg-forge-accent px-3 font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
+                    className="inline-flex h-8 items-center gap-1 rounded-none bg-forge-accent px-3 font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>Create Key</span>
                   </button>
                 </div>
                 {revealedRawKey && (
-                  <div className="mb-3 rounded-[3px] border border-amber-700/40 bg-amber-500/10 p-2 font-mono text-[11px] text-amber-800 dark:text-amber-300">
+                  <div className="mb-3 rounded-none border border-amber-700/40 bg-amber-500/10 p-2 font-mono text-[11px] text-amber-800 dark:text-amber-300">
                     Copy secret now: <strong>{revealedRawKey}</strong>
                   </div>
                 )}
@@ -714,7 +714,7 @@ export function CloudSyncModal({
                     {apiKeys.map((k) => (
                       <li
                         key={k.id}
-                        className="flex items-center justify-between rounded-[3px] border border-forge-border bg-forge-bg px-2.5 py-1.5"
+                        className="flex items-center justify-between rounded-none border border-forge-border bg-forge-bg px-2.5 py-1.5"
                       >
                         <span>
                           <strong className="text-forge-ink">{k.name}</strong>{' '}
@@ -733,7 +733,7 @@ export function CloudSyncModal({
                 )}
               </div>
 
-              <div className="rounded-[4px] border border-forge-border bg-forge-bg p-4">
+              <div className="rounded-none border border-forge-border bg-forge-bg p-4">
                 <div className="mb-2 flex items-center gap-1.5 font-semibold text-forge-ink">
                   <UserPlus className="h-3.5 w-3.5 text-forge-accent" />
                   <span>Organization Members (RBAC)</span>
@@ -745,7 +745,7 @@ export function CloudSyncModal({
                     onChange={(e) => setInviteUserId(e.target.value)}
                     placeholder="Teammate Supabase User UUID"
                     aria-label="Teammate User UUID"
-                    className="h-8 min-w-[200px] flex-1 rounded-[4px] border border-forge-border bg-forge-bg px-2.5 text-xs text-forge-ink outline-none focus:border-forge-accent"
+                    className="h-8 min-w-[200px] flex-1 rounded-none border border-forge-border bg-forge-bg px-2.5 text-xs text-forge-ink outline-none focus:border-forge-accent"
                   />
                   <select
                     value={inviteRole}
@@ -753,7 +753,7 @@ export function CloudSyncModal({
                       setInviteRole(e.target.value as 'ADMIN' | 'ENGINEER' | 'VIEWER')
                     }
                     aria-label="Member Role"
-                    className="h-8 rounded-[4px] border border-forge-border bg-forge-bg px-2 text-xs text-forge-ink"
+                    className="h-8 rounded-none border border-forge-border bg-forge-bg px-2 text-xs text-forge-ink"
                   >
                     <option value="ADMIN">ADMIN</option>
                     <option value="ENGINEER">ENGINEER</option>
@@ -763,7 +763,7 @@ export function CloudSyncModal({
                     type="button"
                     disabled={!session || busy || !inviteUserId.trim()}
                     onClick={handleInviteMember}
-                    className="inline-flex h-8 items-center gap-1 rounded-[4px] border border-forge-border bg-forge-elevated px-3 font-medium text-forge-ink transition hover:border-forge-accent disabled:opacity-50"
+                    className="inline-flex h-8 items-center gap-1 rounded-none border border-forge-border bg-forge-elevated px-3 font-medium text-forge-ink transition hover:border-forge-accent disabled:opacity-50"
                   >
                     <span>Add Member</span>
                   </button>
@@ -794,7 +794,7 @@ export function CloudSyncModal({
           {activeTab === 'billing' && (
             <div className="space-y-4">
               {!stripeBillingEnabled && (
-                <div className="rounded-[4px] border border-amber-700/35 bg-amber-500/10 p-3.5 text-amber-900 dark:text-amber-200">
+                <div className="rounded-none border border-amber-700/35 bg-amber-500/10 p-3.5 text-amber-900 dark:text-amber-200">
                   <p className="font-semibold">
                     Limited Early Access Preview · Self-Serve Billing Paused
                   </p>
@@ -810,7 +810,7 @@ export function CloudSyncModal({
                       onChange={(e) => setEarlyAccessPass(e.target.value)}
                       placeholder="Enter Early Access Invite Code..."
                       aria-label="Early Access Invite Code"
-                      className="h-8 min-w-[200px] flex-1 rounded-[4px] border border-forge-border bg-forge-bg px-2.5 font-mono text-xs text-forge-ink outline-none focus:border-forge-accent"
+                      className="h-8 min-w-[200px] flex-1 rounded-none border border-forge-border bg-forge-bg px-2.5 font-mono text-xs text-forge-ink outline-none focus:border-forge-accent"
                     />
                     <button
                       type="button"
@@ -823,7 +823,7 @@ export function CloudSyncModal({
                             : 'Cleared Early Access invite code.',
                         });
                       }}
-                      className="inline-flex h-8 items-center rounded-[4px] bg-forge-accent px-3 font-semibold text-white transition hover:opacity-90"
+                      className="inline-flex h-8 items-center rounded-none bg-forge-accent px-3 font-semibold text-white transition hover:opacity-90"
                     >
                       Save Access Code
                     </button>
@@ -831,7 +831,7 @@ export function CloudSyncModal({
                 </div>
               )}
 
-              <div className="rounded-[4px] border border-forge-border bg-forge-bg p-4">
+              <div className="rounded-none border border-forge-border bg-forge-bg p-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-[11px] uppercase tracking-wider text-forge-muted">
@@ -845,7 +845,7 @@ export function CloudSyncModal({
                     {billing.runsUsedCurrentMonth} / {billing.monthlyRunLimit} audits
                   </span>
                 </div>
-                <div className="mt-2.5 h-2 w-full overflow-hidden rounded-[2px] bg-forge-border">
+                <div className="mt-2.5 h-2 w-full overflow-hidden rounded-none bg-forge-border">
                   <div
                     className="h-full bg-forge-accent transition-all"
                     style={{ width: `${quotaPct}%` }}
@@ -853,7 +853,7 @@ export function CloudSyncModal({
                 </div>
               </div>
 
-              <div className="divide-y divide-forge-border rounded-[4px] border border-forge-border bg-forge-bg">
+              <div className="divide-y divide-forge-border rounded-none border border-forge-border bg-forge-bg">
                 <div className="flex items-center justify-between gap-3 p-3.5">
                   <div>
                     <p className="font-semibold text-forge-ink">
@@ -879,7 +879,7 @@ export function CloudSyncModal({
                     type="button"
                     disabled={busy}
                     onClick={() => handleUpgradePlan('growth')}
-                    className="h-8 shrink-0 rounded-[4px] bg-forge-accent px-3 font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
+                    className="h-8 shrink-0 rounded-none bg-forge-accent px-3 font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
                   >
                     {stripeBillingEnabled ? 'Upgrade to Growth' : 'Request Founding Access'}
                   </button>
@@ -898,7 +898,7 @@ export function CloudSyncModal({
                     type="button"
                     disabled={busy}
                     onClick={() => handleUpgradePlan('enterprise')}
-                    className="h-8 shrink-0 rounded-[4px] border border-forge-border bg-forge-elevated px-3 font-semibold text-forge-ink transition hover:border-forge-accent disabled:opacity-60"
+                    className="h-8 shrink-0 rounded-none border border-forge-border bg-forge-elevated px-3 font-semibold text-forge-ink transition hover:border-forge-accent disabled:opacity-60"
                   >
                     {stripeBillingEnabled ? 'Upgrade to Enterprise' : 'Request Pilot Slot'}
                   </button>

@@ -43,7 +43,7 @@ export function LegalModal({ topic, onClose }: LegalModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close legal policy modal"
-            className="rounded-[3px] p-1 text-forge-muted transition hover:bg-forge-elevated hover:text-forge-ink"
+            className="rounded-none p-1 text-forge-muted transition hover:bg-forge-elevated hover:text-forge-ink"
           >
             <X className="h-4 w-4" />
           </button>

@@ -177,7 +177,7 @@ export function BillingPage({ workerUrlOverride }: { workerUrlOverride?: string 
             type="button"
             onClick={handleCustomerPortal}
             disabled={busy}
-            className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[4px] border border-forge-border bg-forge-elevated px-3.5 text-xs font-medium text-forge-ink hover:border-forge-accent disabled:opacity-60"
+            className="btn-press inline-flex h-9 items-center gap-1.5 rounded-none border border-forge-border bg-forge-elevated px-3.5 text-xs font-medium text-forge-ink hover:border-forge-accent disabled:opacity-60"
           >
             <CreditCard className="h-3.5 w-3.5" />
             <span>Open Stripe Customer Portal</span>
@@ -188,7 +188,7 @@ export function BillingPage({ workerUrlOverride }: { workerUrlOverride?: string 
         {notice && (
           <div
             role="status"
-            className={`rounded-[4px] border px-3.5 py-2.5 text-xs ${
+            className={`rounded-none border px-3.5 py-2.5 text-xs ${
               notice.ok
                 ? 'border-emerald-700/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'
                 : 'border-rose-700/35 bg-rose-500/10 text-rose-800 dark:text-rose-200'
@@ -215,7 +215,7 @@ export function BillingPage({ workerUrlOverride }: { workerUrlOverride?: string 
               monthly Compute Units
             </span>
           </div>
-          <div className="mt-3 h-2 w-full overflow-hidden rounded-[2px] bg-forge-border">
+          <div className="mt-3 h-2 w-full overflow-hidden rounded-none bg-forge-border">
             <div className="h-full bg-forge-accent" style={{ width: `${pct}%` }} />
           </div>
           <p className="mt-2.5 text-[11px] text-forge-muted">
@@ -227,7 +227,7 @@ export function BillingPage({ workerUrlOverride }: { workerUrlOverride?: string 
 
         {/* Early Access Invite Code Banner */}
         {!stripeEnabled && (
-          <div className="rounded-[4px] border border-amber-700/35 bg-amber-500/10 p-4 text-xs text-amber-900 dark:text-amber-200">
+          <div className="rounded-none border border-amber-700/35 bg-amber-500/10 p-4 text-xs text-amber-900 dark:text-amber-200">
             <p className="font-semibold">
               Limited Early Access Preview · Self-Serve Billing Paused
             </p>
@@ -242,7 +242,7 @@ export function BillingPage({ workerUrlOverride }: { workerUrlOverride?: string 
                 onChange={(e) => setInviteCode(e.target.value)}
                 aria-label="Early Access Invite Code"
                 placeholder="Enter Early Access Invite Code..."
-                className="h-8 min-w-[200px] flex-1 rounded-[4px] border border-forge-border bg-forge-bg px-2.5 font-mono text-forge-ink outline-none focus:border-forge-accent"
+                className="h-8 min-w-[200px] flex-1 rounded-none border border-forge-border bg-forge-bg px-2.5 font-mono text-forge-ink outline-none focus:border-forge-accent"
               />
               <button
                 type="button"
@@ -255,7 +255,7 @@ export function BillingPage({ workerUrlOverride }: { workerUrlOverride?: string 
                       : 'Cleared Early Access invite code.',
                   });
                 }}
-                className="btn-press h-8 rounded-[4px] bg-forge-accent px-3 font-semibold text-white hover:brightness-110"
+                className="btn-press h-8 rounded-none bg-forge-accent px-3 font-semibold text-white hover:brightness-110"
               >
                 Save Access Code
               </button>
@@ -281,7 +281,10 @@ export function BillingPage({ workerUrlOverride }: { workerUrlOverride?: string 
             <div className="flex flex-wrap items-center justify-between gap-4 p-4">
               <div>
                 <p className="font-semibold text-forge-ink">
-                  Growth CI Pool <span className="ml-1 font-mono text-forge-ink">$199/mo</span>
+                  Growth CI Pool{' '}
+                  <span className="ml-1 font-mono text-forge-ink">
+                    $199/mo ($159/mo billed annually)
+                  </span>
                 </p>
                 <p className="mt-0.5 text-forge-muted">2,000 CUs/mo · 4 concurrent runners</p>
               </div>
@@ -289,7 +292,7 @@ export function BillingPage({ workerUrlOverride }: { workerUrlOverride?: string 
                 type="button"
                 onClick={() => handleUpgrade('growth')}
                 disabled={busy}
-                className="btn-press inline-flex h-8 items-center justify-center gap-1 rounded-[4px] bg-forge-accent px-3 font-semibold text-white hover:brightness-110"
+                className="btn-press inline-flex h-8 items-center justify-center gap-1 rounded-none bg-forge-accent px-3 font-semibold text-white hover:brightness-110"
               >
                 <span>{stripeEnabled ? 'Upgrade to Growth' : 'Request Founding Access'}</span>
                 <ArrowRight className="h-3 w-3" />
@@ -309,7 +312,7 @@ export function BillingPage({ workerUrlOverride }: { workerUrlOverride?: string 
             </div>
             <AppLink
               to="/demo"
-              className="btn-press mt-4 inline-flex h-8 items-center justify-center gap-1 rounded-[4px] border border-forge-border bg-forge-elevated px-3 font-semibold text-forge-ink hover:border-forge-accent"
+              className="btn-press mt-4 inline-flex h-8 items-center justify-center gap-1 rounded-none border border-forge-border bg-forge-elevated px-3 font-semibold text-forge-ink hover:border-forge-accent"
             >
               <span>Book Demo</span>
               <ArrowRight className="h-3 w-3" aria-hidden="true" />
@@ -317,10 +320,11 @@ export function BillingPage({ workerUrlOverride }: { workerUrlOverride?: string 
           </div>
         </div>
 
-        <p className="rounded-[4px] border border-forge-border bg-forge-surface px-4 py-3 text-[11px] text-forge-muted">
+        <p className="rounded-none border border-forge-border bg-forge-surface px-4 py-3 text-[11px] text-forge-muted">
           <strong className="text-forge-ink">Pre-Checkout Disclosure:</strong> Growth renewals occur
-          automatically at $199/mo unless canceled in Stripe Customer Portal prior to the next
-          billing date; applicable taxes are calculated by Stripe at checkout. Review the{' '}
+          automatically at $199/mo ($159/mo on annual billing) unless canceled in Stripe Customer
+          Portal prior to the next billing date; applicable taxes are calculated by Stripe at
+          checkout. Review the{' '}
           <AppLink to="/refunds" className="text-forge-accent underline">
             Refund &amp; Cancellation Policy
           </AppLink>

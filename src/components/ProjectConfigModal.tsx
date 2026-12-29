@@ -182,7 +182,7 @@ export function ProjectConfigModal({
             type="button"
             onClick={onClose}
             aria-label="Close configuration modal"
-            className="rounded-[3px] p-1.5 text-forge-muted transition hover:bg-forge-elevated hover:text-forge-ink"
+            className="rounded-none p-1.5 text-forge-muted transition hover:bg-forge-elevated hover:text-forge-ink"
           >
             <X className="h-4 w-4" />
           </button>
@@ -193,7 +193,7 @@ export function ProjectConfigModal({
           className="max-h-[80vh] space-y-4 overflow-y-auto p-5 text-xs"
         >
           {formError && (
-            <div className="rounded-[4px] border border-rose-700/40 bg-rose-500/10 px-3 py-2 text-rose-800 dark:text-rose-300">
+            <div className="rounded-none border border-rose-700/40 bg-rose-500/10 px-3 py-2 text-rose-800 dark:text-rose-300">
               {formError}
             </div>
           )}
@@ -209,7 +209,7 @@ export function ProjectConfigModal({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Staging Web Portal"
-                className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
+                className="h-9 w-full rounded-none border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
               />
             </div>
 
@@ -223,7 +223,7 @@ export function ProjectConfigModal({
                 value={baseUrl}
                 onChange={(e) => setBaseUrl(e.target.value)}
                 placeholder="https://staging.app.com"
-                className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 font-mono text-forge-ink outline-none focus:border-forge-accent"
+                className="h-9 w-full rounded-none border border-forge-border bg-forge-bg px-3 font-mono text-forge-ink outline-none focus:border-forge-accent"
               />
             </div>
           </div>
@@ -241,7 +241,7 @@ export function ProjectConfigModal({
               value={allowedDomainsText}
               onChange={(e) => setAllowedDomainsText(e.target.value)}
               placeholder="staging.app.com, auth.staging.app.com"
-              className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 font-mono text-forge-ink outline-none focus:border-forge-accent"
+              className="h-9 w-full rounded-none border border-forge-border bg-forge-bg px-3 font-mono text-forge-ink outline-none focus:border-forge-accent"
             />
             <p className="mt-1 text-[11px] text-forge-muted">
               Hard crawler boundary: prevents navigating outside staging domains or clicking
@@ -249,7 +249,7 @@ export function ProjectConfigModal({
             </p>
           </div>
 
-          <div className="rounded-[4px] border border-forge-border bg-forge-bg p-3.5">
+          <div className="rounded-none border border-forge-border bg-forge-bg p-3.5">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-start gap-2.5">
                 <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
@@ -299,7 +299,7 @@ export function ProjectConfigModal({
               value={storageStateJson}
               onChange={(e) => setStorageStateJson(e.target.value)}
               placeholder='{"cookies": [...], "origins": [{"origin": "https://staging.app.com", "localStorage": [...]}]}'
-              className="w-full rounded-[4px] border border-forge-border bg-forge-bg p-3 font-mono text-[11px] text-forge-ink placeholder:text-forge-muted outline-none focus:border-forge-accent"
+              className="w-full rounded-none border border-forge-border bg-forge-bg p-3 font-mono text-[11px] text-forge-ink placeholder:text-forge-muted outline-none focus:border-forge-accent"
             />
             <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
               {parsedAuth.valid ? (
@@ -317,7 +317,7 @@ export function ProjectConfigModal({
             </div>
 
             {isLocked && (
-              <div className="mt-3 rounded-[4px] border border-amber-700/35 bg-amber-500/10 p-3">
+              <div className="mt-3 rounded-none border border-amber-700/35 bg-amber-500/10 p-3">
                 <p className="font-medium text-amber-800 dark:text-amber-200">
                   Encrypted Storage State is locked. Enter your vault passphrase to view or edit:
                 </p>
@@ -328,12 +328,12 @@ export function ProjectConfigModal({
                     onChange={(e) => setUnlockPassphrase(e.target.value)}
                     placeholder="Enter vault passphrase..."
                     aria-label="Unlock vault passphrase"
-                    className="h-8 flex-1 rounded-[4px] border border-forge-border bg-forge-bg px-3 text-xs text-forge-ink outline-none focus:border-forge-accent"
+                    className="h-8 flex-1 rounded-none border border-forge-border bg-forge-bg px-3 text-xs text-forge-ink outline-none focus:border-forge-accent"
                   />
                   <button
                     type="button"
                     onClick={handleUnlockStoredCredentials}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-[4px] bg-amber-500 px-3 text-xs font-semibold text-slate-950 transition hover:bg-amber-400"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-none bg-amber-500 px-3 text-xs font-semibold text-slate-950 transition hover:bg-amber-400"
                   >
                     <Unlock className="h-3.5 w-3.5" />
                     <span>Unlock</span>
@@ -355,7 +355,7 @@ export function ProjectConfigModal({
                 value={vaultPassphrase}
                 onChange={(e) => setVaultPassphrase(e.target.value)}
                 placeholder="Optional passphrase to protect stored auth cookies/JWTs"
-                className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
+                className="h-9 w-full rounded-none border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
               />
             </div>
           </div>
@@ -371,7 +371,7 @@ export function ProjectConfigModal({
                 value={githubRepo}
                 onChange={(e) => setGithubRepo(e.target.value)}
                 placeholder="your-org/web-app"
-                className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 font-mono text-forge-ink outline-none focus:border-forge-accent"
+                className="h-9 w-full rounded-none border border-forge-border bg-forge-bg px-3 font-mono text-forge-ink outline-none focus:border-forge-accent"
               />
             </div>
 
@@ -388,7 +388,7 @@ export function ProjectConfigModal({
                 value={slackWebhookUrl}
                 onChange={(e) => setSlackWebhookUrl(e.target.value)}
                 placeholder="https://hooks.slack.com/services/..."
-                className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 font-mono text-forge-ink outline-none focus:border-forge-accent"
+                className="h-9 w-full rounded-none border border-forge-border bg-forge-bg px-3 font-mono text-forge-ink outline-none focus:border-forge-accent"
               />
             </div>
           </div>
@@ -403,11 +403,11 @@ export function ProjectConfigModal({
               value={remoteWorkerUrl}
               onChange={(e) => setRemoteWorkerUrl(e.target.value)}
               placeholder="https://shipgage-worker.fly.dev"
-              className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 font-mono text-forge-ink outline-none focus:border-forge-accent"
+              className="h-9 w-full rounded-none border border-forge-border bg-forge-bg px-3 font-mono text-forge-ink outline-none focus:border-forge-accent"
             />
           </div>
 
-          <details className="rounded-[4px] border border-forge-border bg-forge-bg p-3">
+          <details className="rounded-none border border-forge-border bg-forge-bg p-3">
             <summary className="cursor-pointer font-medium text-forge-ink">
               Managed Auto-Login + 2FA TOTP Credentials (optional)
             </summary>
@@ -422,7 +422,7 @@ export function ProjectConfigModal({
                   value={loginUrl}
                   onChange={(e) => setLoginUrl(e.target.value)}
                   placeholder="https://staging.app.com/login"
-                  className="h-8 w-full rounded-[4px] border border-forge-border bg-forge-bg px-2.5 text-xs text-forge-ink outline-none focus:border-forge-accent"
+                  className="h-8 w-full rounded-none border border-forge-border bg-forge-bg px-2.5 text-xs text-forge-ink outline-none focus:border-forge-accent"
                 />
               </div>
               <div>
@@ -435,7 +435,7 @@ export function ProjectConfigModal({
                   value={loginUsername}
                   onChange={(e) => setLoginUsername(e.target.value)}
                   placeholder="qa-bot@yourapp.com"
-                  className="h-8 w-full rounded-[4px] border border-forge-border bg-forge-bg px-2.5 text-xs text-forge-ink outline-none focus:border-forge-accent"
+                  className="h-8 w-full rounded-none border border-forge-border bg-forge-bg px-2.5 text-xs text-forge-ink outline-none focus:border-forge-accent"
                 />
               </div>
               <div>
@@ -448,7 +448,7 @@ export function ProjectConfigModal({
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
                   placeholder="Enter test password"
-                  className="h-8 w-full rounded-[4px] border border-forge-border bg-forge-bg px-2.5 text-xs text-forge-ink outline-none focus:border-forge-accent"
+                  className="h-8 w-full rounded-none border border-forge-border bg-forge-bg px-2.5 text-xs text-forge-ink outline-none focus:border-forge-accent"
                 />
               </div>
               <div>
@@ -461,7 +461,7 @@ export function ProjectConfigModal({
                   value={totpSecret}
                   onChange={(e) => setTotpSecret(e.target.value)}
                   placeholder="JBSWY3DPEHPK3PXP"
-                  className="h-8 w-full rounded-[4px] border border-forge-border bg-forge-bg px-2.5 font-mono text-xs text-forge-ink outline-none focus:border-forge-accent"
+                  className="h-8 w-full rounded-none border border-forge-border bg-forge-bg px-2.5 font-mono text-xs text-forge-ink outline-none focus:border-forge-accent"
                 />
               </div>
             </div>
@@ -482,7 +482,7 @@ export function ProjectConfigModal({
                     });
                     onClose();
                   }}
-                  className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[4px] border border-forge-border bg-forge-elevated px-3 text-xs font-medium text-forge-ink hover:border-forge-accent"
+                  className="btn-press inline-flex h-9 items-center gap-1.5 rounded-none border border-forge-border bg-forge-elevated px-3 text-xs font-medium text-forge-ink hover:border-forge-accent"
                 >
                   <CopyPlus className="h-3.5 w-3.5" />
                   <span>Duplicate</span>
@@ -495,7 +495,7 @@ export function ProjectConfigModal({
                     onDelete(initialProject.id);
                     onClose();
                   }}
-                  className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[4px] border border-rose-700/35 bg-rose-500/10 px-3 text-xs font-medium text-rose-800 hover:bg-rose-500/20 dark:text-rose-300"
+                  className="btn-press inline-flex h-9 items-center gap-1.5 rounded-none border border-rose-700/35 bg-rose-500/10 px-3 text-xs font-medium text-rose-800 hover:bg-rose-500/20 dark:text-rose-300"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   <span>Delete Target</span>
@@ -506,13 +506,13 @@ export function ProjectConfigModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="btn-press h-9 rounded-[4px] border border-forge-border px-4 text-xs font-medium text-forge-muted hover:text-forge-ink"
+                className="btn-press h-9 rounded-none border border-forge-border px-4 text-xs font-medium text-forge-muted hover:text-forge-ink"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="btn-press h-9 rounded-[4px] bg-forge-accent px-4 text-xs font-semibold text-white hover:brightness-110"
+                className="btn-press h-9 rounded-none bg-forge-accent px-4 text-xs font-semibold text-white hover:brightness-110"
               >
                 {mode === 'edit' ? 'Save Configuration' : 'Create Target Project'}
               </button>

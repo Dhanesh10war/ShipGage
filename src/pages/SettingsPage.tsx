@@ -246,7 +246,7 @@ export function SettingsPage({ theme, onToggleTheme }: SettingsPageProps) {
           </div>
           <AppLink
             to="/settings/billing"
-            className="btn-press inline-flex h-8 items-center rounded-[4px] border border-forge-border bg-forge-elevated px-3 text-xs font-medium text-forge-ink hover:border-forge-accent"
+            className="btn-press inline-flex h-8 items-center rounded-none border border-forge-border bg-forge-elevated px-3 text-xs font-medium text-forge-ink hover:border-forge-accent"
           >
             Manage Plan &amp; Billing
           </AppLink>
@@ -296,7 +296,7 @@ export function SettingsPage({ theme, onToggleTheme }: SettingsPageProps) {
         {notice && (
           <div
             role="status"
-            className={`mt-4 rounded-[4px] border px-3.5 py-2.5 text-xs ${
+            className={`mt-4 rounded-none border px-3.5 py-2.5 text-xs ${
               notice.ok
                 ? 'border-emerald-700/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'
                 : 'border-rose-700/35 bg-rose-500/10 text-rose-800 dark:text-rose-200'
@@ -324,7 +324,7 @@ export function SettingsPage({ theme, onToggleTheme }: SettingsPageProps) {
                       setSession(null);
                       setNotice({ ok: true, text: 'Signed out of cloud session.' });
                     }}
-                    className="btn-press inline-flex items-center gap-1 rounded-[3px] border border-forge-border px-2.5 py-1 text-[11px] font-medium text-forge-ink"
+                    className="btn-press inline-flex items-center gap-1 rounded-none border border-forge-border px-2.5 py-1 text-[11px] font-medium text-forge-ink"
                   >
                     <LogOut className="h-3 w-3" />
                     <span>Sign Out</span>
@@ -349,7 +349,7 @@ export function SettingsPage({ theme, onToggleTheme }: SettingsPageProps) {
                     type="text"
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
-                    className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
+                    className="h-9 w-full rounded-none border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
                   />
                 </div>
                 <div>
@@ -361,7 +361,7 @@ export function SettingsPage({ theme, onToggleTheme }: SettingsPageProps) {
                     type="text"
                     value={workspaceName}
                     onChange={(e) => setWorkspaceName(e.target.value)}
-                    className="h-9 w-full rounded-[4px] border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
+                    className="h-9 w-full rounded-none border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
                   />
                 </div>
               </div>
@@ -370,13 +370,13 @@ export function SettingsPage({ theme, onToggleTheme }: SettingsPageProps) {
                 <button
                   type="button"
                   onClick={onToggleTheme}
-                  className="btn-press h-9 rounded-[4px] border border-forge-border bg-forge-elevated px-3 font-medium text-forge-ink"
+                  className="btn-press h-9 rounded-none border border-forge-border bg-forge-elevated px-3 font-medium text-forge-ink"
                 >
                   Theme: {theme === 'dark' ? 'Dark Mode' : 'Light Mode'}
                 </button>
                 <button
                   type="submit"
-                  className="btn-press h-9 rounded-[4px] bg-forge-accent px-4 font-semibold text-white hover:brightness-110"
+                  className="btn-press h-9 rounded-none bg-forge-accent px-4 font-semibold text-white hover:brightness-110"
                 >
                   Save Profile
                 </button>
@@ -409,7 +409,7 @@ export function SettingsPage({ theme, onToggleTheme }: SettingsPageProps) {
                 <button
                   type="button"
                   onClick={handlePurgeRuns}
-                  className="btn-press inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-rose-700/35 bg-rose-500/10 px-3 font-medium text-rose-800 hover:bg-rose-500/20 dark:text-rose-300"
+                  className="btn-press inline-flex h-8 items-center gap-1.5 rounded-none border border-rose-700/35 bg-rose-500/10 px-3 font-medium text-rose-800 hover:bg-rose-500/20 dark:text-rose-300"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   <span>Clear Run Cache</span>
@@ -427,7 +427,7 @@ export function SettingsPage({ theme, onToggleTheme }: SettingsPageProps) {
                 <button
                   type="button"
                   onClick={handleToggleTelemetryOptOut}
-                  className="btn-press h-8 rounded-[4px] border border-forge-border bg-forge-surface px-3 font-medium text-forge-ink hover:border-forge-accent"
+                  className="btn-press h-8 rounded-none border border-forge-border bg-forge-surface px-3 font-medium text-forge-ink hover:border-forge-accent"
                 >
                   {telemetryOptedOut ? 'Telemetry Disabled (Enable)' : 'Opt Out & Clear'}
                 </button>
@@ -446,7 +446,7 @@ export function SettingsPage({ theme, onToggleTheme }: SettingsPageProps) {
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteStep('none')}
-                      className="h-8 rounded-[4px] border border-forge-border px-2.5 text-xs text-forge-muted hover:text-forge-ink"
+                      className="h-8 rounded-none border border-forge-border px-2.5 text-xs text-forge-muted hover:text-forge-ink"
                     >
                       Cancel
                     </button>
@@ -454,7 +454,7 @@ export function SettingsPage({ theme, onToggleTheme }: SettingsPageProps) {
                   <button
                     type="button"
                     onClick={handleDeleteAllLocalData}
-                    className="btn-press inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-rose-700/40 bg-rose-500/15 px-3 font-semibold text-rose-800 hover:bg-rose-500/25 dark:text-rose-200"
+                    className="btn-press inline-flex h-8 items-center gap-1.5 rounded-none border border-rose-700/40 bg-rose-500/15 px-3 font-semibold text-rose-800 hover:bg-rose-500/25 dark:text-rose-200"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>
@@ -480,7 +480,7 @@ export function SettingsPage({ theme, onToggleTheme }: SettingsPageProps) {
                         setSession(null);
                         setNotice({ ok: true, text: 'Cleared Supabase client storage.' });
                       }}
-                      className="btn-press h-8 rounded-[4px] border border-forge-border px-3 font-medium text-forge-ink"
+                      className="btn-press h-8 rounded-none border border-forge-border px-3 font-medium text-forge-ink"
                     >
                       Disconnect
                     </button>
@@ -505,7 +505,7 @@ export function SettingsPage({ theme, onToggleTheme }: SettingsPageProps) {
                         type="button"
                         disabled={busy}
                         onClick={handleDeleteCloudWorkspaceData}
-                        className="btn-press inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-rose-700/40 bg-rose-500/15 px-3 font-semibold text-rose-800 hover:bg-rose-500/25 disabled:opacity-60 dark:text-rose-200"
+                        className="btn-press inline-flex h-8 items-center gap-1.5 rounded-none border border-rose-700/40 bg-rose-500/15 px-3 font-semibold text-rose-800 hover:bg-rose-500/25 disabled:opacity-60 dark:text-rose-200"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>
@@ -547,13 +547,13 @@ export function SettingsPage({ theme, onToggleTheme }: SettingsPageProps) {
                     onChange={(e) => setInviteEmail(e.target.value)}
                     placeholder="teammate@company.com or Supabase UUID"
                     aria-label="Teammate email or user ID"
-                    className="h-9 min-w-[200px] flex-1 rounded-[4px] border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
+                    className="h-9 min-w-[200px] flex-1 rounded-none border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
                   />
                   <select
                     aria-label="Member role"
                     value={inviteRole}
                     onChange={(e) => setInviteRole(e.target.value as 'ADMIN' | 'MEMBER')}
-                    className="h-9 rounded-[4px] border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
+                    className="h-9 rounded-none border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
                   >
                     <option value="ADMIN">Admin</option>
                     <option value="MEMBER">Member</option>
@@ -561,7 +561,7 @@ export function SettingsPage({ theme, onToggleTheme }: SettingsPageProps) {
                   <button
                     type="submit"
                     disabled={busy}
-                    className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[4px] bg-forge-accent px-4 font-semibold text-white hover:brightness-110 disabled:opacity-60"
+                    className="btn-press inline-flex h-9 items-center gap-1.5 rounded-none bg-forge-accent px-4 font-semibold text-white hover:brightness-110 disabled:opacity-60"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>Send Invite</span>
@@ -576,7 +576,7 @@ export function SettingsPage({ theme, onToggleTheme }: SettingsPageProps) {
                         className="panel-inset flex items-center justify-between px-3 py-2"
                       >
                         <span className="font-mono text-[11px] text-forge-ink">{m.userId}</span>
-                        <span className="rounded-[3px] border border-forge-border bg-forge-surface px-2 py-0.5 font-mono text-[10px]">
+                        <span className="rounded-none border border-forge-border bg-forge-surface px-2 py-0.5 font-mono text-[10px]">
                           {m.role}
                         </span>
                       </li>
@@ -590,7 +590,7 @@ export function SettingsPage({ theme, onToggleTheme }: SettingsPageProps) {
                           <span className="h-1.5 w-1.5 bg-forge-passed" />
                           {inv.email}
                         </span>
-                        <span className="rounded-[3px] border border-forge-border bg-forge-surface px-2 py-0.5 font-mono text-[10px] text-forge-muted">
+                        <span className="rounded-none border border-forge-border bg-forge-surface px-2 py-0.5 font-mono text-[10px] text-forge-muted">
                           {inv.role}
                         </span>
                       </li>
@@ -610,13 +610,13 @@ export function SettingsPage({ theme, onToggleTheme }: SettingsPageProps) {
                     value={newKeyName}
                     onChange={(e) => setNewKeyName(e.target.value)}
                     aria-label="New CI API key label"
-                    className="h-9 min-w-[200px] flex-1 rounded-[4px] border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
+                    className="h-9 min-w-[200px] flex-1 rounded-none border border-forge-border bg-forge-bg px-3 text-forge-ink outline-none focus:border-forge-accent"
                   />
                   <button
                     type="button"
                     onClick={handleCreateApiKey}
                     disabled={busy}
-                    className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[4px] border border-forge-border bg-forge-elevated px-3 font-semibold text-forge-ink hover:border-forge-accent"
+                    className="btn-press inline-flex h-9 items-center gap-1.5 rounded-none border border-forge-border bg-forge-elevated px-3 font-semibold text-forge-ink hover:border-forge-accent"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>Generate Key</span>
@@ -624,7 +624,7 @@ export function SettingsPage({ theme, onToggleTheme }: SettingsPageProps) {
                 </div>
 
                 {revealedKey && (
-                  <div className="rounded-[4px] border border-emerald-700/35 bg-emerald-500/10 p-3 font-mono text-[11px] text-emerald-800 dark:text-emerald-200">
+                  <div className="rounded-none border border-emerald-700/35 bg-emerald-500/10 p-3 font-mono text-[11px] text-emerald-800 dark:text-emerald-200">
                     {revealedKey}
                   </div>
                 )}

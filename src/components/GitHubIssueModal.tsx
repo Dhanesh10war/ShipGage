@@ -105,7 +105,7 @@ export function GitHubIssueModal({
             <button
               type="button"
               onClick={handleCopy}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-forge-border bg-forge-elevated px-3 text-xs font-medium text-forge-ink transition hover:border-forge-accent"
+              className="inline-flex h-8 items-center gap-1.5 rounded-none border border-forge-border bg-forge-elevated px-3 text-xs font-medium text-forge-ink transition hover:border-forge-accent"
             >
               {copied ? (
                 <Check className="h-3.5 w-3.5 text-emerald-500" />
@@ -120,7 +120,7 @@ export function GitHubIssueModal({
                 href={toSafeHttpUrl(githubNewUrl)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-8 items-center gap-1.5 rounded-[4px] bg-forge-accent px-3 text-xs font-semibold text-white transition hover:opacity-90"
+                className="inline-flex h-8 items-center gap-1.5 rounded-none bg-forge-accent px-3 text-xs font-semibold text-white transition hover:opacity-90"
               >
                 <span>Open GitHub</span>
                 <ExternalLink className="h-3.5 w-3.5" />
@@ -131,7 +131,7 @@ export function GitHubIssueModal({
               type="button"
               onClick={onClose}
               aria-label="Close GitHub issue modal"
-              className="rounded-[3px] p-1.5 text-forge-muted transition hover:bg-forge-elevated hover:text-forge-ink"
+              className="rounded-none p-1.5 text-forge-muted transition hover:bg-forge-elevated hover:text-forge-ink"
             >
               <X className="h-4 w-4" />
             </button>
@@ -149,14 +149,14 @@ export function GitHubIssueModal({
               value={githubToken}
               onChange={(e) => setGithubToken(e.target.value)}
               placeholder="ghp_... (optional if server GITHUB_TOKEN is set)"
-              className="h-8 min-w-[240px] flex-1 rounded-[4px] border border-forge-border bg-forge-surface px-2.5 text-xs text-forge-ink outline-none focus:border-forge-accent"
+              className="h-8 min-w-[240px] flex-1 rounded-none border border-forge-border bg-forge-surface px-2.5 text-xs text-forge-ink outline-none focus:border-forge-accent"
             />
             {project?.githubRepo && (
               <button
                 type="button"
                 onClick={handlePublishViaApi}
                 disabled={publishing}
-                className="inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-emerald-700/40 bg-emerald-500/15 px-3 font-medium text-emerald-800 transition hover:bg-emerald-500/25 disabled:opacity-60 dark:text-emerald-200"
+                className="inline-flex h-8 items-center gap-1.5 rounded-none border border-emerald-700/40 bg-emerald-500/15 px-3 font-medium text-emerald-800 transition hover:bg-emerald-500/25 disabled:opacity-60 dark:text-emerald-200"
               >
                 <Send className="h-3.5 w-3.5" />
                 <span>{publishing ? 'Creating...' : 'Create Issue via API'}</span>
@@ -165,7 +165,7 @@ export function GitHubIssueModal({
           </div>
           {publishResult && (
             <div
-              className={`mt-2 flex items-center justify-between rounded-[4px] border px-2.5 py-1.5 ${
+              className={`mt-2 flex items-center justify-between rounded-none border px-2.5 py-1.5 ${
                 publishResult.ok
                   ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                   : 'border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-300'

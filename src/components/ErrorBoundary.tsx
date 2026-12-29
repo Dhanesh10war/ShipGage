@@ -67,7 +67,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           </p>
           <pre
             data-testid="error-boundary-detail"
-            className="mt-3 max-h-32 overflow-auto rounded-[3px] border border-forge-border bg-forge-bg p-2.5 font-mono text-[11px] text-rose-400"
+            className="mt-3 max-h-32 overflow-auto rounded-none border border-forge-border bg-forge-bg p-2.5 font-mono text-[11px] text-rose-400"
           >
             {import.meta.env.PROD
               ? `Reference ID: ${this.state.refId || 'ERR-RUNTIME'}. Retry rendering or clear cached run data.`
@@ -77,7 +77,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <button
               type="button"
               onClick={this.handleRetry}
-              className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[3px] bg-forge-accent px-3.5 text-xs font-semibold text-white hover:brightness-110"
+              className="btn-press inline-flex h-9 items-center gap-1.5 rounded-none bg-forge-accent px-3.5 text-xs font-semibold text-white hover:brightness-110"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Retry Workspace</span>
@@ -85,7 +85,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <button
               type="button"
               onClick={this.handleResetLocalCache}
-              className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[3px] border border-forge-border bg-forge-elevated px-3.5 text-xs font-medium text-forge-ink hover:border-rose-500/50"
+              className="btn-press inline-flex h-9 items-center gap-1.5 rounded-none border border-forge-border bg-forge-elevated px-3.5 text-xs font-medium text-forge-ink hover:border-rose-500/50"
             >
               <Trash2 className="h-3.5 w-3.5 text-rose-400" />
               <span>Reset Cached Runs</span>

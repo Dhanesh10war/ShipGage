@@ -35,7 +35,7 @@ export function HelpWidget() {
   };
 
   return (
-    <div className="relative flex justify-end border-t border-forge-border bg-forge-surface px-4 py-2.5 lg:fixed lg:bottom-4 lg:left-4 lg:z-40 lg:block lg:border-t-0 lg:bg-transparent lg:p-0">
+    <div className="relative flex justify-end border-t border-forge-border bg-forge-surface px-4 py-2.5 lg:fixed lg:bottom-4 lg:right-4 lg:z-40 lg:block lg:border-t-0 lg:bg-transparent lg:p-0">
       {open && (
         <div
           role="dialog"
@@ -51,7 +51,7 @@ export function HelpWidget() {
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close help widget"
-              className="rounded p-1 text-forge-muted hover:bg-forge-elevated hover:text-forge-ink"
+              className="rounded-none p-1 text-forge-muted hover:bg-forge-elevated hover:text-forge-ink"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -63,7 +63,7 @@ export function HelpWidget() {
                 <Terminal className="h-3.5 w-3.5 text-sky-500" />
                 <span>Private-VPC CLI Quick Start</span>
               </p>
-              <code className="mt-1.5 block overflow-x-auto rounded bg-forge-surface px-2 py-1.5 font-mono text-[10px] text-forge-accent">
+              <code className="mt-1.5 block overflow-x-auto rounded-none bg-forge-surface px-2 py-1.5 font-mono text-[10px] text-forge-accent">
                 npx {BRAND.cliBin} --url https://staging.app.com --fail-on-defect
               </code>
             </div>
@@ -84,7 +84,7 @@ export function HelpWidget() {
             </div>
 
             {submitted ? (
-              <div className="rounded-[4px] border border-emerald-700/35 bg-emerald-500/10 p-3 text-emerald-800 dark:text-emerald-200">
+              <div className="rounded-none border border-emerald-700/35 bg-emerald-500/10 p-3 text-emerald-800 dark:text-emerald-200">
                 <p className="font-semibold">Feedback Saved</p>
                 <p className="mt-1 text-[11px]">
                   Thanks for helping prioritize the {BRAND.name} roadmap.
@@ -107,7 +107,7 @@ export function HelpWidget() {
                     aria-label="Feedback category"
                     value={category}
                     onChange={(e) => setCategory(e.target.value as 'bug' | 'feature' | 'docs')}
-                    className="h-6 rounded-[3px] border border-forge-border bg-forge-bg px-1.5 text-[11px] text-forge-ink outline-none"
+                    className="h-7 rounded-none border border-forge-border bg-forge-bg px-1.5 text-[11px] text-forge-ink outline-none"
                   >
                     <option value="feature">Feature Idea</option>
                     <option value="bug">Bug Report</option>
@@ -120,11 +120,11 @@ export function HelpWidget() {
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="Request an integration, report an edge case, or share feedback..."
-                  className="w-full rounded-[4px] border border-forge-border bg-forge-bg p-2 text-xs text-forge-ink outline-none focus:border-forge-accent"
+                  className="w-full rounded-none border border-forge-border bg-forge-bg p-2 text-xs text-forge-ink outline-none focus:border-forge-accent"
                 />
                 <button
                   type="submit"
-                  className="btn-press inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[4px] bg-forge-accent text-xs font-semibold text-white hover:brightness-110"
+                  className="btn-press inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-none bg-forge-accent text-xs font-semibold text-white hover:brightness-110"
                 >
                   <Send className="h-3 w-3" />
                   <span>Submit Feedback</span>
@@ -139,7 +139,7 @@ export function HelpWidget() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label="Help and Feedback"
-        className="btn-press inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-forge-border bg-forge-surface px-3 text-xs font-medium text-forge-ink hover:border-forge-accent"
+        className="btn-press inline-flex h-8 items-center gap-1.5 rounded-none border border-forge-border bg-forge-surface px-3 text-xs font-medium text-forge-ink hover:border-forge-accent"
       >
         <HelpCircle className="h-3.5 w-3.5 text-forge-accent" />
         <span className="hidden sm:inline">Help &amp; Feedback</span>

@@ -79,7 +79,7 @@ export function HeroQuickstartBar() {
         <div
           role="tablist"
           aria-label="Quickstart integration stack"
-          className="flex min-w-0 flex-1 flex-nowrap items-center gap-3 overflow-x-auto sm:gap-4"
+          className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 sm:flex-nowrap sm:gap-4"
         >
           {STACK_MODES.map((stack, idx) => {
             const active = stack.id === current.id;

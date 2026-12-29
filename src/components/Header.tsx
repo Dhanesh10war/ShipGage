@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
-  ChevronDown,
   Command,
+  ListFilter,
   Moon,
   Play,
   Plus,
@@ -111,19 +111,28 @@ export function Header({
           <AppLink
             to="/"
             title={`${BRAND.name} Home`}
-            className="flex items-center gap-2 rounded-[3px] outline-none focus-visible:ring-2 focus-visible:ring-forge-accent"
+            className="flex items-center gap-2 rounded-none outline-none focus-visible:ring-2 focus-visible:ring-forge-accent"
           >
             <BrandMark size={18} className="h-[18px] w-[18px] shrink-0" />
-            <h1 className="font-display text-[17px] font-semibold tracking-tight text-forge-ink">
-              {BRAND.name}
+            <h1
+              aria-label={BRAND.name}
+              className="font-display text-[17px] font-light tracking-[-0.03em] text-forge-ink"
+            >
+              {BRAND.name === 'ShipGage' ? (
+                <span aria-hidden="true">
+                  Ship<span className="text-[#6366F1]">Gage</span>
+                </span>
+              ) : (
+                BRAND.name
+              )}
             </h1>
           </AppLink>
           <div className="flex flex-wrap items-center gap-3">
-            <span className="hidden font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-forge-muted md:inline-block">
+            <span className="hidden font-mono text-[10px] font-light uppercase tracking-[0.12em] text-forge-muted md:inline-block">
               Early Access
             </span>
             <span
-              className="hidden items-center gap-1.5 font-mono text-[11px] text-forge-muted xl:inline-flex"
+              className="hidden items-center gap-1.5 font-mono text-[11px] text-forge-muted md:inline-flex"
               title="Execution runtime engine"
             >
               <span
@@ -163,7 +172,7 @@ export function Header({
         <div className="flex w-full flex-wrap items-center justify-end gap-2 lg:w-auto">
           <div
             ref={manageContainerRef}
-            className="relative flex w-full items-center rounded-[2px] border border-forge-border bg-forge-bg p-0.5 sm:w-auto"
+            className="relative flex w-full items-center gap-0.5 rounded-none border border-forge-border bg-forge-bg p-0.5 sm:w-auto"
           >
             <label className="sr-only" htmlFor="project-switcher">
               Select Target Project
@@ -173,7 +182,7 @@ export function Header({
               value={selectedProject?.id ?? ''}
               disabled={projects.length === 0}
               onChange={(e) => onSelectProject(e.target.value)}
-              className="h-7 min-w-0 flex-1 rounded-[2px] bg-transparent px-2 text-xs font-medium text-forge-ink outline-none disabled:text-forge-muted sm:w-[200px] sm:flex-initial lg:w-[220px]"
+              className="h-8 min-w-0 flex-1 rounded-none bg-transparent px-2 text-xs font-medium text-forge-ink outline-none disabled:text-forge-muted sm:w-[200px] sm:flex-initial lg:w-[220px]"
             >
               {projects.length === 0 ? (
                 <option value="" className="bg-forge-surface text-forge-muted">
@@ -194,7 +203,7 @@ export function Header({
                 onClick={() => onDeleteProject(selectedProject.id)}
                 aria-label={`Remove selected target ${selectedProject.name}`}
                 title={`Remove ${selectedProject.name}`}
-                className="btn-press inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] text-forge-muted hover:bg-rose-500/15 hover:text-rose-700 dark:hover:text-rose-300"
+                className="btn-press inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-none text-forge-muted hover:bg-rose-500/15 hover:text-rose-700 dark:hover:text-rose-300"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -208,14 +217,14 @@ export function Header({
                 aria-haspopup="dialog"
                 aria-label="Manage target URLs"
                 title="Manage and bulk-remove target URLs"
-                className={`btn-press inline-flex h-7 shrink-0 items-center gap-1 rounded-[3px] px-2 text-xs font-medium ${
+                className={`btn-press inline-flex h-8 shrink-0 items-center gap-1 rounded-none px-2 text-xs font-medium ${
                   manageOpen
                     ? 'bg-forge-elevated text-forge-ink'
                     : 'text-forge-muted hover:bg-forge-elevated hover:text-forge-ink'
                 }`}
               >
+                <ListFilter className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="hidden xl:inline">Manage</span>
-                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             )}
 
@@ -225,7 +234,8 @@ export function Header({
               type="button"
               onClick={() => onOpenConfig(selectedProject ? 'edit' : 'create')}
               disabled={!selectedProject}
-              className="btn-press inline-flex h-7 shrink-0 items-center gap-1 rounded-[3px] px-2 text-xs font-medium text-forge-muted hover:bg-forge-elevated hover:text-forge-ink disabled:cursor-not-allowed disabled:opacity-45"
+              aria-label="Configure selected target project"
+              className="btn-press inline-flex h-8 shrink-0 items-center gap-1 rounded-none px-2 text-xs font-medium text-forge-muted hover:bg-forge-elevated hover:text-forge-ink disabled:cursor-not-allowed disabled:opacity-45"
               title="Configure selected target project"
             >
               <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -235,7 +245,8 @@ export function Header({
             <button
               type="button"
               onClick={() => onOpenConfig('create')}
-              className="btn-press inline-flex h-7 shrink-0 items-center gap-1 rounded-[3px] px-2 text-xs font-medium text-forge-muted hover:bg-forge-elevated hover:text-forge-ink"
+              aria-label="Add new target application"
+              className="btn-press inline-flex h-8 shrink-0 items-center gap-1 rounded-none px-2 text-xs font-medium text-forge-muted hover:bg-forge-elevated hover:text-forge-ink"
               title="Add new target application"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -261,7 +272,7 @@ export function Header({
                     type="button"
                     onClick={() => setManageOpen(false)}
                     aria-label="Close target manager"
-                    className="rounded-[3px] p-1 text-forge-muted hover:bg-forge-elevated hover:text-forge-ink"
+                    className="rounded-none p-1 text-forge-muted hover:bg-forge-elevated hover:text-forge-ink"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -273,7 +284,7 @@ export function Header({
                       <button
                         type="button"
                         onClick={() => onBulkDeleteProjects(duplicateIds)}
-                        className="btn-press inline-flex h-7 items-center gap-1 rounded-[3px] border border-amber-700/35 bg-amber-500/10 px-2 text-[11px] font-medium text-amber-800 hover:bg-amber-500/20 dark:text-amber-300"
+                        className="btn-press inline-flex h-7 items-center gap-1 rounded-none border border-amber-700/35 bg-amber-500/10 px-2 text-[11px] font-medium text-amber-800 hover:bg-amber-500/20 dark:text-amber-300"
                       >
                         <Trash2 className="h-3 w-3" aria-hidden="true" />
                         <span>Remove Duplicates ({duplicateIds.length})</span>
@@ -283,7 +294,7 @@ export function Header({
                       <button
                         type="button"
                         onClick={() => onBulkDeleteProjects(demoIds)}
-                        className="btn-press inline-flex h-7 items-center gap-1 rounded-[3px] border border-rose-700/35 bg-rose-500/10 px-2 text-[11px] font-medium text-rose-800 hover:bg-rose-500/20 dark:text-rose-300"
+                        className="btn-press inline-flex h-7 items-center gap-1 rounded-none border border-rose-700/35 bg-rose-500/10 px-2 text-[11px] font-medium text-rose-800 hover:bg-rose-500/20 dark:text-rose-300"
                       >
                         <Trash2 className="h-3 w-3" aria-hidden="true" />
                         <span>Clear Demo URLs ({demoIds.length})</span>
@@ -293,7 +304,7 @@ export function Header({
                       <button
                         type="button"
                         onClick={onRestoreDemoProjects}
-                        className="btn-press inline-flex h-7 items-center gap-1 rounded-[3px] border border-forge-border bg-forge-surface px-2 text-[11px] font-medium text-forge-muted hover:text-forge-ink"
+                        className="btn-press inline-flex h-7 items-center gap-1 rounded-none border border-forge-border bg-forge-surface px-2 text-[11px] font-medium text-forge-muted hover:text-forge-ink"
                       >
                         <RotateCcw className="h-3 w-3" aria-hidden="true" />
                         <span>Restore Demo URLs</span>
@@ -329,7 +340,7 @@ export function Header({
                             <div className="flex items-center gap-1.5">
                               <span className="truncate font-medium text-forge-ink">{p.name}</span>
                               {p.mockTargetId && (
-                                <span className="shrink-0 rounded-[2px] border border-forge-border bg-forge-bg px-1 py-0.5 font-mono text-[9px] uppercase text-forge-muted">
+                                <span className="shrink-0 rounded-none border border-forge-border bg-forge-bg px-1 py-0.5 font-mono text-[9px] uppercase text-forge-muted">
                                   Demo
                                 </span>
                               )}
@@ -345,7 +356,7 @@ export function Header({
                               onClick={() => onDeleteProject(p.id)}
                               aria-label={`Remove ${p.name} (${p.baseUrl})`}
                               title={`Remove ${p.baseUrl}`}
-                              className="btn-press inline-flex h-7 shrink-0 items-center gap-1 rounded-[3px] border border-rose-700/30 bg-rose-500/10 px-2 text-[11px] font-medium text-rose-800 hover:bg-rose-500/20 dark:text-rose-300"
+                              className="btn-press inline-flex h-7 shrink-0 items-center gap-1 rounded-none border border-rose-700/30 bg-rose-500/10 px-2 text-[11px] font-medium text-rose-800 hover:bg-rose-500/20 dark:text-rose-300"
                             >
                               <Trash2 className="h-3 w-3" aria-hidden="true" />
                               <span>Remove</span>
@@ -366,10 +377,10 @@ export function Header({
               onClick={onOpenCommandPalette}
               aria-label="Open command palette"
               title="Command Palette (Ctrl/Cmd + K)"
-              className="btn-press inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-forge-border bg-forge-elevated px-2.5 text-xs font-medium text-forge-muted hover:border-forge-accent/60 hover:text-forge-ink"
+              className="btn-press inline-flex h-8 items-center gap-1.5 rounded-none border border-forge-border bg-forge-elevated px-2.5 text-xs font-medium text-forge-muted hover:border-forge-accent/60 hover:text-forge-ink"
             >
               <Command className="h-3.5 w-3.5" />
-              <kbd className="hidden rounded-[2px] border border-forge-border bg-forge-bg px-1 py-0.5 font-mono text-[10px] text-forge-muted md:inline">
+              <kbd className="hidden rounded-none border border-forge-border bg-forge-bg px-1 py-0.5 font-mono text-[10px] text-forge-muted md:inline">
                 K
               </kbd>
             </button>
@@ -381,7 +392,7 @@ export function Header({
               onClick={onToggleTheme}
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
               title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-              className="btn-press inline-flex h-8 w-8 items-center justify-center rounded-[4px] border border-forge-border bg-forge-elevated text-forge-muted hover:border-forge-accent/60 hover:text-forge-ink"
+              className="btn-press inline-flex h-8 w-8 items-center justify-center rounded-none border border-forge-border bg-forge-elevated text-forge-muted hover:border-forge-accent/60 hover:text-forge-ink"
             >
               {theme === 'dark' ? (
                 <Sun className="h-3.5 w-3.5" />
@@ -395,7 +406,7 @@ export function Header({
             <button
               type="button"
               onClick={onOpenCloudSync}
-              className={`btn-press inline-flex h-8 items-center gap-1.5 rounded-[4px] border px-2.5 text-xs font-medium ${
+              className={`btn-press inline-flex h-8 items-center gap-1.5 rounded-none border px-2.5 text-xs font-medium ${
                 cloudConnected
                   ? 'border-emerald-700/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300'
                   : 'border-forge-border bg-forge-elevated text-forge-muted hover:border-forge-accent/60 hover:text-forge-ink'
@@ -413,7 +424,7 @@ export function Header({
             <button
               type="button"
               onClick={onAbortAudit}
-              className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[4px] border border-rose-700/50 bg-rose-700 px-3.5 text-xs font-semibold text-white hover:bg-rose-600"
+              className="btn-press inline-flex h-9 items-center gap-1.5 rounded-none border border-rose-700/50 bg-rose-700 px-3.5 font-mono text-[11px] font-light uppercase tracking-[0.08em] text-white hover:bg-rose-600"
             >
               <Square className="h-3 w-3 fill-current" />
               <span>Abort</span>
@@ -423,7 +434,7 @@ export function Header({
               type="button"
               onClick={onRunAudit}
               disabled={isRunning || !selectedProject}
-              className="btn-press inline-flex h-9 items-center gap-1.5 rounded-[4px] bg-forge-accent px-4 text-xs font-semibold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+              className="btn-press inline-flex h-9 items-center gap-1.5 rounded-none bg-forge-accent px-4 font-mono text-[11px] font-light uppercase tracking-[0.08em] text-white hover:brightness-110 active:bg-[#4338CA] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
               <span>{isRunning ? 'Running...' : 'Run Audit'}</span>
