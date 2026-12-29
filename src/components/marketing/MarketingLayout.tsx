@@ -125,13 +125,6 @@ export function MarketingLayout({
         onSelect: () => navigate('/cookies'),
       },
       {
-        id: 'nav-500',
-        label: 'System 500 Recovery View',
-        hint: '/500',
-        section: 'System',
-        onSelect: () => navigate('/500'),
-      },
-      {
         id: 'theme-toggle',
         label: `Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Theme`,
         section: 'Preferences',
@@ -147,12 +140,12 @@ export function MarketingLayout({
     <div className="min-h-screen bg-forge-bg text-forge-ink">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-[3px] focus:bg-forge-accent focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-none focus:bg-forge-accent focus:px-3 focus:py-2 focus:font-mono focus:text-[11px] focus:font-light focus:uppercase focus:tracking-[0.1em] focus:text-white"
       >
         Skip to main content
       </a>
 
-      <header className="sticky top-0 z-30 h-14 border-b border-forge-border bg-forge-bg/90">
+      <header className="sticky top-0 z-30 h-14 border-b border-forge-border bg-forge-bg/[0.97]">
         <div className="mx-auto flex h-full max-w-[1152px] items-center justify-between gap-2 px-[clamp(20px,5vw,64px)]">
           <div className="flex min-w-0 items-center gap-4 lg:gap-6">
             <AppLink to="/" className="flex shrink-0 items-center gap-2 sm:gap-2.5">
@@ -261,7 +254,7 @@ export function MarketingLayout({
                   key={item.to}
                   to={item.to}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`rounded-[3px] px-3 py-2 text-xs font-medium ${
+                  className={`rounded-none px-3 py-2 font-mono text-[11px] font-light uppercase tracking-[0.1em] ${
                     normalizedActive === item.to
                       ? 'bg-forge-elevated text-forge-ink'
                       : 'text-forge-muted hover:bg-forge-elevated hover:text-forge-ink'
@@ -273,7 +266,7 @@ export function MarketingLayout({
               <AppLink
                 to="/login"
                 onClick={() => setMobileMenuOpen(false)}
-                className="rounded-[3px] px-3 py-2 text-xs font-medium text-forge-muted hover:bg-forge-elevated hover:text-forge-ink"
+                className="rounded-none px-3 py-2 font-mono text-[11px] font-light uppercase tracking-[0.1em] text-forge-muted hover:bg-forge-elevated hover:text-forge-ink"
               >
                 Sign In
               </AppLink>
@@ -286,117 +279,125 @@ export function MarketingLayout({
         {children}
       </main>
 
-      <footer className="border-t border-forge-border bg-forge-surface px-[clamp(20px,5vw,64px)] py-12 font-mono text-[11px] font-light uppercase tracking-[0.08em] text-forge-muted">
+      <footer className="border-t border-forge-border bg-forge-surface px-[clamp(20px,5vw,64px)] py-12 text-forge-muted">
         <div className="mx-auto max-w-[1152px]">
           <div className="grid grid-cols-1 gap-8 border-b border-forge-border pb-10 sm:grid-cols-2 lg:grid-cols-12">
             {/* Brand & Identity */}
-            <div className="space-y-2 lg:col-span-4">
+            <div className="space-y-2.5 lg:col-span-4">
               <div className="flex items-center gap-2">
                 <BrandMark size={18} className="h-4 w-4 shrink-0" />
-                <span className="font-display text-sm font-semibold text-forge-ink">
-                  {BRAND.name}
+                <span className="font-display text-base font-light tracking-[-0.03em] text-forge-ink">
+                  {BRAND.name === 'ShipGage' ? (
+                    <>
+                      Ship<span className="text-[#6366F1]">Gage</span>
+                    </>
+                  ) : (
+                    BRAND.name
+                  )}
                 </span>
               </div>
-              <p className="max-w-xs text-xs leading-relaxed text-forge-muted">
+              <p className="max-w-xs text-[13px] font-light leading-[1.6] text-forge-muted">
                 Autonomous browser verification via accessibility trees, 2/2 isolated replay gates,
                 and standalone Playwright synthesis.
               </p>
-              <p className="pt-1 font-mono text-[11px] text-forge-muted">
+              <p className="pt-1 font-mono text-[11px] font-light uppercase tracking-[0.08em] text-forge-muted">
                 Operator: {BRAND.legalEntity} · {BRAND.legalAddress}
               </p>
-              <p className="font-mono text-[11px] text-forge-muted">
+              <p className="font-mono text-[11px] font-light tracking-[0.04em] text-forge-muted">
                 Support: {BRAND.supportEmail}
               </p>
             </div>
 
             {/* Col 1: Product */}
-            <div className="space-y-2.5 lg:col-span-2">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-forge-ink">
+            <div className="space-y-3 lg:col-span-2">
+              <p className="font-mono text-[11px] font-light uppercase tracking-[0.1em] text-forge-ink">
                 Product
               </p>
-              <nav aria-label="Footer product navigation" className="flex flex-col gap-2">
-                <AppLink to="/" className="hover:text-forge-ink">
+              <nav
+                aria-label="Footer product navigation"
+                className="flex flex-col gap-2 text-[13px] font-light"
+              >
+                <AppLink to="/" className="transition-colors hover:text-forge-ink">
                   Overview
                 </AppLink>
-                <AppLink to="/platform" className="hover:text-forge-ink">
+                <AppLink to="/platform" className="transition-colors hover:text-forge-ink">
                   Platform Engine
                 </AppLink>
-                <AppLink to="/features" className="hover:text-forge-ink">
+                <AppLink to="/features" className="transition-colors hover:text-forge-ink">
                   Capabilities Spec
                 </AppLink>
-                <AppLink to="/pricing" className="hover:text-forge-ink">
+                <AppLink to="/pricing" className="transition-colors hover:text-forge-ink">
                   Pricing &amp; CUs
                 </AppLink>
-                <AppLink to="/dashboard" className="hover:text-forge-ink">
+                <AppLink to="/dashboard" className="transition-colors hover:text-forge-ink">
                   Open Workbench
                 </AppLink>
               </nav>
             </div>
 
             {/* Col 2: Resources */}
-            <div className="space-y-2.5 lg:col-span-3">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-forge-ink">
+            <div className="space-y-3 lg:col-span-3">
+              <p className="font-mono text-[11px] font-light uppercase tracking-[0.1em] text-forge-ink">
                 Resources
               </p>
-              <nav aria-label="Footer resources navigation" className="flex flex-col gap-2">
-                <AppLink to="/docs" className="hover:text-forge-ink">
+              <nav
+                aria-label="Footer resources navigation"
+                className="flex flex-col gap-2 text-[13px] font-light"
+              >
+                <AppLink to="/docs" className="transition-colors hover:text-forge-ink">
                   Documentation &amp; CLI
                 </AppLink>
-                <AppLink to="/docs#ci-gate" className="hover:text-forge-ink">
+                <AppLink to="/docs#ci-gate" className="transition-colors hover:text-forge-ink">
                   GitHub Action Setup
                 </AppLink>
-                <AppLink to="/docs#mcp-server" className="hover:text-forge-ink">
+                <AppLink to="/docs#mcp-server" className="transition-colors hover:text-forge-ink">
                   MCP Stdio Tools
                 </AppLink>
-                <AppLink to="/demo" className="hover:text-forge-ink">
+                <AppLink to="/demo" className="transition-colors hover:text-forge-ink">
                   Book Technical Walkthrough
                 </AppLink>
-                <AppLink to="/onboarding" className="hover:text-forge-ink">
+                <AppLink to="/onboarding" className="transition-colors hover:text-forge-ink">
                   CI Onboarding Generator
                 </AppLink>
               </nav>
             </div>
 
             {/* Col 3: Security & Legal */}
-            <div className="space-y-2.5 lg:col-span-3">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-forge-ink">
+            <div className="space-y-3 lg:col-span-3">
+              <p className="font-mono text-[11px] font-light uppercase tracking-[0.1em] text-forge-ink">
                 Trust, Legal &amp; Data
               </p>
-              <nav aria-label="Footer legal navigation" className="flex flex-col gap-2">
-                <AppLink to="/security" className="hover:text-forge-ink">
+              <nav
+                aria-label="Footer legal navigation"
+                className="flex flex-col gap-2 text-[13px] font-light"
+              >
+                <AppLink to="/security" className="transition-colors hover:text-forge-ink">
                   Security Architecture
                 </AppLink>
-                <AppLink to="/terms" className="hover:text-forge-ink">
+                <AppLink to="/terms" className="transition-colors hover:text-forge-ink">
                   Terms of Service
                 </AppLink>
-                <AppLink to="/privacy" className="hover:text-forge-ink">
+                <AppLink to="/privacy" className="transition-colors hover:text-forge-ink">
                   Privacy &amp; Data Retention
                 </AppLink>
-                <AppLink to="/cookies" className="hover:text-forge-ink">
+                <AppLink to="/cookies" className="transition-colors hover:text-forge-ink">
                   Cookies &amp; Storage
                 </AppLink>
-                <AppLink to="/refunds" className="hover:text-forge-ink">
+                <AppLink to="/refunds" className="transition-colors hover:text-forge-ink">
                   Refund &amp; Billing Policy
                 </AppLink>
-                <AppLink to="/settings" className="hover:text-forge-ink">
+                <AppLink to="/settings" className="transition-colors hover:text-forge-ink">
                   Account &amp; Data Deletion
                 </AppLink>
               </nav>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-4 pt-6 font-mono text-[11px] text-forge-muted">
+          <div className="flex flex-wrap items-center justify-between gap-4 pt-6 font-mono text-[11px] font-light uppercase tracking-[0.1em] text-forge-muted">
             <span>
               {BRAND.name} · MIT Open CLI / Commercial Cloud Runner · Zero Advertising Trackers
             </span>
-            <div className="flex items-center gap-4">
-              <AppLink to="/404-check" className="hover:text-forge-ink">
-                System 404
-              </AppLink>
-              <AppLink to="/500" className="hover:text-forge-ink">
-                System 500
-              </AppLink>
-            </div>
+            <span>PLAYWRIGHT + CHROMIUM · NODE 20+</span>
           </div>
         </div>
       </footer>

@@ -128,7 +128,7 @@ export function HomePage({ theme, onToggleTheme }: HomePageProps) {
       <section
         onPointerMove={handleHeroPointerMove}
         onPointerLeave={handleHeroPointerLeave}
-        className="relative flex min-h-[100svh] flex-col justify-end overflow-hidden border-b border-forge-border bg-forge-bg"
+        className="relative flex min-h-[calc(100svh-56px)] flex-col justify-end overflow-hidden border-b border-forge-border bg-forge-bg"
       >
         <ShaderRibbonHero probeMode={probeMode} pointerRef={pointerRef} />
 
@@ -144,7 +144,7 @@ export function HomePage({ theme, onToggleTheme }: HomePageProps) {
           }}
         />
 
-        <div className="relative z-10 mx-auto w-full max-w-[1152px] px-[clamp(20px,5vw,64px)] pb-12 pt-28">
+        <div className="relative z-10 mx-auto w-full max-w-[1152px] px-[clamp(20px,5vw,64px)] pb-10 pt-16">
           {/* Hairline-ruled mono metadata row */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-forge-border pb-3 font-mono text-[11px] font-light uppercase tracking-[0.1em] text-forge-ink/75">
             <span>AUTONOMOUS BROWSER QA · REPLAY 2/2 · EXPORT .SPEC.TS</span>

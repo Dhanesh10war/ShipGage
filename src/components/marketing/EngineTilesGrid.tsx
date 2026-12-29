@@ -12,28 +12,28 @@ const ENGINE_TILES: readonly EngineTileSpec[] = [
     index: '01',
     title: 'ARIA Graph Traversal',
     description:
-      'Maps live interactive roles across DOM trees and pierced shadow roots, avoiding brittle CSS selectors.',
+      'Maps live roles across DOM trees and shadow roots, skipping fragile CSS selectors.',
     kind: 'waveform',
   },
   {
     index: '02',
     title: '2/2 Replay Quarantine',
     description:
-      'Re-runs every candidate defect twice inside fresh isolated contexts to filter transient CI flakiness.',
+      'Re-runs every defect across two isolated contexts to eliminate transient flakiness.',
     kind: 'blocks',
   },
   {
     index: '03',
     title: 'Multi-Vector Probes',
     description:
-      'Captures runtime crashes, HTTP 5xx payloads, GraphQL errors inside 200 OK responses, and 390px overlaps.',
+      'Catches JS crashes, HTTP 5xx payloads, GraphQL 200 errors, and 390px layout overlaps.',
     kind: 'lines',
   },
   {
     index: '04',
     title: 'Spec & Patch Synthesis',
     description:
-      'Outputs runnable ARIA-first .spec.ts files, JUnit XML suites, and bounded <= 40-line fix diffs.',
+      'Outputs runnable .spec.ts tests, JUnit XML suites, and bounded <= 40-line fix diffs.',
     kind: 'ring',
   },
 ];
