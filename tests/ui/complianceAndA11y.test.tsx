@@ -44,14 +44,14 @@ describe('Compliance, Consent, Deletion & WCAG AA Accessibility', () => {
     // Light mode: ink & muted on warm architectural surface/elevated, white on accent
     expect(contrastRatio([24, 23, 20], [250, 249, 246])).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio([92, 89, 82], [235, 231, 223])).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio([255, 255, 255], [15, 76, 129])).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio([15, 76, 129], [235, 231, 223])).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio([255, 255, 255], [67, 56, 202])).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio([67, 56, 202], [235, 231, 223])).toBeGreaterThanOrEqual(4.5);
 
-    // Dark mode: calibrated #0F1217 / #161B23 surfaces, crisp ink/muted, accent link blue
-    expect(contrastRatio([242, 240, 235], [15, 18, 23])).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio([156, 163, 175], [22, 27, 35])).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio([255, 255, 255], [14, 90, 138])).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio([96, 178, 232], [22, 27, 35])).toBeGreaterThanOrEqual(4.5);
+    // Dark mode: calibrated #0A0A0A / #18181B ground/panel, muted #A1A1AA, indigo CTA #4F46E5, link #818CF8
+    expect(contrastRatio([255, 255, 255], [10, 10, 10])).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio([161, 161, 170], [24, 24, 27])).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio([255, 255, 255], [79, 70, 229])).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio([129, 140, 248], [24, 24, 27])).toBeGreaterThanOrEqual(4.5);
   });
 
   it('renders Privacy, Terms, Cookie/Storage, and Refund policies with operator placeholders', () => {
@@ -208,6 +208,14 @@ describe('Compliance, Consent, Deletion & WCAG AA Accessibility', () => {
     // Global Cmd+K / Ctrl+K palette on public marketing pages
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
     expect(screen.getByRole('dialog', { name: /Command Palette/i })).toBeInTheDocument();
+
+    // New landing bands (01 Engine tiles, 02 Spectrum field + Hz readout, 03 Stats, 04 Native FAQ)
+    expect(screen.getByText(/01 · ENGINE/i)).toBeInTheDocument();
+    expect(screen.getByText(/ARIA Graph Traversal/i)).toBeInTheDocument();
+    expect(screen.getByText(/ISOLATED TRACE BAND 16%–44%/i)).toBeInTheDocument();
+    expect(screen.getByText(/118\.4 HZ/i)).toBeInTheDocument();
+    expect(screen.getByText(/04 · FAQ/i)).toBeInTheDocument();
+    expect(screen.getByText(/Ship every release with proof\./i)).toBeInTheDocument();
   });
 
   it('renders branded 404 page with navigation recovery actions', () => {

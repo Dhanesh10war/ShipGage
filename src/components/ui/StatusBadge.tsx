@@ -52,7 +52,7 @@ export function StatusBadge({ tone, label, className = '' }: StatusBadgeProps) {
   const cfg = STYLE_MAP[tone];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${cfg.badge} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-none border px-2 py-0.5 font-mono text-[10px] font-light uppercase tracking-[0.1em] ${cfg.badge} ${className}`}
     >
       <GeometricMarker shape={cfg.shape} />
       <span>{label}</span>

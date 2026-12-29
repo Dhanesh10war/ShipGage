@@ -38,10 +38,10 @@ export function CodeBlock({
   const lines = code.replace(/\n$/, '').split('\n');
 
   return (
-    <div className={`overflow-hidden rounded-[3px] border border-forge-border ${className}`}>
+    <div className={`overflow-hidden rounded-none border border-forge-border ${className}`}>
       <div className="flex items-center justify-between gap-2 border-b border-forge-border bg-forge-elevated px-3 py-2">
         <div className="flex items-center gap-2 font-mono text-[11px] text-forge-muted">
-          <span className="rounded-[2px] border border-forge-border bg-forge-bg px-1.5 py-0.5 text-[10px] uppercase text-forge-accent">
+          <span className="rounded-none border border-forge-border bg-forge-bg px-1.5 py-0.5 text-[10px] uppercase text-forge-accent">
             {language}
           </span>
           {title && <span className="truncate text-forge-ink">{title}</span>}

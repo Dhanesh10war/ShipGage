@@ -74,7 +74,7 @@ export function HeroQuickstartBar() {
   };
 
   return (
-    <div className="rounded-[3px] border border-forge-border bg-forge-surface">
+    <div className="rounded-none border border-forge-border bg-forge-surface">
       <div className="flex items-center justify-between gap-2 border-b border-forge-border px-3">
         <div
           role="tablist"

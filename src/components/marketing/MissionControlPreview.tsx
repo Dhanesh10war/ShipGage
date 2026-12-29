@@ -332,7 +332,7 @@ export function MissionControlPreview() {
   ] as const;
 
   return (
-    <div className="rounded-[3px] border border-forge-border bg-forge-surface">
+    <div className="rounded-none border border-forge-border bg-forge-surface">
       {/* Top Console Status Bar & Lifecycle Surface Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-forge-border px-4 text-xs">
         <div className="flex items-center gap-2 py-2.5">

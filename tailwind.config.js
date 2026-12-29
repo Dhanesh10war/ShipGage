@@ -6,9 +6,8 @@ export default {
     extend: {
       fontFamily: {
         display: [
+          '"Inter"',
           '"IBM Plex Sans"',
-          '"Plus Jakarta Sans"',
-          '"Instrument Sans"',
           'ui-sans-serif',
           'system-ui',
           '-apple-system',
@@ -17,9 +16,8 @@ export default {
           'sans-serif',
         ],
         sans: [
+          '"Inter"',
           '"IBM Plex Sans"',
-          '"Plus Jakarta Sans"',
-          '"Instrument Sans"',
           'ui-sans-serif',
           'system-ui',
           '-apple-system',
@@ -46,6 +44,8 @@ export default {
           secondary: 'rgb(var(--forge-secondary) / <alpha-value>)',
           muted: 'rgb(var(--forge-muted) / <alpha-value>)',
           accent: 'rgb(var(--forge-accent) / <alpha-value>)',
+          indigo: '#6366F1',
+          'indigo-deep': '#4338CA',
           passed: '#059669',
           failed: '#E11D48',
           running: '#0284C7',

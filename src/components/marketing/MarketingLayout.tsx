@@ -152,15 +152,21 @@ export function MarketingLayout({
         Skip to main content
       </a>
 
-      <header className="sticky top-0 z-30 h-14 border-b border-forge-border bg-forge-surface">
-        <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6">
+      <header className="sticky top-0 z-30 h-14 border-b border-forge-border bg-forge-bg/90">
+        <div className="mx-auto flex h-full max-w-[1152px] items-center justify-between gap-2 px-[clamp(20px,5vw,64px)]">
           <div className="flex min-w-0 items-center gap-4 lg:gap-6">
             <AppLink to="/" className="flex shrink-0 items-center gap-2 sm:gap-2.5">
               <BrandMark size={20} className="h-5 w-5 shrink-0" />
-              <span className="font-display text-base font-semibold tracking-tight text-forge-ink sm:text-lg">
-                {BRAND.name}
+              <span className="font-display text-base font-light tracking-[-0.03em] text-forge-ink sm:text-lg">
+                {BRAND.name === 'ShipGage' ? (
+                  <>
+                    Ship<span className="text-[#6366F1]">Gage</span>
+                  </>
+                ) : (
+                  BRAND.name
+                )}
               </span>
-              <span className="hidden font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-forge-muted xl:inline-block">
+              <span className="hidden font-mono text-[11px] font-light uppercase tracking-[0.1em] text-forge-muted xl:inline-block">
                 / v2 Gate
               </span>
             </AppLink>
@@ -175,9 +181,9 @@ export function MarketingLayout({
                   <AppLink
                     key={item.to}
                     to={item.to}
-                    className={`border-b-2 py-4 text-xs font-medium transition-colors ${
+                    className={`border-b-2 py-4 font-mono text-[11px] font-light uppercase tracking-[0.1em] transition-colors ${
                       active
-                        ? 'border-forge-accent text-forge-ink'
+                        ? 'border-[#6366F1] text-forge-ink'
                         : 'border-transparent text-forge-muted hover:text-forge-ink'
                     }`}
                   >
@@ -193,7 +199,7 @@ export function MarketingLayout({
               type="button"
               onClick={() => setPaletteOpen(true)}
               aria-label="Open quick navigation palette (Ctrl+K)"
-              className="btn-press hidden h-8 items-center gap-1.5 rounded-[3px] border border-forge-border bg-forge-bg px-2.5 font-mono text-[11px] text-forge-muted hover:border-forge-accent/60 hover:text-forge-ink lg:inline-flex"
+              className="btn-press hidden h-8 items-center gap-1.5 rounded-none border border-forge-border bg-forge-surface px-2.5 font-mono text-[11px] font-light uppercase tracking-[0.1em] text-forge-muted hover:border-forge-accent/60 hover:text-forge-ink lg:inline-flex"
             >
               <Command className="h-3 w-3" aria-hidden="true" />
               <span>Cmd+K</span>
@@ -203,7 +209,7 @@ export function MarketingLayout({
               type="button"
               onClick={onToggleTheme}
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-              className="btn-press inline-flex h-8 w-8 items-center justify-center rounded-[3px] border border-forge-border bg-forge-elevated text-forge-muted hover:border-forge-accent/60 hover:text-forge-ink"
+              className="btn-press inline-flex h-8 w-8 items-center justify-center rounded-none border border-forge-border bg-forge-surface text-forge-muted hover:border-forge-accent/60 hover:text-forge-ink"
             >
               {theme === 'dark' ? (
                 <Sun className="h-3.5 w-3.5" aria-hidden="true" />
@@ -214,14 +220,14 @@ export function MarketingLayout({
 
             <AppLink
               to="/login"
-              className="hidden h-8 shrink-0 items-center whitespace-nowrap rounded-[3px] border border-forge-border bg-forge-elevated px-3 text-xs font-medium text-forge-ink hover:border-forge-accent/60 sm:inline-flex"
+              className="hidden h-8 shrink-0 items-center whitespace-nowrap rounded-none border border-forge-border bg-forge-surface px-3 font-mono text-[11px] font-light uppercase tracking-[0.1em] text-forge-ink hover:border-forge-accent/60 sm:inline-flex"
             >
               Sign In
             </AppLink>
 
             <AppLink
               to="/dashboard"
-              className="btn-press inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-[3px] bg-forge-accent px-2.5 text-[11px] font-semibold text-white hover:brightness-110 sm:gap-1.5 sm:px-3.5 sm:text-xs"
+              className="btn-press inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-none bg-forge-accent px-2.5 font-mono text-[11px] font-light uppercase tracking-[0.1em] text-white hover:brightness-110 active:bg-[#4338CA] sm:gap-1.5 sm:px-3.5"
             >
               <span>Open Workbench</span>
               <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -233,7 +239,7 @@ export function MarketingLayout({
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-marketing-nav"
               aria-label="Toggle navigation menu"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-[3px] border border-forge-border bg-forge-elevated text-forge-muted md:hidden"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-none border border-forge-border bg-forge-surface text-forge-muted md:hidden"
             >
               {mobileMenuOpen ? (
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -280,8 +286,8 @@ export function MarketingLayout({
         {children}
       </main>
 
-      <footer className="border-t border-forge-border bg-forge-surface px-4 py-12 text-xs text-forge-muted sm:px-6">
-        <div className="mx-auto max-w-7xl">
+      <footer className="border-t border-forge-border bg-forge-surface px-[clamp(20px,5vw,64px)] py-12 font-mono text-[11px] font-light uppercase tracking-[0.08em] text-forge-muted">
+        <div className="mx-auto max-w-[1152px]">
           <div className="grid grid-cols-1 gap-8 border-b border-forge-border pb-10 sm:grid-cols-2 lg:grid-cols-12">
             {/* Brand & Identity */}
             <div className="space-y-2 lg:col-span-4">

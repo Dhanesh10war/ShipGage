@@ -26,7 +26,7 @@ export function CopyPill({ text, label = 'Copy', ariaLabel, className = '' }: Co
       type="button"
       onClick={handleCopy}
       aria-label={ariaLabel || `${label} to clipboard`}
-      className={`btn-press inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border border-forge-border bg-forge-elevated px-2.5 font-mono text-[11px] font-medium text-forge-ink hover:border-forge-accent/70 ${className}`}
+      className={`btn-press inline-flex h-7 shrink-0 items-center gap-1.5 rounded-none border border-forge-border bg-forge-elevated px-2.5 font-mono text-[11px] font-light text-forge-ink hover:border-forge-accent/70 ${className}`}
     >
       {copied ? (
         <>
