@@ -39,6 +39,7 @@ export async function verifyDefectWithReplayGate(params: {
   replayExecutor: ReplayExecutor;
   requiredPasses?: number;
   routeStats?: RouteFlakeInput | null;
+  parallel?: boolean;
 }): Promise<ReplayGateResult> {
   const policy = params.routeStats
     ? determineReplayPolicy({ routeStats: params.routeStats })
@@ -49,57 +50,55 @@ export async function verifyDefectWithReplayGate(params: {
   );
   let successfulReplays = 0;
 
-  for (let attempt = 1; attempt <= requiredPasses; attempt++) {
-    const outcome = await params.replayExecutor(
-      params.candidate.reproductionSteps,
-      params.candidate,
-      attempt
+  const buildResult = (
+    verificationStatus: VerificationStatus,
+    reproductionCount: number
+  ): ReplayGateResult => {
+    const reproducedSuccessfully = verificationStatus === 'VERIFIED_DEFECT';
+    const defect = materializeDefect(params.candidate, {
+      id: params.defectId,
+      testRunId: params.testRunId,
+      projectId: params.projectId,
+      verificationStatus,
+      reproductionCount,
+      reproducedSuccessfully,
+      flakeScore: policy?.flakeScore,
+      flakeSampleSize: policy?.sampleSize,
+    });
+    return {
+      verificationStatus,
+      reproductionCount,
+      requiredPasses,
+      reproducedSuccessfully,
+      flakeScore: policy?.flakeScore,
+      sampleSize: policy?.sampleSize,
+      defect,
+    };
+  };
+
+  if (params.parallel && requiredPasses > 1) {
+    const outcomes = await Promise.all(
+      Array.from({ length: requiredPasses }, (_, idx) =>
+        params.replayExecutor(params.candidate.reproductionSteps, params.candidate, idx + 1)
+      )
     );
-
-    if (!outcome.reproduced) {
-      const defect = materializeDefect(params.candidate, {
-        id: params.defectId,
-        testRunId: params.testRunId,
-        projectId: params.projectId,
-        verificationStatus: 'INTERMITTENT_WARNING',
-        reproductionCount: successfulReplays,
-        reproducedSuccessfully: false,
-        flakeScore: policy?.flakeScore,
-        flakeSampleSize: policy?.sampleSize,
-      });
-
-      return {
-        verificationStatus: 'INTERMITTENT_WARNING',
-        reproductionCount: successfulReplays,
-        requiredPasses,
-        reproducedSuccessfully: false,
-        flakeScore: policy?.flakeScore,
-        sampleSize: policy?.sampleSize,
-        defect,
-      };
+    successfulReplays = outcomes.filter((o) => o.reproduced).length;
+    if (successfulReplays < requiredPasses) {
+      return buildResult('INTERMITTENT_WARNING', successfulReplays);
     }
-
-    successfulReplays += 1;
+  } else {
+    for (let attempt = 1; attempt <= requiredPasses; attempt++) {
+      const outcome = await params.replayExecutor(
+        params.candidate.reproductionSteps,
+        params.candidate,
+        attempt
+      );
+      if (!outcome.reproduced) {
+        return buildResult('INTERMITTENT_WARNING', successfulReplays);
+      }
+      successfulReplays += 1;
+    }
   }
 
-  const defect = materializeDefect(params.candidate, {
-    id: params.defectId,
-    testRunId: params.testRunId,
-    projectId: params.projectId,
-    verificationStatus: 'VERIFIED_DEFECT',
-    reproductionCount: successfulReplays,
-    reproducedSuccessfully: true,
-    flakeScore: policy?.flakeScore,
-    flakeSampleSize: policy?.sampleSize,
-  });
-
-  return {
-    verificationStatus: 'VERIFIED_DEFECT',
-    reproductionCount: successfulReplays,
-    requiredPasses,
-    reproducedSuccessfully: true,
-    flakeScore: policy?.flakeScore,
-    sampleSize: policy?.sampleSize,
-    defect,
-  };
+  return buildResult('VERIFIED_DEFECT', successfulReplays);
 }

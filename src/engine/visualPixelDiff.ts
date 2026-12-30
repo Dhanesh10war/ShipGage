@@ -33,49 +33,72 @@ export function compareRgbaPixelBuffers(
   const totalPixels = Math.max(1, width * height);
   const len = Math.min(beforeRgba.length, afterRgba.length, totalPixels * 4);
   const heatmapRgba = new Uint8ClampedArray(totalPixels * 4);
+  const threshold3 = threshold * 3;
+  const hasMasks = Boolean(masks && masks.length > 0 && width > 0);
   let mismatchCount = 0;
   let comparedPixels = 0;
 
-  for (let i = 0; i < len; i += 4) {
-    const pxIndex = i / 4;
-    const py = Math.floor(pxIndex / width);
-    const px = pxIndex % width;
+  if (!hasMasks) {
+    for (let i = 0; i < len; i += 4) {
+      comparedPixels += 1;
+      const sumDelta =
+        Math.abs(beforeRgba[i] - afterRgba[i]) +
+        Math.abs(beforeRgba[i + 1] - afterRgba[i + 1]) +
+        Math.abs(beforeRgba[i + 2] - afterRgba[i + 2]);
 
-    if (isPixelMasked(px, py, masks)) {
-      const luma = Math.round(
-        afterRgba[i] * 0.3 + afterRgba[i + 1] * 0.59 + afterRgba[i + 2] * 0.11
-      );
-      const dimmed = Math.round(luma * 0.28);
-      heatmapRgba[i] = dimmed;
-      heatmapRgba[i + 1] = dimmed;
-      heatmapRgba[i + 2] = dimmed;
-      heatmapRgba[i + 3] = 255;
-      continue;
+      if (sumDelta > threshold3) {
+        mismatchCount += 1;
+        heatmapRgba[i] = 244;
+        heatmapRgba[i + 1] = 63;
+        heatmapRgba[i + 2] = 94;
+        heatmapRgba[i + 3] = 235;
+      } else {
+        const luma = (afterRgba[i] * 77 + afterRgba[i + 1] * 150 + afterRgba[i + 2] * 29) >> 8;
+        const dimmed = (luma * 97) >> 8;
+        heatmapRgba[i] = dimmed;
+        heatmapRgba[i + 1] = dimmed;
+        heatmapRgba[i + 2] = dimmed;
+        heatmapRgba[i + 3] = 255;
+      }
     }
+  } else {
+    let px = 0;
+    let py = 0;
+    for (let i = 0; i < len; i += 4) {
+      if (isPixelMasked(px, py, masks)) {
+        const luma = (afterRgba[i] * 77 + afterRgba[i + 1] * 150 + afterRgba[i + 2] * 29) >> 8;
+        const dimmed = (luma * 72) >> 8;
+        heatmapRgba[i] = dimmed;
+        heatmapRgba[i + 1] = dimmed;
+        heatmapRgba[i + 2] = dimmed;
+        heatmapRgba[i + 3] = 255;
+      } else {
+        comparedPixels += 1;
+        const sumDelta =
+          Math.abs(beforeRgba[i] - afterRgba[i]) +
+          Math.abs(beforeRgba[i + 1] - afterRgba[i + 1]) +
+          Math.abs(beforeRgba[i + 2] - afterRgba[i + 2]);
 
-    comparedPixels += 1;
-    const dr = Math.abs(beforeRgba[i] - afterRgba[i]);
-    const dg = Math.abs(beforeRgba[i + 1] - afterRgba[i + 1]);
-    const db = Math.abs(beforeRgba[i + 2] - afterRgba[i + 2]);
-    const delta = (dr + dg + db) / 3;
-
-    if (delta > threshold) {
-      mismatchCount += 1;
-      // Vivid rose/magenta diff pixel
-      heatmapRgba[i] = 244;
-      heatmapRgba[i + 1] = 63;
-      heatmapRgba[i + 2] = 94;
-      heatmapRgba[i + 3] = 235;
-    } else {
-      // Dimmed grayscale context so changed pixels pop clearly
-      const luma = Math.round(
-        afterRgba[i] * 0.3 + afterRgba[i + 1] * 0.59 + afterRgba[i + 2] * 0.11
-      );
-      const dimmed = Math.round(luma * 0.38);
-      heatmapRgba[i] = dimmed;
-      heatmapRgba[i + 1] = dimmed;
-      heatmapRgba[i + 2] = dimmed;
-      heatmapRgba[i + 3] = 255;
+        if (sumDelta > threshold3) {
+          mismatchCount += 1;
+          heatmapRgba[i] = 244;
+          heatmapRgba[i + 1] = 63;
+          heatmapRgba[i + 2] = 94;
+          heatmapRgba[i + 3] = 235;
+        } else {
+          const luma = (afterRgba[i] * 77 + afterRgba[i + 1] * 150 + afterRgba[i + 2] * 29) >> 8;
+          const dimmed = (luma * 97) >> 8;
+          heatmapRgba[i] = dimmed;
+          heatmapRgba[i + 1] = dimmed;
+          heatmapRgba[i + 2] = dimmed;
+          heatmapRgba[i + 3] = 255;
+        }
+      }
+      px += 1;
+      if (px === width) {
+        px = 0;
+        py += 1;
+      }
     }
   }
 

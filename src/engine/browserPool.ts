@@ -1,6 +1,31 @@
 import { chromium, type Browser } from 'playwright';
 import { resolveChromiumExecutable } from './telemetryCollector';
 
+export const HEADLESS_CHROMIUM_ARGS = [
+  '--disable-dev-shm-usage',
+  '--disable-background-timer-throttling',
+  '--disable-backgrounding-occluded-windows',
+  '--disable-renderer-backgrounding',
+  '--no-first-run',
+  '--no-default-browser-check',
+  '--disable-extensions',
+  '--disable-component-update',
+  '--disable-sync',
+  '--metrics-recording-only',
+] as const;
+
+/**
+ * Returns tuned Playwright Chromium launch options shared by pooled and one-off audits.
+ */
+export function getPlaywrightLaunchOptions() {
+  const executablePath = resolveChromiumExecutable();
+  return {
+    headless: true as const,
+    args: [...HEADLESS_CHROMIUM_ARGS],
+    ...(executablePath ? { executablePath } : { channel: 'chromium' }),
+  };
+}
+
 export interface BrowserPoolOptions {
   /** Recycle warm browser after this many acquisitions to prevent Chromium heap creep. Default 25. */
   maxJobsPerBrowser?: number;
@@ -64,11 +89,7 @@ export class BrowserPool {
     this.launcher =
       options.launcher ??
       (() => {
-        const executablePath = resolveChromiumExecutable();
-        return chromium.launch({
-          headless: true,
-          ...(executablePath ? { executablePath } : { channel: 'chromium' }),
-        });
+        return chromium.launch(getPlaywrightLaunchOptions());
       });
   }
 
@@ -167,6 +188,16 @@ export class BrowserPool {
         }
       },
     };
+  }
+
+  async warmup(): Promise<void> {
+    if (this.isEntryHealthy(this.current)) return;
+    const entry = await this.launchFreshEntry();
+    if (!this.current) {
+      this.current = entry;
+    } else if (entry !== this.current) {
+      await entry.browser.close().catch(() => {});
+    }
   }
 
   getStats(): BrowserPoolStats {

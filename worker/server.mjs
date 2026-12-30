@@ -110,8 +110,16 @@ export async function createWorkerServer(options = {}) {
       res.end('Not Found');
     });
 
+    probeServer.keepAliveTimeout = 65_000;
+    probeServer.headersTimeout = 66_000;
+
+    if (env.QAFORGE_BROWSER_POOL !== 'false' && env.QAFORGE_WARMUP_BROWSER !== 'false') {
+      void engine.sharedBrowserPool?.warmup?.().catch(() => {});
+    }
+
     probeServer.on('close', () => {
       void executor?.stop().finally(() => {
+        void engine.sharedBrowserPool?.closeAll?.().catch(() => {});
         if (ownsBroker) return broker.close();
       });
     });
@@ -120,6 +128,14 @@ export async function createWorkerServer(options = {}) {
   }
 
   const control = createControlServer({ engine, broker, env, telemetry });
+
+  if (
+    role === 'all' &&
+    env.QAFORGE_BROWSER_POOL !== 'false' &&
+    env.QAFORGE_WARMUP_BROWSER !== 'false'
+  ) {
+    void engine.sharedBrowserPool?.warmup?.().catch(() => {});
+  }
 
   if (broker && (role === 'control' || role === 'all')) {
     reaper = startLeaseReaper({

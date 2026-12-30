@@ -177,9 +177,11 @@ export function createPostgresBroker(config) {
     config.pool ||
     new Pool({
       connectionString: config.connectionString,
-      max: config.max ?? 10,
+      max: config.max ?? Number(process.env.QAFORGE_PG_POOL_MAX || 20),
       connectionTimeoutMillis: config.connectionTimeoutMs ?? 5_000,
       idleTimeoutMillis: 30_000,
+      statement_timeout: Number(process.env.QAFORGE_PG_STATEMENT_TIMEOUT_MS || 15_000),
+      query_timeout: Number(process.env.QAFORGE_PG_QUERY_TIMEOUT_MS || 15_000),
       ...(ssl ? { ssl } : {}),
     });
   pool.on('error', () => {

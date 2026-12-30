@@ -268,9 +268,9 @@ async function uploadRunArtifactsViaScratchMultipart({
     }
   }
 
-  // Bounded parallel upload concurrency (3 concurrent streams per job)
+  // Bounded parallel upload concurrency (4 concurrent streams per job)
   let nextIdx = 0;
-  const workerCount = Math.min(3, uploadTasks.length);
+  const workerCount = Math.min(4, uploadTasks.length);
   await Promise.all(
     Array.from({ length: workerCount }, async () => {
       while (nextIdx < uploadTasks.length) {
@@ -408,7 +408,7 @@ export function startExecutor(options) {
         Boolean(options.engine?.isFeatureEnabled?.('FF_ENGINE_V2', env));
 
       // Moat Loop Activation: pre-load historical route flake stats, approved visual baselines,
-      // and human-triaged policy suppressions before running the Playwright audit.
+      // and human-triaged policy suppressions concurrently before running the Playwright audit.
       /** @type {Record<string, any> | undefined} */
       let preloadedRouteStats = claimed.options?.routeStatsByRoute;
       /** @type {string[] | undefined} */
@@ -417,57 +417,68 @@ export function startExecutor(options) {
       let approvedBaselinesByKey = claimed.options?.approvedBaselinesByKey;
 
       if (pgPool && hasUuidProject) {
-        if (!preloadedRouteStats) {
-          preloadedRouteStats = await fetchRouteStatsForProject(pgPool, claimed.projectId).catch(
-            () => undefined
-          );
-        }
-        if (!preloadedSuppressed) {
-          preloadedSuppressed = await fetchSuppressedSignaturesForProject(
-            pgPool,
-            claimed.projectId
-          ).catch(() => undefined);
-        }
-        if (
+        const shouldLoadBaselines =
           engineV2Active &&
           !approvedBaselinesByKey &&
-          typeof options.engine?.loadApprovedBaselinesForProjectSql === 'function'
-        ) {
-          const approvedRows = await options.engine
-            .loadApprovedBaselinesForProjectSql(pgPool, claimed.projectId, 'chromium')
-            .catch(() => []);
+          typeof options.engine?.loadApprovedBaselinesForProjectSql === 'function';
+
+        const [fetchedStats, fetchedSuppressed, approvedRows] = await Promise.all([
+          !preloadedRouteStats
+            ? fetchRouteStatsForProject(pgPool, claimed.projectId).catch(() => undefined)
+            : Promise.resolve(preloadedRouteStats),
+          !preloadedSuppressed
+            ? fetchSuppressedSignaturesForProject(pgPool, claimed.projectId).catch(() => undefined)
+            : Promise.resolve(preloadedSuppressed),
+          shouldLoadBaselines
+            ? options.engine
+                .loadApprovedBaselinesForProjectSql(pgPool, claimed.projectId, 'chromium')
+                .catch(() => [])
+            : Promise.resolve(null),
+        ]);
+        preloadedRouteStats = fetchedStats;
+        preloadedSuppressed = fetchedSuppressed;
+
+        if (Array.isArray(approvedRows)) {
           /** @type {Record<string, any>} */
           const baselineMap = {};
           const fetchImpl = options.fetchFn ?? globalThis.fetch;
-          for (const row of approvedRows) {
-            let dataUrl = row.screenshotDataUrl;
-            if (
-              !dataUrl &&
-              r2Config &&
-              typeof options.engine?.createR2PresignedGetUrl === 'function'
-            ) {
-              try {
-                const signedUrl = await options.engine.createR2PresignedGetUrl({
-                  config: r2Config,
-                  objectKey: row.r2Key,
-                  expiresInSec: 120,
-                });
-                const imgRes = await fetchImpl(signedUrl, {
-                  signal: AbortSignal.timeout(4_000),
-                });
-                if (imgRes.ok) {
-                  const arrBuf = await imgRes.arrayBuffer();
-                  dataUrl = `data:image/png;base64,${Buffer.from(arrBuf).toString('base64')}`;
+          let rowIdx = 0;
+          const hydrateConcurrency = Math.min(4, Math.max(1, approvedRows.length));
+          await Promise.all(
+            Array.from({ length: hydrateConcurrency }, async () => {
+              while (rowIdx < approvedRows.length) {
+                const row = approvedRows[rowIdx];
+                rowIdx += 1;
+                let dataUrl = row.screenshotDataUrl;
+                if (
+                  !dataUrl &&
+                  r2Config &&
+                  typeof options.engine?.createR2PresignedGetUrl === 'function'
+                ) {
+                  try {
+                    const signedUrl = await options.engine.createR2PresignedGetUrl({
+                      config: r2Config,
+                      objectKey: row.r2Key,
+                      expiresInSec: 120,
+                    });
+                    const imgRes = await fetchImpl(signedUrl, {
+                      signal: AbortSignal.timeout(4_000),
+                    });
+                    if (imgRes.ok) {
+                      const arrBuf = await imgRes.arrayBuffer();
+                      dataUrl = `data:image/png;base64,${Buffer.from(arrBuf).toString('base64')}`;
+                    }
+                  } catch {
+                    // Skip hydrating inaccessible baseline image rather than failing the audit
+                  }
                 }
-              } catch {
-                // Skip hydrating inaccessible baseline image rather than failing the audit
+                baselineMap[`${row.routeKey}::${row.viewport}::${row.browser}`] = {
+                  ...row,
+                  ...(dataUrl ? { screenshotDataUrl: dataUrl } : {}),
+                };
               }
-            }
-            baselineMap[`${row.routeKey}::${row.viewport}::${row.browser}`] = {
-              ...row,
-              ...(dataUrl ? { screenshotDataUrl: dataUrl } : {}),
-            };
-          }
+            })
+          );
           approvedBaselinesByKey = baselineMap;
         }
       }
@@ -533,48 +544,58 @@ export function startExecutor(options) {
         run = { ...run, environment: claimed.options.environment };
       }
 
-      // Persist new visual baseline candidates to R2 + Postgres before storing compact summary
+      // Persist new visual baseline candidates concurrently to R2 + Postgres before storing compact summary
       if (
         Array.isArray(run.candidateBaselines) &&
         run.candidateBaselines.length > 0 &&
         pgPool &&
         hasUuidProject
       ) {
-        const sanitizedCandidates = [];
-        for (const cand of run.candidateBaselines) {
-          if (
-            cand.screenshotDataUrl &&
-            r2Config &&
-            typeof options.engine?.uploadBytesToR2 === 'function' &&
-            typeof options.engine?.decodeDataUrlBytes === 'function'
-          ) {
-            try {
-              const decoded = options.engine.decodeDataUrlBytes(cand.screenshotDataUrl);
-              if (decoded) {
-                await options.engine.uploadBytesToR2({
-                  config: r2Config,
-                  objectKey: cand.r2Key,
-                  body: decoded.bytes,
-                  contentType: decoded.contentType || 'image/png',
-                  fetchFn: options.fetchFn,
-                });
+        const candidates = run.candidateBaselines;
+        const sanitizedCandidates = new Array(candidates.length);
+        let candIdx = 0;
+        const candWorkers = Math.min(4, candidates.length);
+        await Promise.all(
+          Array.from({ length: candWorkers }, async () => {
+            while (candIdx < candidates.length) {
+              const i = candIdx;
+              candIdx += 1;
+              const cand = candidates[i];
+              if (
+                cand.screenshotDataUrl &&
+                r2Config &&
+                typeof options.engine?.uploadBytesToR2 === 'function' &&
+                typeof options.engine?.decodeDataUrlBytes === 'function'
+              ) {
+                try {
+                  const decoded = options.engine.decodeDataUrlBytes(cand.screenshotDataUrl);
+                  if (decoded) {
+                    await options.engine.uploadBytesToR2({
+                      config: r2Config,
+                      objectKey: cand.r2Key,
+                      body: decoded.bytes,
+                      contentType: decoded.contentType || 'image/png',
+                      fetchFn: options.fetchFn,
+                    });
+                  }
+                } catch {
+                  // Keep candidate metadata upsert resilient if R2 upload fails
+                }
               }
-            } catch {
-              // Keep candidate metadata upsert resilient if R2 upload fails
+              if (typeof options.engine?.upsertCandidateBaselineSql === 'function') {
+                await options.engine
+                  .upsertCandidateBaselineSql(pgPool, {
+                    ...cand,
+                    projectId: claimed.projectId,
+                    sourceJobId: claimed.jobId,
+                  })
+                  .catch(() => {});
+              }
+              const { screenshotDataUrl: _omit, ...candMeta } = cand;
+              sanitizedCandidates[i] = candMeta;
             }
-          }
-          if (typeof options.engine?.upsertCandidateBaselineSql === 'function') {
-            await options.engine
-              .upsertCandidateBaselineSql(pgPool, {
-                ...cand,
-                projectId: claimed.projectId,
-                sourceJobId: claimed.jobId,
-              })
-              .catch(() => {});
-          }
-          const { screenshotDataUrl: _omit, ...candMeta } = cand;
-          sanitizedCandidates.push(candMeta);
-        }
+          })
+        );
         run = { ...run, candidateBaselines: sanitizedCandidates };
       }
 
@@ -603,42 +624,52 @@ export function startExecutor(options) {
         abortReason = 'lease_lost';
         return;
       }
-      await options.broker
-        .appendEvent(
-          claimed.jobId,
-          { level: 'info', type: 'result', data: { run } },
-          claimed.leaseVersion
-        )
-        .catch(() => {});
+
+      /** @type {Array<Promise<unknown>>} */
+      const postCompleteTasks = [
+        options.broker
+          .appendEvent(
+            claimed.jobId,
+            { level: 'info', type: 'result', data: { run } },
+            claimed.leaseVersion
+          )
+          .catch(() => {}),
+      ];
       if (pgPool && UUID_REGEX.test(String(claimed.orgId || ''))) {
-        await settleOrgComputeUnits(pgPool, {
-          orgId: claimed.orgId,
-          jobId: claimed.jobId,
-          actualUnits: calculateActualComputeUnits(run),
-          metadata: { projectId: claimed.projectId, status: run.status },
-        }).catch(() => {});
+        postCompleteTasks.push(
+          settleOrgComputeUnits(pgPool, {
+            orgId: claimed.orgId,
+            jobId: claimed.jobId,
+            actualUnits: calculateActualComputeUnits(run),
+            metadata: { projectId: claimed.projectId, status: run.status },
+          }).catch(() => {})
+        );
       }
       if (options.broker.pool && claimed.options?.fixProposalId) {
         const verifiedCount = (run.defects || []).filter(
           (/** @type {any} */ d) => d.verificationStatus === 'VERIFIED_DEFECT'
         ).length;
-        await options.broker.pool
-          .query(`UPDATE fix_proposals SET reverify_status = $1 WHERE id = $2::uuid`, [
-            verifiedCount === 0 ? 'passed' : 'failed',
-            claimed.options.fixProposalId,
-          ])
-          .catch(() => {});
+        postCompleteTasks.push(
+          options.broker.pool
+            .query(`UPDATE fix_proposals SET reverify_status = $1 WHERE id = $2::uuid`, [
+              verifiedCount === 0 ? 'passed' : 'failed',
+              claimed.options.fixProposalId,
+            ])
+            .catch(() => {})
+        );
       }
       if (
         pgPool &&
         hasUuidProject &&
         (env.QAFORGE_FF_ANALYTICS === 'true' || env.QAFORGE_FF_ENGINE_V2 === 'true')
       ) {
-        await recordRunToAnalyticsTables(pgPool, {
-          projectId: claimed.projectId,
-          run,
-          engine: options.engine,
-        }).catch(() => {});
+        postCompleteTasks.push(
+          recordRunToAnalyticsTables(pgPool, {
+            projectId: claimed.projectId,
+            run,
+            engine: options.engine,
+          }).catch(() => {})
+        );
       }
       if (claimed.options?.repoFullName && env.GITHUB_TOKEN) {
         if (claimed.options.prNumber) {
@@ -646,25 +677,30 @@ export function startExecutor(options) {
             run,
             targetUrl: claimed.project?.baseUrl || run.targetUrl,
           });
-          await postPullRequestVerdictComment({
-            repo: claimed.options.repoFullName,
-            prNumber: claimed.options.prNumber,
-            token: env.GITHUB_TOKEN,
-            body: commentBody,
-            fetchFn: options.fetchFn,
-          }).catch(() => {});
+          postCompleteTasks.push(
+            postPullRequestVerdictComment({
+              repo: claimed.options.repoFullName,
+              prNumber: claimed.options.prNumber,
+              token: env.GITHUB_TOKEN,
+              body: commentBody,
+              fetchFn: options.fetchFn,
+            }).catch(() => {})
+          );
         }
         if (claimed.options.headSha) {
-          await publishGitHubCheckRun({
-            repo: claimed.options.repoFullName,
-            headSha: claimed.options.headSha,
-            run,
-            targetUrl: claimed.project?.baseUrl || run.targetUrl,
-            token: env.GITHUB_TOKEN,
-            fetchFn: options.fetchFn,
-          }).catch(() => {});
+          postCompleteTasks.push(
+            publishGitHubCheckRun({
+              repo: claimed.options.repoFullName,
+              headSha: claimed.options.headSha,
+              run,
+              targetUrl: claimed.project?.baseUrl || run.targetUrl,
+              token: env.GITHUB_TOKEN,
+              fetchFn: options.fetchFn,
+            }).catch(() => {})
+          );
         }
       }
+      await Promise.all(postCompleteTasks);
       options.onJobCompleted?.(claimed.jobId, 'succeeded');
     } catch (err) {
       if (abortReason === 'lease_lost') {

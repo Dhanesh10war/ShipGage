@@ -302,10 +302,20 @@ export async function uploadBytesToR2(params: {
 export function decodeDataUrlBytes(
   dataUrl: string
 ): { contentType: string; bytes: Uint8Array } | null {
-  const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
-  if (!match) return null;
-  const contentType = match[1];
-  const base64 = match[2];
+  const commaIdx = dataUrl.indexOf(',');
+  if (commaIdx === -1 || !dataUrl.startsWith('data:')) return null;
+  const header = dataUrl.slice(5, commaIdx);
+  if (!header.endsWith(';base64')) return null;
+  const contentType = header.slice(0, -7);
+  if (!contentType) return null;
+  const base64 = dataUrl.slice(commaIdx + 1);
+  if (typeof Buffer !== 'undefined') {
+    const buf = Buffer.from(base64, 'base64');
+    return {
+      contentType,
+      bytes: new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength),
+    };
+  }
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i += 1) {
@@ -316,7 +326,7 @@ export function decodeDataUrlBytes(
 
 /**
  * Uploads replay WebM video and verified defect screenshots from a TestRun into Cloudflare R2,
- * rewriting URLs on a shallow copy when upload succeeds.
+ * executing uploads concurrently (max 4 streams) and rewriting URLs on a shallow copy.
  */
 export async function uploadRunArtifactsToR2(params: {
   run: TestRun;
@@ -326,56 +336,75 @@ export async function uploadRunArtifactsToR2(params: {
   const uploadedUrls: string[] = [];
   let replayVideoUrl = params.run.replayVideoUrl;
   let traceUrl = params.run.traceUrl;
+  const nextDefects = [...params.run.defects];
+  const tasks: Array<() => Promise<void>> = [];
 
   if (replayVideoUrl?.startsWith('data:video/')) {
     const decoded = decodeDataUrlBytes(replayVideoUrl);
     if (decoded) {
-      const key = `runs/${params.run.id}/replay.webm`;
-      replayVideoUrl = await uploadBytesToR2({
-        config: params.config,
-        objectKey: key,
-        body: decoded.bytes,
-        contentType: decoded.contentType,
-        fetchFn: params.fetchFn,
-      });
-      uploadedUrls.push(replayVideoUrl);
-    }
-  }
-
-  if (traceUrl?.startsWith('data:application/zip')) {
-    const decoded = decodeDataUrlBytes(traceUrl);
-    if (decoded) {
-      const key = `runs/${params.run.id}/trace.zip`;
-      traceUrl = await uploadBytesToR2({
-        config: params.config,
-        objectKey: key,
-        body: decoded.bytes,
-        contentType: 'application/zip',
-        fetchFn: params.fetchFn,
-      });
-      uploadedUrls.push(traceUrl);
-    }
-  }
-
-  const nextDefects = [];
-  for (const defect of params.run.defects) {
-    let screenshotUrl = defect.screenshotUrl;
-    if (screenshotUrl?.startsWith('data:image/')) {
-      const decoded = decodeDataUrlBytes(screenshotUrl);
-      if (decoded) {
-        const key = `runs/${params.run.id}/defects/${defect.id}.png`;
-        screenshotUrl = await uploadBytesToR2({
+      tasks.push(async () => {
+        const key = `runs/${params.run.id}/replay.webm`;
+        replayVideoUrl = await uploadBytesToR2({
           config: params.config,
           objectKey: key,
           body: decoded.bytes,
           contentType: decoded.contentType,
           fetchFn: params.fetchFn,
         });
-        uploadedUrls.push(screenshotUrl);
+        uploadedUrls.push(replayVideoUrl);
+      });
+    }
+  }
+
+  if (traceUrl?.startsWith('data:application/zip')) {
+    const decoded = decodeDataUrlBytes(traceUrl);
+    if (decoded) {
+      tasks.push(async () => {
+        const key = `runs/${params.run.id}/trace.zip`;
+        traceUrl = await uploadBytesToR2({
+          config: params.config,
+          objectKey: key,
+          body: decoded.bytes,
+          contentType: 'application/zip',
+          fetchFn: params.fetchFn,
+        });
+        uploadedUrls.push(traceUrl);
+      });
+    }
+  }
+
+  for (let idx = 0; idx < nextDefects.length; idx += 1) {
+    const defect = nextDefects[idx];
+    if (defect.screenshotUrl?.startsWith('data:image/')) {
+      const decoded = decodeDataUrlBytes(defect.screenshotUrl);
+      if (decoded) {
+        tasks.push(async () => {
+          const key = `runs/${params.run.id}/defects/${defect.id}.png`;
+          const screenshotUrl = await uploadBytesToR2({
+            config: params.config,
+            objectKey: key,
+            body: decoded.bytes,
+            contentType: decoded.contentType,
+            fetchFn: params.fetchFn,
+          });
+          uploadedUrls.push(screenshotUrl);
+          nextDefects[idx] = { ...defect, screenshotUrl };
+        });
       }
     }
-    nextDefects.push({ ...defect, screenshotUrl });
   }
+
+  let nextIdx = 0;
+  const workerCount = Math.min(4, tasks.length);
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (nextIdx < tasks.length) {
+        const current = nextIdx;
+        nextIdx += 1;
+        await tasks[current]();
+      }
+    })
+  );
 
   return {
     run: {

@@ -3,6 +3,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
 import {
   fetchQualityAnalyticsFromPostgres,
   normalizeAnalyticsWindowDays,
@@ -138,7 +139,12 @@ function applySecurityHeaders(res, req, env) {
   }
 }
 
+const GZIP_JSON_THRESHOLD_BYTES = 1024;
+
 /**
+ * Serializes JSON responses and applies fast gzip compression for large payloads (>= 1KB)
+ * whenever the HTTP client negotiates `Accept-Encoding: gzip`.
+ *
  * @param {http.ServerResponse} res
  * @param {number} statusCode
  * @param {unknown} data
@@ -149,7 +155,20 @@ function sendJson(res, statusCode, data) {
   if (!res.hasHeader('Cache-Control')) {
     res.setHeader('Cache-Control', 'no-store');
   }
-  res.end(JSON.stringify(data));
+  const payload = JSON.stringify(data);
+  const acceptEncoding = String(/** @type {any} */ (res).req?.headers?.['accept-encoding'] || '');
+  if (payload.length >= GZIP_JSON_THRESHOLD_BYTES && /\bgzip\b/i.test(acceptEncoding)) {
+    try {
+      const compressed = zlib.gzipSync(payload, { level: 4 });
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Content-Encoding', 'gzip');
+      res.end(compressed);
+      return;
+    } catch {
+      // Fallback cleanly to uncompressed JSON response
+    }
+  }
+  res.end(payload);
 }
 
 /**
@@ -1464,6 +1483,8 @@ export function createControlServer(options) {
           );
           let run = await engine.runPlaywrightAudit(cleanProject, {
             ...guardedOptions,
+            reuseBrowserPool:
+              guardedOptions.reuseBrowserPool ?? env.QAFORGE_BROWSER_POOL !== 'false',
             workerSecret,
             allowPrivateTargets,
             geminiApiKey: env.GEMINI_API_KEY,
@@ -1548,6 +1569,8 @@ export function createControlServer(options) {
           );
           let run = await engine.runPlaywrightAudit(cleanProject, {
             ...guardedOptions,
+            reuseBrowserPool:
+              guardedOptions.reuseBrowserPool ?? env.QAFORGE_BROWSER_POOL !== 'false',
             workerSecret,
             allowPrivateTargets,
             geminiApiKey: env.GEMINI_API_KEY,
@@ -1633,6 +1656,7 @@ export function createControlServer(options) {
           const replayRes = await engine.replaySingleDefect(cleanProject, body.defect, {
             workerSecret: effectiveSecret,
             allowPrivateTargets,
+            reuseBrowserPool: env.QAFORGE_BROWSER_POOL !== 'false',
           });
           await settleSyncQuotaOrUnits({
             orgId: replayOrgId,
@@ -2252,6 +2276,9 @@ export function createControlServer(options) {
     cronTimer.unref();
     server.on('close', () => clearInterval(cronTimer));
   }
+
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
 
   server.on('close', () => {
     void engine.sharedBrowserPool?.closeAll?.().catch(() => {});

@@ -18,7 +18,11 @@ import type {
 } from '../types';
 import { isUrlWithinDomainBounds } from './a11yParser';
 import { generateTotpCode, resolveWorkerStorageState } from './authInjector';
-import { sharedBrowserPool, type AcquiredBrowserLease } from './browserPool';
+import {
+  getPlaywrightLaunchOptions,
+  sharedBrowserPool,
+  type AcquiredBrowserLease,
+} from './browserPool';
 import { sharedCrawlSetupCache } from './crawlCache';
 import { diffPngDataUrls } from './playwrightPngDiff';
 import {
@@ -46,7 +50,6 @@ import {
   capturePngDataUrl,
   extractAllFramesA11yNodes,
   extractPageA11yNodes,
-  resolveChromiumExecutable,
   resolvePlaywrightLocator,
   resolvePlaywrightLocatorWithHealing,
   waitForDomMutationStability,
@@ -94,6 +97,7 @@ async function createSsrfGuardedContext(
   policy: { allowLocalhostOrigin?: string; allowLoopbackFrames?: boolean }
 ): Promise<BrowserContext> {
   const ctx = await browser.newContext(contextOptions);
+  const originAllowedCache = new Map<string, boolean>();
   await ctx.route('**/*', async (route) => {
     const reqUrl = route.request().url();
     if (reqUrl.startsWith('data:') || reqUrl.startsWith('blob:') || reqUrl === 'about:blank') {
@@ -106,14 +110,23 @@ async function createSsrfGuardedContext(
         await route.abort('blockedbyclient');
         return;
       }
-      if (isPrivateOrLoopbackHostname(parsed.hostname)) {
-        if (
+      const cached = originAllowedCache.get(parsed.origin);
+      if (cached !== undefined) {
+        if (cached) {
+          await route.continue();
+        } else {
+          await route.abort('blockedbyclient');
+        }
+        return;
+      }
+      const allowed =
+        !isPrivateOrLoopbackHostname(parsed.hostname) ||
+        Boolean(
           (policy.allowLocalhostOrigin && parsed.origin === policy.allowLocalhostOrigin) ||
           (policy.allowLoopbackFrames && isExplicitLoopbackHostname(parsed.hostname))
-        ) {
-          await route.continue();
-          return;
-        }
+        );
+      originAllowedCache.set(parsed.origin, allowed);
+      if (!allowed) {
         await route.abort('blockedbyclient');
         return;
       }
@@ -276,65 +289,64 @@ async function runResponsiveSweep(params: {
       },
       params.securityPolicy
     );
-    const vpPage = await vpContext.newPage();
-    const vpConsole: ConsoleEvent[] = [];
-    const vpNetwork: NetworkEvent[] = [];
-    attachPageListeners(vpPage, vpConsole, vpNetwork);
 
     try {
-      for (const targetUrl of params.discoveredUrls) {
-        const cBefore = vpConsole.length;
-        const nBefore = vpNetwork.length;
-        await vpPage.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 15_000 });
-        await waitForDomMutationStability(vpPage, DEFAULT_NETWORK_IDLE_DEBOUNCE_MS, 800);
+      await runWithConcurrency(params.discoveredUrls, 2, async (targetUrl) => {
+        const vpPage = await vpContext.newPage();
+        const vpConsole: ConsoleEvent[] = [];
+        const vpNetwork: NetworkEvent[] = [];
+        attachPageListeners(vpPage, vpConsole, vpNetwork);
+        try {
+          await vpPage.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 15_000 });
+          await waitForDomMutationStability(vpPage, DEFAULT_NETWORK_IDLE_DEBOUNCE_MS, 800);
 
-        const vpState = await extractPageA11yNodes(
-          vpPage,
-          params.project.destructiveActionsBlocked
-        );
-        const screenshotDataUrl = params.captureScreenshots
-          ? await capturePngDataUrl(vpPage)
-          : undefined;
-        const vpSnap: SnapshotFrame = {
-          stepIndex: 1,
-          title: vpState.title,
-          url: targetUrl,
-          viewport: secViewport,
-          domSignature: vpState.domSignature,
-          domSummary: vpState.domSummary,
-          htmlPreview: vpState.htmlPreview,
-          screenshotDataUrl,
-          consoleEvents: vpConsole.slice(cBefore),
-          networkEvents: vpNetwork.slice(nBefore),
-          capturedAt: new Date().toISOString(),
-        };
-        const vpSteps: ActionStep[] = [
-          {
+          const [vpState, screenshotDataUrl] = await Promise.all([
+            extractPageA11yNodes(vpPage, params.project.destructiveActionsBlocked),
+            params.captureScreenshots ? capturePngDataUrl(vpPage) : Promise.resolve(undefined),
+          ]);
+          const vpSnap: SnapshotFrame = {
             stepIndex: 1,
-            actionType: 'goto',
-            targetLocator: 'page.goto',
-            targetLabel: targetUrl,
-            urlBefore: 'about:blank',
-            urlAfter: targetUrl,
-            domSummaryBefore: `Responsive viewport ${secViewport.width}x${secViewport.height}`,
-            domSummaryAfter: vpState.domSummary,
-            snapshotAfter: vpSnap,
-            durationMs: DEFAULT_NETWORK_IDLE_DEBOUNCE_MS,
-            timestamp: new Date().toISOString(),
-          },
-        ];
-
-        params.candidateDefects.push(
-          ...detectVisualOverlaps({
-            nodes: vpState.nodes,
-            pageUrl: targetUrl,
+            title: vpState.title,
+            url: targetUrl,
             viewport: secViewport,
-            documentScrollWidth: vpState.scrollWidth,
-            reproductionSteps: vpSteps,
-            snapshots: [vpSnap],
-          })
-        );
-      }
+            domSignature: vpState.domSignature,
+            domSummary: vpState.domSummary,
+            htmlPreview: vpState.htmlPreview,
+            screenshotDataUrl,
+            consoleEvents: vpConsole,
+            networkEvents: vpNetwork,
+            capturedAt: new Date().toISOString(),
+          };
+          const vpSteps: ActionStep[] = [
+            {
+              stepIndex: 1,
+              actionType: 'goto',
+              targetLocator: 'page.goto',
+              targetLabel: targetUrl,
+              urlBefore: 'about:blank',
+              urlAfter: targetUrl,
+              domSummaryBefore: `Responsive viewport ${secViewport.width}x${secViewport.height}`,
+              domSummaryAfter: vpState.domSummary,
+              snapshotAfter: vpSnap,
+              durationMs: DEFAULT_NETWORK_IDLE_DEBOUNCE_MS,
+              timestamp: new Date().toISOString(),
+            },
+          ];
+
+          params.candidateDefects.push(
+            ...detectVisualOverlaps({
+              nodes: vpState.nodes,
+              pageUrl: targetUrl,
+              viewport: secViewport,
+              documentScrollWidth: vpState.scrollWidth,
+              reproductionSteps: vpSteps,
+              snapshots: [vpSnap],
+            })
+          );
+        } finally {
+          await vpPage.close().catch(() => {});
+        }
+      });
     } finally {
       await vpContext.close();
     }
@@ -388,7 +400,8 @@ async function runPlaywrightReplayGate(params: {
         defectId: `def-${params.runId}-${i + 1}`,
         projectId: params.project.id,
         routeStats,
-        replayExecutor: async (reproSteps, targetCandidate) => {
+        parallel: true,
+        replayExecutor: async (reproSteps, targetCandidate, attemptIndex) => {
           const checkpointStep = reproSteps.find((s) => Boolean(s.checkpointStorageState));
           const replayCtx = await createSsrfGuardedContext(
             params.browser,
@@ -398,7 +411,7 @@ async function runPlaywrightReplayGate(params: {
             },
             params.securityPolicy
           );
-          if (shouldTrace && !candidateTraceUrl) {
+          if (shouldTrace && attemptIndex === 1 && !candidateTraceUrl) {
             await replayCtx.tracing.start({ screenshots: true, snapshots: true }).catch(() => {});
           }
           const replayPage = await replayCtx.newPage();
@@ -689,11 +702,7 @@ export async function runPlaywrightAudit(
       acquireMs = browserLease.acquireMs;
     } else {
       const launchStart = performance.now();
-      const executablePath = resolveChromiumExecutable();
-      ownedBrowser = await chromium.launch({
-        headless: true,
-        ...(executablePath ? { executablePath } : { channel: 'chromium' }),
-      });
+      ownedBrowser = await chromium.launch(getPlaywrightLaunchOptions());
       browser = ownedBrowser;
       acquireMs = Math.round((performance.now() - launchStart) * 100) / 100;
     }
@@ -1008,6 +1017,7 @@ export async function runPlaywrightAudit(
       }
 
       const clickables = selectClickableNodesForPage(pageState.nodes, maxActions);
+      let currentLandedState = inputs.length === 0 ? pageState : null;
 
       for (const actionNode of clickables) {
         if (graph.hasExceededBudget()) break;
@@ -1028,12 +1038,17 @@ export async function runPlaywrightAudit(
         if (activeNormalized !== landedUrl) {
           await page.goto(landedUrl, { waitUntil: 'domcontentloaded', timeout: 15_000 });
           await page.waitForTimeout(250);
+          currentLandedState = null;
         }
 
-        const resolvedClick = await resolvePlaywrightLocatorWithHealing(page, actionNode);
+        const [resolvedClick, beforeState, beforeClickShot] = await Promise.all([
+          resolvePlaywrightLocatorWithHealing(page, actionNode),
+          currentLandedState
+            ? Promise.resolve(currentLandedState)
+            : extractPageA11yNodes(page, project.destructiveActionsBlocked),
+          captureScreenshots ? capturePngDataUrl(page) : Promise.resolve(undefined),
+        ]);
         const locator = resolvedClick.locator;
-        const beforeState = await extractPageA11yNodes(page, project.destructiveActionsBlocked);
-        const beforeClickShot = captureScreenshots ? await capturePngDataUrl(page) : undefined;
         const urlBefore = page.url();
         const consoleBefore = consoleEvents.length;
         const networkBefore = networkEvents.length;
@@ -1058,10 +1073,13 @@ export async function runPlaywrightAudit(
           DEFAULT_DEAD_END_TIMEOUT_MS
         );
         page.off('load', onLoad);
-        const afterState = await extractPageA11yNodes(page, project.destructiveActionsBlocked);
+        const [afterState, clickScreenshot] = await Promise.all([
+          extractPageA11yNodes(page, project.destructiveActionsBlocked),
+          captureScreenshots ? capturePngDataUrl(page) : Promise.resolve(undefined),
+        ]);
         const urlAfter = page.url();
         const normalizedAfter = normalizeCrawlUrl(urlAfter, landedUrl) ?? urlAfter;
-        const clickScreenshot = captureScreenshots ? await capturePngDataUrl(page) : undefined;
+        currentLandedState = normalizedAfter === landedUrl ? afterState : null;
         const pixelDiff =
           beforeClickShot && clickScreenshot
             ? diffPngDataUrls(beforeClickShot, clickScreenshot)
@@ -1416,11 +1434,7 @@ export async function replaySingleDefect(
     browserLease = await sharedBrowserPool.acquire();
     browser = browserLease.browser;
   } else {
-    const executablePath = resolveChromiumExecutable();
-    ownedBrowser = await chromium.launch({
-      headless: true,
-      ...(executablePath ? { executablePath } : { channel: 'chromium' }),
-    });
+    ownedBrowser = await chromium.launch(getPlaywrightLaunchOptions());
     browser = ownedBrowser;
   }
 

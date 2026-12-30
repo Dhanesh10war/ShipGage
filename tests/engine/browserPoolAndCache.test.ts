@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Browser } from 'playwright';
 import { BrowserPool, sharedBrowserPool } from '../../src/engine/browserPool';
 import { CrawlSetupCache } from '../../src/engine/crawlCache';
+import { verifyDefectWithReplayGate } from '../../src/engine/replayGate';
 import { runPlaywrightAudit } from '../../src/engine/playwrightRunner';
 
 function createFakeBrowser(id: number, onClose: (id: number) => void): Browser {
@@ -153,4 +154,51 @@ describe('Core Engine Optimization: BrowserPool & CrawlSetupCache', () => {
       Math.max(15, coldRun.startupMetrics?.acquireMs ?? 0)
     );
   }, 45_000);
+
+  it('pre-warms BrowserPool cleanly and runs parallel 2/2 replay verification concurrently', async () => {
+    let launched = 0;
+    const pool = new BrowserPool({
+      maxJobsPerBrowser: 5,
+      launcher: async () => {
+        launched += 1;
+        return createFakeBrowser(launched, () => {});
+      },
+    });
+    await Promise.all([pool.warmup(), pool.warmup()]);
+    expect(launched).toBe(1);
+
+    const lease = await pool.acquire();
+    expect(lease.warmReused).toBe(true);
+    expect(launched).toBe(1);
+    await lease.release();
+    await pool.closeAll();
+
+    let inFlight = 0;
+    let peakInFlight = 0;
+    const gate = await verifyDefectWithReplayGate({
+      candidate: {
+        type: 'Network500',
+        severity: 'HIGH',
+        pageUrl: targetUrl,
+        failingLocator: "page.getByRole('button', { name: 'Pay' })",
+        signature: 'Network500:POST:/api/pay',
+        errorMessage: 'HTTP 500 on POST /api/pay',
+        reproductionSteps: [],
+        snapshots: [],
+      },
+      testRunId: 'run-par',
+      defectId: 'def-par-1',
+      parallel: true,
+      replayExecutor: async () => {
+        inFlight += 1;
+        peakInFlight = Math.max(peakInFlight, inFlight);
+        await new Promise((r) => setTimeout(r, 25));
+        inFlight -= 1;
+        return { reproduced: true };
+      },
+    });
+    expect(peakInFlight).toBe(2);
+    expect(gate.verificationStatus).toBe('VERIFIED_DEFECT');
+    expect(gate.reproductionCount).toBe(2);
+  });
 });
